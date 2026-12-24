@@ -652,10 +652,9 @@ h4.sec{
    margin when a chip is scrolled into view. The chip row also claims the horizontal axis
    (touch-action:pan-x): on a phone a slightly diagonal swipe along the chips used to hand
    the gesture to the page, which scrolled down instead. The row is 32px tall, so losing a
-   vertical scroll that happens to start on it costs nothing; the ~130px heatmap wrap keeps
-   both axes, there the trade-off goes the other way. The chips contain both axes: once a
+   vertical scroll that happens to start on it costs nothing. The chips contain both axes: once a
    strip is at its end, a diagonal drag must not chain into the page either. */
-.chips,.hm-wrap{overscroll-behavior-x:contain;scroll-padding-inline:16px}
+.chips{overscroll-behavior-x:contain;scroll-padding-inline:16px}
 .chips{touch-action:pan-x;overscroll-behavior:contain}
 /* The chip hit-area (.chip::before, inset:-6px) must not poke out of the strip vertically:
    overflow-x:auto makes overflow-y auto as well, and that 6px of positioned overflow gave
@@ -1684,24 +1683,12 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   pointer-events:none;box-shadow:0 6px 18px -4px rgba(0,0,0,.4);
 }
 
-/* --- activity heatmap --- */
-.hm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
-.hm-wrap::-webkit-scrollbar{display:none}
-.hm-months{display:flex;margin-inline-start:28px;margin-bottom:5px}
-.hm-months span{flex:none;width:14px;font-size:11px;color:var(--label-3);white-space:nowrap;overflow:visible}
-.hm-body{display:flex}
-.hm-days{display:flex;flex-direction:column;gap:3px;flex:none;width:28px}
-.hm-days span{height:11px;font-size:10px;color:var(--label-2);line-height:11px}
-.hm-grid{display:flex;gap:3px}
-.hm-col{display:flex;flex-direction:column;gap:3px}
+/* --- shade squares and their legend (muscle maps) --- */
 .hm-c{width:11px;height:11px;border-radius:3px;background:var(--surface-2);flex:none}
 .hm-c.l1{background:linear-gradient(var(--acc-line),var(--acc-line)),var(--surface-2);background:color-mix(in srgb,var(--acc) 30%,var(--surface-2))}
 .hm-c.l2{background:var(--acc);background:color-mix(in srgb,var(--acc) 55%,var(--surface-2))}
 .hm-c.l3{background:var(--acc);background:color-mix(in srgb,var(--acc) 78%,var(--surface-2))}
 .hm-c.l4{background:var(--acc)}
-.hm-c.today{box-shadow:0 0 0 1.5px var(--acc)}
-.hm-c.future{opacity:.3}
-.hm-c.noted{box-shadow:inset 0 0 0 1.5px var(--indigo)}
 .hm-legend{
   display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:9px;
   font-size:11px;color:var(--label-3);
@@ -2141,7 +2128,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   #timer{left:50%;right:auto;margin-left:-260px;width:520px;bottom:112px}
   body.no-tabbar #timer{left:50%;right:auto;bottom:16px;border-radius:var(--r-xl);padding-bottom:10px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5)}
   .exmedia img,.exmedia video{height:380px}
-  .hm-wrap{display:flex;flex-direction:column;align-items:center}
 }
 
 /* ------------------------------------------------------- gym check-in -- */
@@ -2336,9 +2322,8 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
    way — the physical +20px would push it out of the track. */
 [dir="rtl"] .sw.on .knob{transform:translateX(-20px)}
 [dir="rtl"] .sw.on:active .knob{transform:translateX(-16px)}
-/* Chronological grids keep their left-to-right order: heatmap weeks and calendar
-   weekdays would otherwise mirror. */
-[dir="rtl"] .hm-wrap,[dir="rtl"] .cal-grid{direction:ltr}
+/* Calendar weekdays keep their left-to-right order: they would otherwise mirror. */
+[dir="rtl"] .cal-grid{direction:ltr}
 /* Tight tracking is tuned for Latin; Arabic is a connected script and gets none. */
 [dir="rtl"] *{letter-spacing:0}
 .exfix-link{display:inline-flex;align-items:center;gap:5px;margin:14px 0 4px;color:var(--label-3);text-decoration:none}

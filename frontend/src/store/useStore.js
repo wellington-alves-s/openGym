@@ -114,7 +114,7 @@ export const DEF = {
   // Settings/Plan through to the first routine being added — there's no queue yet to derive it from.
   scheduleMode: null,
   exWeights: {}, workouts: [], active: null, customEx: [], gifSize: 'full',
-  // Stats activity heatmap metric. Profiles without this key continue to open on time.
+  // Unused since the activity heatmap went; kept because profiles and backups carry it.
   heatmapMetric: 'time',
   // Settings → Units → "Count warm-ups in volume" (#719): off keeps volume to work sets.
   volumeWarmups: false,

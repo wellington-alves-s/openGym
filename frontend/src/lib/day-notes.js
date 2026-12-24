@@ -1,6 +1,6 @@
 // A note on a day you did not train (#261): "Sick", "Travelling", a line of your own. A day that
 // carries one is excused: the missed-day nudge (lib/nudge.js, and its server copy api/nudge.js)
-// and the workout-day reminder leave it alone, and the calendar, the heatmap and the week strip
+// and the workout-day reminder leave it alone, and the calendar and the week strip
 // show it instead of an empty planned day.
 //
 // Stored per day, the way a plate-loading choice is (lib/plates.js):

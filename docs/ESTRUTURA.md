@@ -73,7 +73,8 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 a
 `StudentDetail`, `PrescriptionPlan`, `PrescriptionWorkspace`, `ProgramView`, `Models`, `ModelWorkspace`).
 
 **Componentes (`components/`)**, por tema:
-- Gráficos e corpo: `LineChart`, `Heatmap`, `BodyMap`, `MiniBodyMap`, `MuscleExplorer`, `SessionMuscles`, `WeightRate`
+- Atividades (as abas Atividades, Histórico e Corpo): `ActivityTabs`, `ActivityOverview`, `MonthCalendar`
+- Gráficos e corpo: `LineChart`, `BodyMap`, `MiniBodyMap`, `MuscleExplorer`, `SessionMuscles`, `WeightRate`
 - Treino: `RestTimer`, `TimerFlash`, `Elapsed`, `Stepper`, `DurationWheel`, `WorkoutChips`, `WorkoutMedia`, `WorkoutThumb`, `WorkoutScrollAnchor`, `WorkoutSettingsSheet`, `QueueRow`
 - Gestos e navegação: `SwipeCards`, `SwipeRow`, `TabBar`
 - Conta e sincronização: `Passkeys`, `PasswordAuth`, `LostAccess`, `DeleteAccount`, `ServerSync`, `SyncBanner`, `BackupFolderRow`, `PrescriptionSync`
@@ -88,6 +89,7 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 a
 - Recuperação e equilíbrio: `recovery`, `recovery-view`, `structuralBalance*`, `muscles`, `exercise-muscle-*`
 - Exercícios: `exercises`, `exercises-data` (gerado), `exercise-*`, `similar-exercises`, `equipment`, `favourites`
 - Corpo: `measurements`, `bodyweight`, `day-photos`, `exif-date`
+- Atividades: `activity` (totais por período, regiões e tipos de exercício)
 - Sincronização: `api` (único ponto que fala com o backend), `sync-merge`, `sync-changes`, `sync-legacy`, `remote`, `device-link`, `device-auth`
 - Treino prescrito (modo personal): `prescription` (aplica a ficha publicada como rotinas `rx-` somente leitura), `prescription-sync` (decide quando buscar), `workspace` (o store que o editor de rotinas usa, para o personal editar o rascunho do aluno), `program` (qual fase e semana do programa vale hoje, função pura), `prescription-cache` (o último programa baixado, no aparelho do aluno, para o mês virar sem rede), `draft-session` (a sessão de rascunho dos editores do personal, para um programa ou um modelo), `trainer-api`
 - Pontes nativas: `mobile`, `channel`, `capacitor-fetch`, `watch-sync`, `widgets`, `live-activity`, `health-sync`, `health-read`, `health-connect`, `gym-reminder`, `rest-alert`, `push`, `anim-quality`, `anim-packs`

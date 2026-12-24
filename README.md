@@ -85,7 +85,9 @@ if you want to try it before installing anything.
   visible rep range, triple progression (reps, then sets, then load), or adding time. Each target explains why it is that number; missed reps never
   add load, stalls trigger a deload.
 - Estimated 1RM per exercise with its own curve, Structural Balance ratios (Poliquin, Thibaudeau,
-  ATG), a year-long activity heatmap.
+  ATG).
+- Totals for the last 7, 14, 28 or 90 days, the regions and exercise types you trained most, and a
+  monthly calendar of your history.
 - A muscle map in three modes: where your volume went, what is still recovering, and what has gone
   untrained.
 - Body-weight chart against a goal line, with your weekly rate and an optional lose, gain or hold

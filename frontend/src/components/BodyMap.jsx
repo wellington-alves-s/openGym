@@ -4,7 +4,7 @@ import { t } from '../lib/i18n.js'
 
 // Front and back views of a body, each muscle shaded by how hard it was worked.
 //
-// The five shade steps are the same ones the activity heatmap uses (.hm-c.l0…l4), so
+// The five shade steps are the ones the legend squares use (.hm-c.l0…l4), so
 // "more accent = more training" means one thing everywhere in the app rather than two.
 //
 // The geometry is ~90 KB and only some screens show a map, so it is fetched on first

@@ -50,14 +50,14 @@ function Sheet({ sheet }) {
   const ref = useRef(null)
   // startY null = no gesture. axis stays null until the finger has travelled far enough to
   // tell a vertical pull from a sideways scroll; 'x' hands the gesture to whatever scrolls
-  // horizontally under it (chip strips, heatmap) and the sheet stays put.
+  // horizontally under it (chip strips) and the sheet stays put.
   const idle = () => ({ startX: null, startY: null, axis: null, delta: 0, vy: 0, lastY: 0, lastT: 0 })
   const drag = useRef(idle())
 
   // a gesture that begins on a slider (or opted-out control) belongs to that control, not to
   // the sheet's swipe-to-dismiss — so it keeps working while you drag. Horizontal strips are
   // opted out too: a sideways scroll must never wobble or pull down the sheet.
-  const NODRAG = 'input[type=range], [data-nodrag], .chips, .hm-wrap'
+  const NODRAG = 'input[type=range], [data-nodrag], .chips'
   const begin = (target, x, y) => {
     const el = ref.current
     if (target.closest && target.closest(NODRAG)) { drag.current = idle(); return }

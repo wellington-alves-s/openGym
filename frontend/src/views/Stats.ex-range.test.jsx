@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Issue #511: the Exercise progress card gets the Body weight card's 1M / 3M / 1Y / All range.
+// Issue #511: the Exercise progress card gets the weight chart's 1M / 3M / 1Y / All range.
 // It cuts every chart mode to the range, starts on All, keeps "Best:" all-time, and says so when
 // the range holds fewer than two workouts instead of drawing a lone dot.
 import React, { act } from 'react'
@@ -16,7 +16,6 @@ vi.mock('../sheets.jsx', () => ({
   WorkoutRow: () => null, bwDeltaColor: () => 'inherit',
 }))
 vi.mock('../components/LineChart.jsx', () => ({ default: props => { mocks.charts.push(props); return null } }))
-vi.mock('../components/Heatmap.jsx', () => ({ default: () => null }))
 vi.mock('../components/BodyMap.jsx', () => ({ default: () => null, BodyMapLegend: () => null }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -40,7 +39,7 @@ function mount(workouts) {
   root = createRoot(host)
   act(() => root.render(<Stats />))
 }
-// The exercise card's chart is the last one drawn; the body weight chart has no colour of its own.
+// The exercise card's chart is the last blue or per-set one drawn.
 const exChart = () => mocks.charts.filter(c => c.color === 'var(--blue)' || c.series).at(-1)
 const exCard = () => [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Exercise progress')
 const press = (scope, label) => act(() => [...scope.querySelectorAll('.seg button')].find(b => b.textContent === label).click())
@@ -82,12 +81,5 @@ describe('Stats: exercise progress date range', () => {
     press(card, '1Y')
     expect(card.textContent).not.toContain('Fewer than two workouts')
     expect(exChart().points.map(p => p.y)).toEqual([90, 80])
-  })
-
-  it('leaves the body weight range alone', () => {
-    mount([session(400, 100), session(200, 90), session(5, 80)])
-    const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
-    press(exCard(), '1M')
-    expect([...bwCard.querySelectorAll('.seg button.on')].map(b => b.textContent)).toEqual(['3M'])
   })
 })

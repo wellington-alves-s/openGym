@@ -79,6 +79,12 @@ flowchart TB
   settings. It is saved to `localStorage`, mirrored to a file on the phones (WebView storage can be
   evicted), and pushed to the server when signed in. `useUI.js` is everything that should not
   survive a reload.
+- **Activities.** `/stats`, `/history` and `/body` are three tabs (`components/ActivityTabs.jsx`)
+  of one tab bar entry. `views/Stats.jsx` opens with `components/ActivityOverview.jsx`: totals for
+  the last 7, 14, 28 or 90 days against the same length before, the most trained regions and the
+  exercise types, all from the pure `lib/activity.js`. `views/History.jsx` shows one month at a
+  time: `components/MonthCalendar.jsx` (shared with the calendar sheet) over that month's workouts
+  and day notes.
 - **Body.** `views/Body.jsx` (`/body`) gathers progress photos, weight, measurements and a BMI card
   (`S.heightCm`). One Register sheet per date writes weight, measurements and a note through the
   pure `lib/body-checkin.js`, and files its photos with `fileProgressPhotos`
