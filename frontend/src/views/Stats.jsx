@@ -444,7 +444,6 @@ function EffortCard({ S }) {
   </div>
 }
 
-// The Activities tab: period totals, muscle and effort analysis, progress per exercise.
 // The muscle volume your plan programs in a week: every weekday routine once, plus each session
 // of a running rotation (lib/muscles.js loadOfWeeklyPlan). It used to sit on Plan; it is analysis,
 // so it lives here now, next to Muscle balance, and Plan links to it (/stats?focus=weekly-volume).
@@ -471,6 +470,7 @@ export function WeeklyPlanVolume({ S }) {
   </div>
 }
 
+// The Activities tab: period totals, muscle and effort analysis, progress per exercise.
 export default function Stats() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
@@ -716,6 +716,7 @@ export default function Stats() {
   if (showEff) exOpts.push({ value: 'effort', label: t('Effort') })
   if (showMax) exOpts.push({ value: 'max', label: t('Max reps') })
   if (showRel) exOpts.push({ value: 'bodyweight', label: t('Bodyweight') })
+  const effortCard = hasEffort(S) || hasEstimableEffort(S)
   return <>
     <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Activities')}</h1><div className="sub">{t('Progress & history')}</div></div>
       <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button></div>
@@ -740,70 +741,73 @@ export default function Stats() {
         <div className="muted small" style={{ marginTop: 4 }}>{t('See which lift is holding back the rest.')}</div></div>
       <Button size="sm" variant="tinted" trailingIcon="chevronRight" style={{ flexShrink: 0 }} onClick={() => nav('/structural-balance')}>{t('Open')}</Button>
     </div>}
-    {(hasEffort(S) || hasEstimableEffort(S)) && <EffortCard S={S} />}
+    {/* Side by side on a computer; alone, one narrow column so the chart keeps its size. */}
+    <div className={effortCard ? 'cols' : 'narrow'}>
+      {effortCard && <EffortCard S={S} />}
 
-    <div className="card">
-      <h2>{t('Exercise progress')}</h2>
-      {exHist.length ? <>
-        <div className="sect-b" style={{ marginBottom: 10 }}>
-          <SelectRow title={t('Exercise')} sheetTitle={t('Exercise progress')} value={curEx} onChange={setExId} stackedValue
-            options={exHist.map(id => ({ value: id, label: (EXIDX[id] ? exerciseNameText(EXIDX[id]) : nameOf(id)) + (exCurrent[id].mx ? ' · ' + fmtNum(exCurrent[id].mx) + ' ' + exCurrent[id].unit : '') }))}
-            search={{
-              placeholder: t('Search…'),
-              label: t('Search…'),
-              emptyLabel: t('No match'),
-              match: (option, query) => matchExercise(matcherOf(option.value), query),
-            }} />
-        </div>
-        {exOpts.length > 1 && <Segmented className="seg-range" value={onRel ? 'bodyweight' : onMax ? 'max' : onEff ? 'effort' : onE1 ? 'e1rm' : onSets ? 'sets' : 'top'} onChange={setExMetric} options={exOpts} />}
-        <Segmented className="seg-range" value={exRange} onChange={setExRange} options={rangeOptions()} />
-        {onRel && canRelE1 && canRelTop && <Segmented className="seg-range" value={relUsed} onChange={setRelBasis}
-          options={[{ value: 'e1rm', label: t('Est. 1RM') }, { value: 'top', label: t('Top set') }]} />}
-        <div className="chart">
-          {rangeTooShort
-            ? <div className="empty small">{t('Fewer than two workouts in this period. Pick a longer one.')}</div>
-            : onSets
-            ? <LineChart points={perSetChart.anchors} series={perSetChart.series} h={150} unit={perSet.metric === 'reps' ? t('reps') : S.unit} />
-            : onRel
-            ? <LineChart points={relChartPts} h={150} unit="% BW" />
-            : onMax
-            ? <LineChart points={maxChartPts} h={150} unit={t('reps')} color="var(--blue)" />
-            : onEff
-            ? <LineChart points={effPts} h={150} unit={hd} color="var(--yellow)" invert={kind === 'rir'} />
-            : <LineChart points={chartPts} h={150} unit={exUnit} color="var(--blue)" />}
-        </div>
-        {onSets && !rangeTooShort && <div className="row small" style={{ gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
-          {perSetChart.ns.map(n => <span key={n} className="row" style={{ gap: 5, alignItems: 'center' }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: SET_COLORS[n - 1] }} />{t('Set {0}', n)}
-          </span>)}
-        </div>}
-        <div style={{ marginTop: 8 }}>{exList.map((p, i) => <div key={i} className="row between small" style={{ padding: '6px 0', borderBottom: 'var(--hair) solid var(--sep)' }}>
-          <span className="muted">{fmtDate(p.d, true)}</span><span>{p.sets.map(s => setLabel(curEx, s, p.target, speedUnit)).join('  ')}</span></div>)}</div>
-        <div className="small dim" style={{ marginTop: 8 }}>
-          {onSets ? (perSet.metric === 'reps' ? t('Reps in each working set, one line per set number') : t('Estimated 1RM of each working set, one line per set number')) : onRel ? (relUsed === 'top' ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')) : onMax ? <>{t('Most reps in a Max set per workout')} · {t('Best:')}{' '}<b className="accent">{maxBest} {t('reps')}</b></> : onEff ? t('Average effort per workout') : onE1 ? t('Estimated 1RM per workout') : curCardio ? t('Top speed per workout') : curTimed ? t('Longest hold per workout') : repsOnly ? t('Most reps in a set per workout') : t('Best set weight per workout')}
-          {onRel ? <> · {t('Best:')}{' '}<b className="accent">{fmtNum(Math.max(0, ...relPts.map(p => p.y * 100)))} % BW</b></>
-            : onEff || onMax || onSets ? '' : <> · {t('Best:')}{' '}<b className="accent">{fmtNum(onE1 ? e1Best.est : exBest)} {onE1 ? S.unit : exUnit}</b></>}
-        </div>
-        {onRel && !rangeTooShort && (() => {
-          const inRange = relPts.filter(p => p.t >= exFrom)
-          const first = inRange[0], last = inRange[inRange.length - 1]
-          return <div className="small dim" style={{ marginTop: 4 }}>
-            {t('Body weight over this period: {0} → {1}. Bodyweight and assisted exercises count your body weight as part of the load.', fmtNum(first.bw) + ' ' + S.unit, fmtNum(last.bw) + ' ' + S.unit)}
+      <div className="card">
+        <h2>{t('Exercise progress')}</h2>
+        {exHist.length ? <>
+          <div className="sect-b" style={{ marginBottom: 10 }}>
+            <SelectRow title={t('Exercise')} sheetTitle={t('Exercise progress')} value={curEx} onChange={setExId} stackedValue
+              options={exHist.map(id => ({ value: id, label: (EXIDX[id] ? exerciseNameText(EXIDX[id]) : nameOf(id)) + (exCurrent[id].mx ? ' · ' + fmtNum(exCurrent[id].mx) + ' ' + exCurrent[id].unit : '') }))}
+              search={{
+                placeholder: t('Search…'),
+                label: t('Search…'),
+                emptyLabel: t('No match'),
+                match: (option, query) => matchExercise(matcherOf(option.value), query),
+              }} />
           </div>
-        })()}
-        {onSets && (perSet.drop || perSet.hidden > 0) && <div className="small dim" style={{ marginTop: 4 }}>
-          {perSet.drop && t('Where you most often drop off: set {0} ({1} of {2} workouts)', perSet.drop.n, perSet.drop.count, perSet.drop.of)}
-          {perSet.drop && perSet.hidden > 0 ? ' · ' : ''}
-          {perSet.hidden > 0 && t('Only the first {0} sets are drawn.', perSet.ns.length)}
-        </div>}
-        {onE1 && <div className="small dim" style={{ marginTop: 4 }}>
-          {t('Best estimate from {0} on {1}. An estimate, not a tested max.', fmtNum(e1Best.w) + ' ' + S.unit + ' × ' + e1Best.r, fmtDate(e1Best.d, true))}
-        </div>}
-        {!onEff && !onE1 && !onMax && !onSets && !onRel && showEff && <div className="small dim" style={{ marginTop: 4 }}>
-          {t('A fuller dot means less left in the tank. The same weight at a lower {0} is progress the line alone doesn’t show.', hd)}
-        </div>}
-      </> : <div className="muted small">{t('Finish your first workout and your progress curves will show up here.')}</div>}
-      <SeasonDeco spot="stats-web" />
+          {exOpts.length > 1 && <Segmented className="seg-range" value={onRel ? 'bodyweight' : onMax ? 'max' : onEff ? 'effort' : onE1 ? 'e1rm' : onSets ? 'sets' : 'top'} onChange={setExMetric} options={exOpts} />}
+          <Segmented className="seg-range" value={exRange} onChange={setExRange} options={rangeOptions()} />
+          {onRel && canRelE1 && canRelTop && <Segmented className="seg-range" value={relUsed} onChange={setRelBasis}
+            options={[{ value: 'e1rm', label: t('Est. 1RM') }, { value: 'top', label: t('Top set') }]} />}
+          <div className="chart">
+            {rangeTooShort
+              ? <div className="empty small">{t('Fewer than two workouts in this period. Pick a longer one.')}</div>
+              : onSets
+              ? <LineChart points={perSetChart.anchors} series={perSetChart.series} h={150} unit={perSet.metric === 'reps' ? t('reps') : S.unit} />
+              : onRel
+              ? <LineChart points={relChartPts} h={150} unit="% BW" />
+              : onMax
+              ? <LineChart points={maxChartPts} h={150} unit={t('reps')} color="var(--blue)" />
+              : onEff
+              ? <LineChart points={effPts} h={150} unit={hd} color="var(--yellow)" invert={kind === 'rir'} />
+              : <LineChart points={chartPts} h={150} unit={exUnit} color="var(--blue)" />}
+          </div>
+          {onSets && !rangeTooShort && <div className="row small" style={{ gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
+            {perSetChart.ns.map(n => <span key={n} className="row" style={{ gap: 5, alignItems: 'center' }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: SET_COLORS[n - 1] }} />{t('Set {0}', n)}
+            </span>)}
+          </div>}
+          <div style={{ marginTop: 8 }}>{exList.map((p, i) => <div key={i} className="row between small" style={{ padding: '6px 0', borderBottom: 'var(--hair) solid var(--sep)' }}>
+            <span className="muted">{fmtDate(p.d, true)}</span><span>{p.sets.map(s => setLabel(curEx, s, p.target, speedUnit)).join('  ')}</span></div>)}</div>
+          <div className="small dim" style={{ marginTop: 8 }}>
+            {onSets ? (perSet.metric === 'reps' ? t('Reps in each working set, one line per set number') : t('Estimated 1RM of each working set, one line per set number')) : onRel ? (relUsed === 'top' ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')) : onMax ? <>{t('Most reps in a Max set per workout')} · {t('Best:')}{' '}<b className="accent">{maxBest} {t('reps')}</b></> : onEff ? t('Average effort per workout') : onE1 ? t('Estimated 1RM per workout') : curCardio ? t('Top speed per workout') : curTimed ? t('Longest hold per workout') : repsOnly ? t('Most reps in a set per workout') : t('Best set weight per workout')}
+            {onRel ? <> · {t('Best:')}{' '}<b className="accent">{fmtNum(Math.max(0, ...relPts.map(p => p.y * 100)))} % BW</b></>
+              : onEff || onMax || onSets ? '' : <> · {t('Best:')}{' '}<b className="accent">{fmtNum(onE1 ? e1Best.est : exBest)} {onE1 ? S.unit : exUnit}</b></>}
+          </div>
+          {onRel && !rangeTooShort && (() => {
+            const inRange = relPts.filter(p => p.t >= exFrom)
+            const first = inRange[0], last = inRange[inRange.length - 1]
+            return <div className="small dim" style={{ marginTop: 4 }}>
+              {t('Body weight over this period: {0} → {1}. Bodyweight and assisted exercises count your body weight as part of the load.', fmtNum(first.bw) + ' ' + S.unit, fmtNum(last.bw) + ' ' + S.unit)}
+            </div>
+          })()}
+          {onSets && (perSet.drop || perSet.hidden > 0) && <div className="small dim" style={{ marginTop: 4 }}>
+            {perSet.drop && t('Where you most often drop off: set {0} ({1} of {2} workouts)', perSet.drop.n, perSet.drop.count, perSet.drop.of)}
+            {perSet.drop && perSet.hidden > 0 ? ' · ' : ''}
+            {perSet.hidden > 0 && t('Only the first {0} sets are drawn.', perSet.ns.length)}
+          </div>}
+          {onE1 && <div className="small dim" style={{ marginTop: 4 }}>
+            {t('Best estimate from {0} on {1}. An estimate, not a tested max.', fmtNum(e1Best.w) + ' ' + S.unit + ' × ' + e1Best.r, fmtDate(e1Best.d, true))}
+          </div>}
+          {!onEff && !onE1 && !onMax && !onSets && !onRel && showEff && <div className="small dim" style={{ marginTop: 4 }}>
+            {t('A fuller dot means less left in the tank. The same weight at a lower {0} is progress the line alone doesn’t show.', hd)}
+          </div>}
+        </> : <div className="muted small">{t('Finish your first workout and your progress curves will show up here.')}</div>}
+        <SeasonDeco spot="stats-web" />
+      </div>
     </div>
   </>
 }

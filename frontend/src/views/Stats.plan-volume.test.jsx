@@ -91,6 +91,20 @@ describe('Stats — weekly muscle volume from the plan', () => {
     expect(card()).toBeNull()
   })
 
+  // Alone, the progress chart was as wide as a computer window (~1080px) and drawn to match.
+  it('keeps Exercise progress in a column, beside Effort when there is one', () => {
+    const cardOf = title => [...host.querySelectorAll('.card h2')].find(h => h.textContent.startsWith(title))?.closest('.card')
+    const sets = [{ w: 100, r: 5, done: true }]
+    mocks.S = state({ workouts: [{ id: 'w', d: '2026-01-02', start: 1, end: 2, entries: [{ id: press.id, sets }] }] })
+    act(() => root.render(<Stats />))
+    expect(cardOf('Effort').parentElement).toBe(cardOf('Exercise progress').parentElement)
+    expect(cardOf('Effort').parentElement.className).toBe('cols')
+    mocks.S = state()
+    act(() => root.render(<Stats />))
+    expect(cardOf('Effort')).toBeUndefined()
+    expect(cardOf('Exercise progress').parentElement.className).toBe('narrow')
+  })
+
   it('scrolls itself into view when Plan links here', () => {
     vi.useFakeTimers()
     try {
