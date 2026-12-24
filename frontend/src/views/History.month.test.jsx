@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { fmtDate } from '../lib/format.js'
 let DEF, useStore, History, historyRows, monthRows
+// Each test reloads the module graph (the remembered month), which takes over 10 s on a loaded machine.
+vi.setConfig({ hookTimeout: 30000 })
 
 const clone = v => JSON.parse(JSON.stringify(v))
 const w = (id, d, start = d) => ({ id, d, start: Date.parse(start + 'T10:00:00'), end: Date.parse(start + 'T11:00:00'), name: id, entries: [], prs: [] })
