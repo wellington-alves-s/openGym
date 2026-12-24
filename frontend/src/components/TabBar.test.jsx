@@ -91,7 +91,7 @@ describe('the tab icons and labels', () => {
   it('labels every tab and uses one icon per concept', () => {
     act(() => { root.render(<TabBar onStart={() => {}} />) })
     expect(tabs().map(icon)).toEqual(['house', 'calendar', 'play', 'chart', 'dumbbell'])
-    expect(tabs().map(label)).toEqual(['Home', 'Plan', 'Start', 'Stats', 'Exercises'])
+    expect(tabs().map(label)).toEqual(['Home', 'Plan', 'Start', 'Activities', 'Exercises'])
 
     act(() => { useStore.getState().update(s => { s.active = { id: 'a', entries: [], cur: 0 } }, false) })
     expect(icon(tabs()[2])).toBe('play')
@@ -123,7 +123,7 @@ describe('the tab icons and labels', () => {
 describe('the tab a screen without its own lights', () => {
   const lit = () => tabs().filter(b => b.classList.contains('on')).map(b => b.textContent)
   it.each([
-    ['/history', 'Stats'], ['/structural-balance', 'Stats'], ['/progress-photos', 'Stats'], ['/measurements', 'Stats'], ['/body', 'Stats'],
+    ['/history', 'Activities'], ['/structural-balance', 'Activities'], ['/progress-photos', 'Activities'], ['/measurements', 'Activities'], ['/body', 'Activities'],
     ['/settings', 'Home'], ['/settings/units', 'Home'], ['/checkin', 'Home'], ['/muscles', 'Exercises'],
   ])('%s lights %s', (pathname, tab) => {
     where.loc = { pathname }
@@ -134,6 +134,6 @@ describe('the tab a screen without its own lights', () => {
   it('Muscles opened from Stats lights Stats, the way its back button goes', () => {
     where.loc = { pathname: '/muscles', state: { from: '/stats' } }
     act(() => { root.render(<TabBar onStart={() => {}} />) })
-    expect(lit()).toEqual(['Stats'])
+    expect(lit()).toEqual(['Activities'])
   })
 })

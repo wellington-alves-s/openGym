@@ -73,6 +73,6 @@ describe('everyone else keeps the bar they have', () => {
   ])('%s', (_, user) => {
     where.loc = { pathname: '/home' }
     as(user)
-    expect(tabs().map(b => b.textContent)).toEqual(['Home', 'Plan', 'Start', 'Stats', 'Exercises'])
+    expect(tabs().map(b => b.textContent)).toEqual(['Home', 'Plan', 'Start', 'Activities', 'Exercises'])
   })
 })

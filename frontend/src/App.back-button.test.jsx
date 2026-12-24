@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // A tap on a page's own back button brings the page it goes to back where it was scrolled to, as
 // the edge swipe back (which presses that same button) and the system back already did. Its push
-// used to open the page at the top, so Stats scrolled down, then Structural balance and back,
+// used to open the page at the top, so Activities scrolled down, then Structural balance and back,
 // started over.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -41,7 +41,7 @@ beforeEach(async () => {
   scrolls = []
   window.scrollTo = vi.fn((x, y) => { scrolls.push([x, y]); Object.defineProperty(window, 'scrollY', { configurable: true, value: y }) })
   await act(async () => { root.render(<App />) })
-  await appear('#app .hdr button[aria-label="History"]')   // Stats loads on demand too
+  await appear('#app .hdr button[aria-label="Performance report"]')   // Stats loads on demand too
 })
 afterEach(() => {
   act(() => root.unmount())
@@ -52,22 +52,26 @@ afterEach(() => {
 
 describe("a page's own back button", () => {
   it('brings Stats back where it was scrolled, not at the top', async () => {
+    const workout = { id: 'w1', d: '2026-07-01', start: Date.UTC(2026, 6, 1, 17), entries: [{ id: '0025', sets: [{ w: 60, r: 5, done: true }] }] }
+    await act(async () => { useStore.setState({ S: { ...useStore.getState().S, workouts: [workout] } }) })
+    // The Body card has an "Open" button of its own.
+    const open = await appear(() => [...document.querySelectorAll('#app .card')]
+      .find(c => c.querySelector('h2')?.textContent === 'Structural balance')?.querySelector('button'))
     await scrolledTo(900)
-    await tap(document.querySelector('#app .hdr button[aria-label="History"]'))
-    expect(window.location.hash).toBe('#/history')
+    await tap(open)
+    expect(window.location.hash).toBe('#/structural-balance')
     expect(scrolls.at(-1)).toEqual([0, 0])          // a page you open starts at the top
     await tap(await appear('#app [data-back]'))
     expect(window.location.hash).toBe('#/stats')
     expect(scrolls.at(-1)).toEqual([0, 900])
   })
 
-  it('sends /measurements to the Measurements tab of Body, and takes it back to Stats', async () => {
+  it('sends /measurements to the Measurements tab of Body, a tab beside Activities', async () => {
     await go('#/measurements')
-    const back = await appear('#app [data-back]')
+    const body = await appear(() => [...document.querySelectorAll('#app button[aria-pressed="true"]')].find(b => b.textContent === 'Body'))
     expect(window.location.hash).toBe('#/body?tab=measurements')
-    expect(back.getAttribute('data-back')).toBe('/stats')
-    await tap(back)
-    expect(window.location.hash).toBe('#/stats')
+    expect(body).toBeTruthy()
+    expect(document.querySelector('#app [data-back]')).toBeNull()
   })
 
   it('takes the progress photos back to Body, the only way in', async () => {

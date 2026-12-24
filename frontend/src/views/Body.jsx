@@ -17,6 +17,7 @@ import { CustomThumb } from '../components/CustomMedia.jsx'
 import LineChart from '../components/LineChart.jsx'
 import WeightRate from '../components/WeightRate.jsx'
 import Icon from '../components/Icon.jsx'
+import ActivityTabs from '../components/ActivityTabs.jsx'
 import { Button, NumberField, Segmented } from '../components/ui.jsx'
 import { progressPhotosOf, openPhotoView } from './ProgressPhotos.jsx'
 import { rangeOptions } from './Stats.jsx'
@@ -147,15 +148,15 @@ function Diagnosis({ S }) {
 }
 
 export default function Body() {
-  const nav = useNavigate()
   const S = useStore(s => s.S)
   const [params, setParams] = useSearchParams()
   const tab = ['measurements', 'advanced'].includes(params.get('tab')) ? params.get('tab') : 'weight'
   return <>
-    <div className="hdr"><button className="iconbtn" data-back="/stats" onClick={() => nav('/stats')} aria-label={t('Stats')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('Body')}</h1></div>
+    <div className="hdr">
+      <div style={{ flex: 1 }}><h1>{t('Body')}</h1></div>
       <Button size="sm" variant="tinted" icon="plus" onClick={() => bodyCheckinSheet()}>{t('Check-in')}</Button>
     </div>
+    <ActivityTabs />
     <Photos S={S} />
     <Segmented value={tab} onChange={v => setParams({ tab: v }, { replace: true })}
       options={[{ value: 'weight', label: t('Weight') }, { value: 'measurements', label: t('Measurements') }, { value: 'advanced', label: t('Advanced') }]} />

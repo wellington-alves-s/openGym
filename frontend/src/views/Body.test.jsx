@@ -52,7 +52,8 @@ describe('the Body screen', () => {
   it('renders empty: no photos, no weight, BMI asking for height; Check-in opens the sheet', () => {
     seed()
     const host = render(<Body />)
-    expect(host.querySelector('[data-back]').getAttribute('data-back')).toBe('/stats')
+    expect(host.querySelector('[data-back]')).toBeNull()   // a tab, not a level below Activities
+    expect([...host.querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent)).toContain('Body')
     expect(host.textContent).toContain('No progress photos yet.')
     expect(host.textContent).toContain('Log your weight')
     expect(host.textContent).toContain('Enter your height')
