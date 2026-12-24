@@ -24,6 +24,12 @@ describe('workoutText', () => {
     ],
   }
 
+  it('heads a legacy workout with its start day', () => {
+    const start = new Date('2026-09-03T09:00:00').getTime()
+    const text = workoutText({ ...w, d: '', start, end: start + 58 * 60000 }, { unit: 'kg', nameOf })
+    expect(text.split('\n')[0]).toBe(`Push · ${fmtDate('2026-09-03', true, true)}`)
+  })
+
   it('reads as the heading, each exercise with its work sets, supersets together, then the note', () => {
     expect(workoutText(w, { unit: 'kg', nameOf })).toBe([
       `Push · ${fmtDate('2026-09-03', true, true)}`,

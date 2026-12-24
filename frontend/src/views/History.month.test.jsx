@@ -5,6 +5,7 @@ import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
+import { fmtDate } from '../lib/format.js'
 let DEF, useStore, History, historyRows, monthRows
 
 const clone = v => JSON.parse(JSON.stringify(v))
@@ -72,7 +73,9 @@ describe('History shows a month', () => {
     const lines = [...mount().querySelectorAll('.list .item .ss')].map(e => e.textContent)
     expect(lines).toHaveLength(2)
     expect(lines.join()).not.toContain('Invalid Date')
-    expect(lines.join()).toMatch(/Sep.*Sep/)
+    // Newest first: 'bad' started on the 4th, 'old' on the 3rd.
+    expect(lines[0]).toContain(fmtDate('2026-09-04', true))
+    expect(lines[1]).toContain(fmtDate('2026-09-03', true))
   })
 
   // A full desktop window made the calendar's square cells push the list below the fold.
@@ -93,12 +96,13 @@ describe('History shows a month', () => {
     expect(names(host)).toEqual(['aug', 'Sick'])
   })
 
-  it('says so for an empty month of a history that has workouts', () => {
+  it('says so once for an empty month of a history that has workouts', () => {
     install(two())
     const host = mount()
     click(host, 'Next month')
     expect(host.querySelector('.list')).toBeNull()
-    expect(host.querySelector('.empty').textContent).toBe('No workouts this month')
+    expect(host.querySelector('.empty')).toBeNull()
+    expect(host.textContent.split('No workouts this month')).toHaveLength(2)
   })
 
   it('welcomes someone with no workout and no note', () => {
@@ -114,5 +118,16 @@ describe('History shows a month', () => {
     const host = mount()
     expect(month(host)).toBe('August 2026')
     expect(names(host)).toEqual(['aug', 'Sick'])
+  })
+
+  it('stepping back to the current month does not pin it past its end', () => {
+    install(two())
+    const first = mount()
+    click(first, 'Previous month')
+    click(first, 'Next month')
+    act(() => roots.pop().unmount())
+    document.body.innerHTML = ''
+    vi.setSystemTime(new Date('2026-10-02T12:00:00'))
+    expect(month(mount())).toBe('October 2026')
   })
 })

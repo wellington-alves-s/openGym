@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { fmtDate, fmtVol, fmtDur, todayISO, isoOf, DAYS, weekOrder, weekStartOf, weekDayOffset, MONTHS_LONG } from '../lib/format.js'
-import { effectiveRoutineIds, workoutDay, sessionVolume } from '../lib/history.js'
+import { effectiveRoutineIds, workoutDay, workoutDuration, sessionVolume } from '../lib/history.js'
 import { pinState } from '../lib/queue.js'
 import { dayNoteOf, dayNoteLine } from '../lib/day-notes.js'
 import { t, tn } from '../lib/i18n.js'
@@ -31,7 +31,7 @@ export default function MonthCalendar({ start, close, month, onMonth }) {
   const daysIn = new Date(y, mo + 1, 0).getDate()
   const monthWs = st.workouts.filter(w => workoutDay(w)?.startsWith(y + '-' + String(mo + 1).padStart(2, '0')))
   const monthVol = monthWs.reduce((a, w) => a + sessionVolume(w, st), 0)
-  const monthMs = monthWs.reduce((a, w) => a + Math.max(0, (w.end || w.start) - w.start), 0)
+  const monthMs = monthWs.reduce((a, w) => a + workoutDuration(w), 0)
   const cells = []
   for (let i = 0; i < startOffset; i++) cells.push(<div key={'e' + i} />)
   for (let d = 1; d <= daysIn; d++) {

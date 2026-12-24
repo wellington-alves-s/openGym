@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { todayISO } from '../lib/format.js'
-import { calendarSheet } from '../sheets.jsx'
+import { fmtDate, todayISO } from '../lib/format.js'
+import { calendarSheet, workoutDetailSheet } from '../sheets.jsx'
 import MonthCalendar from './MonthCalendar.jsx'
 
 const mounted = []
@@ -33,6 +33,29 @@ describe('Calendar canonical workout days', () => {
   afterEach(() => {
     act(() => { mounted.splice(0).forEach(root => root.unmount()) })
     useStore.setState({ S: original })
+  })
+
+  it('adds up the month time past a workout that has no start', () => {
+    const day = todayISO()
+    const start = new Date(day + 'T09:00:00').getTime()
+    useStore.setState({ S: { ...original, workouts: [
+      { id: 'timed', d: day, start, end: start + 45 * 60000, name: 'Timed', entries: [] },
+      { id: 'clockless', d: day, name: 'Clockless', entries: [] },
+    ] } })
+    calendarSheet(day)
+    const host = renderTop()
+    expect(host.textContent).toContain('2 workouts · 45 min')
+    expect(host.textContent).not.toContain('NaN')
+  })
+
+  it('heads a legacy workout with its start day in the detail sheet', () => {
+    const start = new Date('2026-09-03T09:00:00').getTime()
+    const w = { id: 'legacy', d: '', start, end: start + 15 * 60000, name: 'Legacy', entries: [] }
+    useStore.setState({ S: { ...original, workouts: [w] } })
+    workoutDetailSheet(w)
+    const host = renderTop()
+    expect(host.textContent).toContain(fmtDate('2026-09-03', true))
+    expect(host.textContent).not.toContain('Invalid Date')
   })
 
   it('keeps multiple legacy sessions on the heatmap fallback day clickable in Calendar', () => {

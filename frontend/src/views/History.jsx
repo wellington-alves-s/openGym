@@ -33,7 +33,8 @@ export default function History() {
   const S = useStore(s => s.S)
   const [picked, setPicked] = useState(pickedMonth)
   const month = picked || todayISO().slice(0, 7)
-  const onMonth = m => { pickedMonth = m; setPicked(m) }
+  // The current month is not a pick: kept as one, an app left open past month end stayed on it.
+  const onMonth = m => { pickedMonth = m === todayISO().slice(0, 7) ? null : m; setPicked(pickedMonth) }
   const rows = monthRows(S, month)
   return <>
     <div className="hdr">
@@ -44,10 +45,11 @@ export default function History() {
     <div className="narrow">
       <Button icon="plus" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>
       <div className="card"><MonthCalendar month={month} onMonth={onMonth} /></div>
-      {rows.length ? <div className="list">{rows.map(r => r.w
+      {rows.length > 0 && <div className="list">{rows.map(r => r.w
         ? <WorkoutRow key={r.w.id} w={r.w} onClick={() => workoutDetailSheet(r.w)} />
-        : <DayNoteRow key={'note-' + r.d} iso={r.d} note={r.note} />)}</div>
-        : <div className="empty"><div className="ico"><Icon name="history" /></div>{historyRows(S).length ? t('No workouts this month') : t('No workouts yet. Your first one will land here.')}</div>}
+        : <DayNoteRow key={'note-' + r.d} iso={r.d} note={r.note} />)}</div>}
+      {/* A welcome for an empty history only: the calendar already says an empty month is one. */}
+      {!historyRows(S).length && <div className="empty"><div className="ico"><Icon name="history" /></div>{t('No workouts yet. Your first one will land here.')}</div>}
     </div>
   </>
 }
