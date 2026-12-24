@@ -40,11 +40,14 @@ export default function History() {
       <div style={{ flex: 1 }}><h1>{t('History')}</h1><div className="sub">{tn('{0} workout', '{0} workouts', S.workouts.length)}</div></div>
       {S.workouts.length > 0 && <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>}</div>
     <ActivityTabs />
-    <Button icon="plus" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>
-    <div className="card"><MonthCalendar month={month} onMonth={onMonth} /></div>
-    {rows.length ? <div className="list">{rows.map(r => r.w
-      ? <WorkoutRow key={r.w.id} w={r.w} onClick={() => workoutDetailSheet(r.w)} />
-      : <DayNoteRow key={'note-' + r.d} iso={r.d} note={r.note} />)}</div>
-      : <div className="empty"><div className="ico"><Icon name="history" /></div>{historyRows(S).length ? t('No workouts this month') : t('No workouts yet. Your first one will land here.')}</div>}
+    {/* One column on a computer: the calendar's square cells filled a full-width window. */}
+    <div className="narrow">
+      <Button icon="plus" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>
+      <div className="card"><MonthCalendar month={month} onMonth={onMonth} /></div>
+      {rows.length ? <div className="list">{rows.map(r => r.w
+        ? <WorkoutRow key={r.w.id} w={r.w} onClick={() => workoutDetailSheet(r.w)} />
+        : <DayNoteRow key={'note-' + r.d} iso={r.d} note={r.note} />)}</div>
+        : <div className="empty"><div className="ico"><Icon name="history" /></div>{historyRows(S).length ? t('No workouts this month') : t('No workouts yet. Your first one will land here.')}</div>}
+    </div>
   </>
 }

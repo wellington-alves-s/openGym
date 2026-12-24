@@ -85,7 +85,7 @@ describe('lists on a computer', () => {
     expect(displayOf(['list', 'routine-list'], [app, page('narrow')])).toBe('flex')
   })
 
-  it('keep two columns on the full-width pages (Library, History, Stats, Plan, Muscles)', () => {
+  it('keep two columns on the full-width pages (Library, Stats, Plan, Muscles)', () => {
     expect(displayOf(['list'], [app])).toBe('grid')
     expect(displayOf(['list'], [app, page('card')])).toBe('grid')
   })

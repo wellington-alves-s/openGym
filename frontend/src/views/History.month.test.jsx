@@ -67,6 +67,22 @@ describe('History shows a month', () => {
     expect(monthRows(st, '2026-09')).toEqual([])
   })
 
+  it('the row of a workout with no usable d reads its start day', () => {
+    install({ workouts: [w('old', '', '2026-09-03'), w('bad', '2026-13-40', '2026-09-04')] })
+    const lines = [...mount().querySelectorAll('.list .item .ss')].map(e => e.textContent)
+    expect(lines).toHaveLength(2)
+    expect(lines.join()).not.toContain('Invalid Date')
+    expect(lines.join()).toMatch(/Sep.*Sep/)
+  })
+
+  // A full desktop window made the calendar's square cells push the list below the fold.
+  it('keeps the calendar and the list in one narrow column', () => {
+    install(two())
+    const host = mount()
+    expect(host.querySelector('.narrow > .card .cal-grid')).not.toBeNull()
+    expect(host.querySelector('.narrow > .list')).not.toBeNull()
+  })
+
   it('opens on the current month, and the arrows change the list with the calendar', () => {
     install(two())
     const host = mount()

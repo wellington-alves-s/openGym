@@ -2114,7 +2114,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .workout-end-spacer{height:40px}
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   .cols>*{min-width:0}
-  /* Two columns on the full-width pages (Library, History, Stats, Plan, Muscles). A .narrow page
+  /* Two columns on the full-width pages (Library, Stats, Plan, Muscles). A .narrow page
      is a single 640px column and keeps its lists in one too. The #app in that selector is what
      lets it win: `.narrow .list` alone lost to `#app .list` on specificity, so Home, Workout,
      Admin and the rest showed their lists two-up on a computer. Sheets live in #modal-root,
