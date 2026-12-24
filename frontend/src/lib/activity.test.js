@@ -97,12 +97,16 @@ describe('regionShare and kindShare', () => {
     expect(sum(out)).toBeCloseTo(100)
     expect(out.map(x => x.pct)).toEqual(out.map(x => x.pct).sort((a, b) => b - a))
     expect(regionShare([workout(shift(TODAY, -7))], 7, TODAY)).toEqual([])
+    // Bench press: chest 1, deltoids and triceps 0.4 each, so chest has 1 of 1.8.
+    const [first] = regionShare([workout(TODAY, [set()], '0025')], 7, TODAY)
+    expect(first).toEqual({ muscle: 'chest', pct: expect.closeTo(100 / 1.8) })
   })
 
   it('lists exercise types in catalogue order with unknown ones last, matching the set total', () => {
     const out = kindShare(mixed, 7, TODAY)
     expect(out.map(x => x.kind)).toEqual(['strength', 'stretching', 'other'])
     expect(out.map(x => x.sets)).toEqual([3, 1, 1])
+    expect(out.map(x => x.pct)).toEqual([60, 20, 20])
     expect(sum(out)).toBeCloseTo(100)
     expect(out.reduce((n, x) => n + x.sets, 0)).toBe(totals(mixed).sets)
   })

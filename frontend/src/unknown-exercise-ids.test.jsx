@@ -97,7 +97,7 @@ beforeEach(() => {
   useUI.setState({ sheets: [], toasts: [], timer: null, work: null })
   document.body.innerHTML = ''
 })
-afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
+afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }); vi.useRealTimers() })
 
 describe('exercise ids this build does not know', () => {
   it('the id really is unknown here, and exOr stands in for it', () => {
@@ -137,8 +137,11 @@ describe('exercise ids this build does not know', () => {
   }
 
   it('History, a past workout, its exercise history and detail draw it', () => {
+    // History shows one month: mid-month, so both past workouts (7 and 14 days back) are in it.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-16T12:00:00'))
     seed()
-    render(<History />)
+    expect(render(<History />).querySelectorAll('.list .item')).toHaveLength(2)
     workoutDetailSheet(useStore.getState().S.workouts[0])
     expect(mountTopSheet().textContent).toContain(UNK)   // a past record names it by its id
     exerciseHistorySheet(UNK)
