@@ -105,7 +105,7 @@ machine, never in CI (see "Exercise media" below and docs/APP_STORES.md).
   linked by `components/ActivityTabs.jsx` (a switch replaces the history entry, so none has a back
   arrow and `lib/back.js` treats each as a root). `views/Stats.jsx` is Activities: period totals,
   trained regions and exercise types (`components/ActivityOverview.jsx`; 7, 14, 28 or 90 days, 28
-  to start, kept only while the screen is open), then the tiles, the muscle and effort cards and
+  to start, the picked one lasting the session), then the tiles, the muscle and effort cards and
   progress per exercise. The overview's numbers are the pure `lib/activity.js`: a period is the
   calendar days ending today, counted by `workoutDay`, compared with the same length right before.
   `views/History.jsx` shows one month, the calendar and then that month's workouts and day notes

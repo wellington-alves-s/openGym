@@ -4,7 +4,6 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXIDX } from '../lib/exercises.js'
-import ActivityOverview from './ActivityOverview.jsx'
 
 const mocks = vi.hoisted(() => ({ nav: null, charts: [], map: null }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.nav }))
@@ -23,8 +22,12 @@ const workout = (d, entries, minutes = 60) => {
   return { id: d + entries.length, d, start, end: start + minutes * 60000, entries }
 }
 
-let root, host
-beforeEach(() => { mocks.nav = vi.fn(); mocks.charts = []; mocks.map = null })
+let root, host, ActivityOverview
+beforeEach(async () => {
+  mocks.nav = vi.fn(); mocks.charts = []; mocks.map = null
+  vi.resetModules()   // the picked period is a module variable
+  ;({ default: ActivityOverview } = await import('./ActivityOverview.jsx'))
+})
 afterEach(() => { act(() => root.unmount()); host.remove() })
 
 function mount(workouts) {
@@ -49,6 +52,15 @@ describe('ActivityOverview', () => {
     expect(total('sets')).toBeNull()
   })
 
+  it('keeps the picked period after leaving and coming back', () => {
+    const list = [workout('2026-12-20', [entry(BENCH)])]
+    mount(list)
+    click(periods()[3])
+    act(() => root.unmount()); host.remove()
+    mount(list)
+    expect(periods().find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('90d')
+  })
+
   it('shows the four totals with the change against the period before', () => {
     mount([
       workout('2026-12-20', [entry(BENCH, [work(), work()])], 60),
@@ -58,8 +70,29 @@ describe('ActivityOverview', () => {
     for (const [key, label, value] of rows) {
       expect(total(key).querySelector('.muted').textContent).toBe(label)
       expect(total(key).querySelector('.stat-v').textContent).toBe(value)
-      expect(total(key).querySelector('[data-delta]').textContent).toBe('+100%')
+      const delta = total(key).querySelector('[data-delta]')
+      expect(delta.textContent).toBe('+100%')
+      // Readable, and the sign stays in front in a right-to-left language.
+      expect(delta.classList.contains('muted')).toBe(true)
+      expect(delta.getAttribute('dir')).toBe('ltr')
     }
+  })
+
+  it('shows a dash and no change for time when no workout has a clock', () => {
+    mount([workout('2026-12-20', [entry(BENCH)], 0), workout('2026-11-20', [entry(BENCH)], 30)])
+    expect(total('time').querySelector('.stat-v').textContent).toBe('–')
+    expect(total('time').querySelector('[data-delta]')).toBeNull()
+    expect(total('sets').querySelector('[data-delta]')).not.toBeNull()
+  })
+
+  it('draws no mini-chart for a total of zero', () => {
+    mount([workout('2026-12-20', [entry(BENCH, [warm()])])])
+    expect(total('time').querySelector('.chart')).not.toBeNull()
+    for (const key of ['sets', 'reps', 'volume']) {
+      expect(total(key).querySelector('.chart')).toBeNull()
+      expect(total(key).querySelector('.stat-v')).not.toBeNull()
+    }
+    expect(mocks.charts).toHaveLength(1)
   })
 
   it('shows no change when the period before is empty', () => {
@@ -93,6 +126,16 @@ describe('ActivityOverview', () => {
     expect(mocks.map.body).toBe('female')
     expect(mocks.map.onMuscle).toBeUndefined()
     expect(Object.keys(mocks.map.load)).toEqual(names('data-region'))
+    // The bars are scaled to the largest region, the labels and the map keep the true share.
+    const bars = rows.map(r => parseFloat(r.querySelector('.bar i').style.width))
+    const shares = Object.values(mocks.map.load)
+    expect(bars[0]).toBe(100)
+    bars.forEach((bar, i) => expect(bar).toBeCloseTo(shares[i] / shares[0] * 100))
+    expect(shares[0]).toBeLessThan(100)
+    // Tappable like every other row, and its name still carries the share.
+    expect(rows[0].querySelector('svg.chev')).not.toBeNull()
+    expect(rows[0].hasAttribute('aria-label')).toBe(false)
+    expect(rows[0].textContent).toContain(pcts[0] + '%')
     click(rows[0])
     expect(mocks.nav).toHaveBeenCalledWith('/muscles?m=chest', { state: { from: '/stats' } })
   })
@@ -103,6 +146,17 @@ describe('ActivityOverview', () => {
     expect(names('data-kind')).toEqual(['strength', 'cardio', 'other'])
     const other = host.querySelector('[data-kind="other"]')
     expect([other.querySelector('.nm').textContent, other.querySelector('.v').textContent]).toEqual(['Other', '25%'])
+    // A type's bar is its true share, and it has nowhere to go.
+    expect(other.querySelector('.bar i').style.width).toBe('25%')
+    expect(other.querySelector('svg')).toBeNull()
+  })
+
+  it('says "<1%" for a share that rounds to zero', () => {
+    const many = Array.from({ length: 250 }, work)
+    mount([workout('2026-12-20', [entry(BENCH, many), entry(CARDIO)])])
+    expect(host.querySelector('[data-kind="cardio"] .v').textContent).toBe('<1%')
+    const regions = [...host.querySelectorAll('[data-region] .v')].map(v => v.textContent)
+    expect(regions).not.toContain('0%')
   })
 
   it('keeps the types when no exercise has a mapped muscle', () => {
