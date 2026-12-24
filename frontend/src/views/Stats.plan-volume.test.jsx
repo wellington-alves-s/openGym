@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ S: null }))
+vi.mock('../components/ActivityOverview.jsx', () => ({ default: () => null }))
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: mocks.S }) }))
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/stats' }), useNavigate: () => vi.fn() }))
 vi.mock('../sheets.jsx', () => ({

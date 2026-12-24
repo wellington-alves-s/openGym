@@ -3136,4 +3136,6 @@ export default {
   'making a code to pair the phone app': 'making a code to pair the phone app',
   'deleting their account': 'deleting their account',
   'unknown caller': 'unknown caller',
+  'Most trained regions': 'Most trained regions',
+  'Exercise types': 'Exercise types',
 }

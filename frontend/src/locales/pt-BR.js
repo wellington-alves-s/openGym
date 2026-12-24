@@ -4,6 +4,8 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  'Most trained regions': 'Regiões mais treinadas',
+  'Exercise types': 'Tipos de exercício',
   'Activities': 'Atividades',
   'Now in Activities, next to Muscle balance': 'Agora em Atividades, ao lado do equilíbrio muscular',
   'The search finds it by these too. Separate them with commas.': 'A busca também encontra o exercício por estes. Separe com vírgulas.',

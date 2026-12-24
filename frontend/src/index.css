@@ -1810,6 +1810,10 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 .mrow .bar{width:74px;height:5px;border-radius:3px;background:var(--surface-2);flex:none;overflow:hidden}
 .mrow .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
 .mrow .v{font-size:12px;color:var(--label-2);min-width:52px;text-align: end;flex:none}
+button.mrow{width:100%;text-align:start;min-height:44px}
+/* Activities: the period totals, one under the other on a phone. */
+.act-totals{display:grid;gap:14px}
+.act-totals>*{min-width:0}
 /* The Week view's "done/planned · %" (#573): wider than a set count, and as wide on every row, so
    the bars line up the way they do in 30d, 90d and All. coach.css has a `.cmp` of its own (the
    Coach's comparison rows) with a rule line and padding, loaded on every page: reset both here. */
@@ -2114,6 +2118,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .workout-end-spacer{height:40px}
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   .cols>*{min-width:0}
+  .act-totals{grid-template-columns:1fr 1fr}
   /* Two columns on the full-width pages (Library, Stats, Plan, Muscles). A .narrow page
      is a single 640px column and keeps its lists in one too. The #app in that selector is what
      lets it win: `.narrow .list` alone lost to `#app .list` on specificity, so Home, Workout,

@@ -46,6 +46,11 @@ const history = () => [
 ]
 
 describe('Stats: lifted in total', () => {
+  it('carries the period picker of the Activities blocks', () => {
+    mount({}, history())
+    expect([...host.querySelectorAll('.seg button')].map(b => b.textContent)).toContain('28d')
+  })
+
   it('adds up every session in the profile unit', () => {
     expect(mount({}, history())).toBe('11,513 kg')
   })

@@ -7,6 +7,7 @@ import Stats from './Stats.jsx'
 import { fmtDate } from '../lib/format.js'
 
 const mocks = vi.hoisted(() => ({ S: null, nav: [] }))
+vi.mock('../components/ActivityOverview.jsx', () => ({ default: () => null }))
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: mocks.S }) }))
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/stats' }), useNavigate: () => to => mocks.nav.push(to) }))
 vi.mock('../sheets.jsx', () => ({

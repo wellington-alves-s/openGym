@@ -9,6 +9,7 @@ const NOW = new Date(2026, 8, 30, 12).getTime()
 const press = { id: 'press', n: 'Press', primaries: ['chest'], secondaries: ['triceps'], custom: true }
 const mocks = vi.hoisted(() => ({ S: null, bodyMaps: [], nav: null }))
 
+vi.mock('../components/ActivityOverview.jsx', () => ({ default: () => null }))
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: mocks.S }) }))
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/stats' }), useNavigate: () => (...a) => mocks.nav?.(...a) }))
 vi.mock('../sheets.jsx', () => ({

@@ -3133,4 +3133,6 @@ export default {
   'making a code to pair the phone app': 'criar um código para emparelhar a app do telemóvel',
   'deleting their account': 'eliminar a própria conta',
   'unknown caller': 'origem desconhecida',
+  'Most trained regions': 'Regiões mais treinadas',
+  'Exercise types': 'Tipos de exercício',
 }

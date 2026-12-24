@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 // Passed through untouched; the spy only counts how often the Effort card reads a set.
+vi.mock('../components/ActivityOverview.jsx', () => ({ default: () => null }))
 vi.mock('../lib/recovery.js', async importOriginal => {
   const actual = await importOriginal()
   return { ...actual, resolveSetRir: vi.fn(actual.resolveSetRir) }
