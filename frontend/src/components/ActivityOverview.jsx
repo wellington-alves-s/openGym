@@ -66,7 +66,7 @@ export default function ActivityOverview({ S, today = todayISO() }) {
               <span className="stat-v">{value}</span>
               {delta != null && <span className="small dim" data-delta>{(delta > 0 ? '+' : '') + delta}%</span>}
             </div>
-            <LineChart points={points[key]} h={48} axes={false} unit={unit} />
+            <div className="chart"><LineChart points={points[key]} h={48} axes={false} unit={unit} /></div>
           </div>
         })}
       </div>}
@@ -84,10 +84,13 @@ export default function ActivityOverview({ S, today = todayISO() }) {
     </div>}
     {kinds.length > 0 && <div className="card">
       <h2>{t('Exercise types')}</h2>
-      {kinds.map(({ kind, pct }) => <div key={kind} className="mrow" data-kind={kind}>
-        {/* The catalogue's type keys are lower case. */}
-        <ShareRow name={t(kind === 'other' ? 'Other' : kind)} nameClass="capitalize" pct={pct} />
-      </div>)}
+      {/* Two columns on a computer, so a name stays near its bar. */}
+      <div className="cols">
+        {kinds.map(({ kind, pct }) => <div key={kind} className="mrow" data-kind={kind}>
+          {/* The catalogue's type keys are lower case. */}
+          <ShareRow name={t(kind === 'other' ? 'Other' : kind)} nameClass="capitalize" pct={pct} />
+        </div>)}
+      </div>
     </div>}
   </>
 }
