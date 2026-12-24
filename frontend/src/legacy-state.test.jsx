@@ -67,7 +67,7 @@ beforeAll(async () => {
   }
 }, 120000)
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; document.body.innerHTML = '' })
-afterEach(() => { act(() => { mounted.splice(0).forEach(r => r.unmount()) }) })
+afterEach(() => { act(() => { mounted.splice(0).forEach(r => r.unmount()) }); vi.useRealTimers() })
 afterAll(() => localStorage.clear())
 
 describe('a phone that has kept its v1.0.0 data updates to this build', () => {
@@ -101,6 +101,9 @@ describe('a phone that has kept its v1.0.0 data updates to this build', () => {
 
   it('draws History, Stats and the plan without throwing, with the old workouts in them', () => {
     const { History, Stats, Plan } = views
+    // History opens on the current month, and these workouts are from July 2026.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-07-16T12:00:00'))
     const host = render(<History />)
     expect(host.textContent).toContain('Push day')
     expect(host.textContent).toContain('Legs')

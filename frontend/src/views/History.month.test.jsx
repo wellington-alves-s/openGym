@@ -1,0 +1,102 @@
+// @vitest-environment happy-dom
+// History shows one month: the calendar on top, under it that month's workouts and day notes.
+// The month picked is kept for the session, so coming back shows it again.
+import React, { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+let DEF, useStore, History, historyRows, monthRows
+
+const clone = v => JSON.parse(JSON.stringify(v))
+const w = (id, d, start = d) => ({ id, d, start: Date.parse(start + 'T10:00:00'), end: Date.parse(start + 'T11:00:00'), name: id, entries: [], prs: [] })
+const note = text => ({ tag: 'sick', text, _ts: 5 })
+function install(extra = {}) {
+  const st = clone(DEF)
+  Object.assign(st, { routines: [], week: {}, dayPlan: {}, dayNotes: {}, active: null, workouts: [], weighIn: false }, extra)
+  useStore.setState({ S: st, user: null })
+  return st
+}
+
+const roots = []
+function mount() {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  roots.push(root)
+  act(() => root.render(<MemoryRouter><History /></MemoryRouter>))
+  return host
+}
+const names = host => [...host.querySelectorAll('.list .item .tt')].map(e => e.textContent)
+const month = host => host.querySelector('.card h3').textContent
+const click = (host, label) => act(() => { host.querySelector(`[aria-label="${label}"]`).click() })
+
+describe('History shows a month', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-16T12:00:00'))
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    vi.resetModules()   // the remembered month is a module variable
+    ;({ DEF, useStore } = await import('../store/useStore.js'))
+    ;({ default: History, historyRows, monthRows } = await import('./History.jsx'))
+  })
+  afterEach(() => {
+    for (const r of roots.splice(0)) act(() => r.unmount())
+    document.body.innerHTML = ''
+    vi.useRealTimers()
+  })
+
+  const two = () => ({
+    workouts: [w('aug', '2026-08-30'), w('sep', '2026-09-02'), w('late', '2026-09-15')],
+    dayNotes: { '2026-09-10': note('Flu'), '2026-08-12': note('Cold') },
+  })
+
+  it('monthRows gives only that month, newest first, days off with a note among them', () => {
+    const st = install(two())
+    expect(monthRows(st, '2026-09').map(r => r.w ? r.w.id : 'note ' + r.d)).toEqual(['late', 'note 2026-09-10', 'sep'])
+    expect(monthRows(st, '2026-07')).toEqual([])
+  })
+
+  it('a workout with no usable d goes by its start, and its day is a trained one', () => {
+    const st = install({ workouts: [w('old', '', '2026-09-03')], dayNotes: { '2026-09-03': note('Flu') } })
+    expect(historyRows(st).map(r => r.d)).toEqual(['2026-09-03'])
+    expect(monthRows(st, '2026-09').map(r => r.w?.id)).toEqual(['old'])
+  })
+
+  it('a workout with no day at all is in no month, as on the calendar', () => {
+    const st = install({ workouts: [{ id: 'lost', d: '2026-09-99', entries: [], prs: [] }] })
+    expect(monthRows(st, '2026-09')).toEqual([])
+  })
+
+  it('opens on the current month, and the arrows change the list with the calendar', () => {
+    install(two())
+    const host = mount()
+    expect(month(host)).toBe('September 2026')
+    expect(names(host)).toEqual(['late', 'Sick', 'sep'])
+    click(host, 'Previous month')
+    expect(month(host)).toBe('August 2026')
+    expect(names(host)).toEqual(['aug', 'Sick'])
+  })
+
+  it('says so for an empty month of a history that has workouts', () => {
+    install(two())
+    const host = mount()
+    click(host, 'Next month')
+    expect(host.querySelector('.list')).toBeNull()
+    expect(host.querySelector('.empty').textContent).toBe('No workouts this month')
+  })
+
+  it('welcomes someone with no workout and no note', () => {
+    install()
+    expect(mount().querySelector('.empty').textContent).toBe('No workouts yet. Your first one will land here.')
+  })
+
+  it('keeps the picked month after leaving and coming back', () => {
+    install(two())
+    click(mount(), 'Previous month')
+    act(() => roots.pop().unmount())
+    document.body.innerHTML = ''
+    const host = mount()
+    expect(month(host)).toBe('August 2026')
+    expect(names(host)).toEqual(['aug', 'Sick'])
+  })
+})

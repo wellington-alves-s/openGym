@@ -1,56 +1,50 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { t, tn } from '../lib/i18n.js'
 import { WorkoutRow, DayNoteRow, workoutDetailSheet, logPastWorkoutSheet } from '../sheets.jsx'
 import { Button } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import ActivityTabs from '../components/ActivityTabs.jsx'
+import MonthCalendar from '../components/MonthCalendar.jsx'
 import { dayNoteOf } from '../lib/day-notes.js'
+import { workoutDay } from '../lib/history.js'
+import { todayISO } from '../lib/format.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
 
 // Newest first: every workout, and in between them the days off you left a note on (#261). A
 // note on a day that has a workout too stays in the day sheet; the workout speaks for that day.
 export function historyRows(S) {
-  const trained = new Set((S.workouts || []).map(w => w?.d))
+  // The calendar's day (an old record without a usable `d` goes by its start).
+  const workouts = (S.workouts || []).map(w => ({ d: workoutDay(w) || w.d, w }))
+  const trained = new Set(workouts.map(r => r.d))
   const notes = Object.keys(S.dayNotes || {}).filter(d => !trained.has(d)).map(d => ({ d, note: dayNoteOf(S, d) })).filter(x => x.note)
-  const rows = [...(S.workouts || []).map(w => ({ d: w.d, w })), ...notes]
+  const rows = [...workouts, ...notes]
   // Stable, so workouts keep the order they are stored in (by day, then start) within a day.
   return rows.map((r, i) => [r, i]).sort((a, b) => (a[0].d < b[0].d ? 1 : a[0].d > b[0].d ? -1 : b[1] - a[1])).map(([r]) => r)
 }
 
-// The list grows as it is scrolled: the first PAGE rows, then PAGE more whenever its end comes
-// within a screen or so. A 400-workout history rendered every row (some 1500 components) on each
-// open. How far it had grown is kept for the session, so coming back (the back button, the edge
-// swipe) renders the same rows and the page lands where it was scrolled to.
-export const HISTORY_PAGE = 60
-let grownTo = HISTORY_PAGE
+// The rows of one month ('YYYY-MM'). A workout with no day at all is in none, as on the calendar.
+export const monthRows = (S, month) => historyRows(S).filter(r => (r.w ? workoutDay(r.w) : r.d)?.startsWith(month))
+
+// The month picked, kept for the session so coming back shows it again.
+let pickedMonth = null
 
 export default function History() {
   const S = useStore(s => s.S)
-  const rows = historyRows(S)
-  const [shown, setShown] = useState(() => Math.max(HISTORY_PAGE, grownTo))
-  const end = useRef(null)
-  const more = rows.length > shown
-  useEffect(() => { grownTo = Math.max(grownTo, shown) }, [shown])
-  useEffect(() => {
-    if (!more) return
-    const IO = typeof window !== 'undefined' ? window.IntersectionObserver : undefined
-    // Without an observer (an old engine) the list is simply whole, as before.
-    if (typeof IO !== 'function') { setShown(Infinity); return }
-    const io = new IO(es => { if (es.some(e => e.isIntersecting)) setShown(n => n + HISTORY_PAGE) }, { rootMargin: '0px 0px 1200px 0px' })
-    if (end.current) io.observe(end.current)
-    return () => io.disconnect()
-  }, [more, shown])
+  const [picked, setPicked] = useState(pickedMonth)
+  const month = picked || todayISO().slice(0, 7)
+  const onMonth = m => { pickedMonth = m; setPicked(m) }
+  const rows = monthRows(S, month)
   return <>
     <div className="hdr">
       <div style={{ flex: 1 }}><h1>{t('History')}</h1><div className="sub">{tn('{0} workout', '{0} workouts', S.workouts.length)}</div></div>
       {S.workouts.length > 0 && <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>}</div>
     <ActivityTabs />
     <Button icon="plus" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>
-    {rows.length ? <><div className="list">{(more ? rows.slice(0, shown) : rows).map(r => r.w
+    <div className="card"><MonthCalendar month={month} onMonth={onMonth} /></div>
+    {rows.length ? <div className="list">{rows.map(r => r.w
       ? <WorkoutRow key={r.w.id} w={r.w} onClick={() => workoutDetailSheet(r.w)} />
       : <DayNoteRow key={'note-' + r.d} iso={r.d} note={r.note} />)}</div>
-      {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}</>
-      : <div className="empty"><div className="ico"><Icon name="history" /></div>{t('No workouts yet. Your first one will land here.')}</div>}
+      : <div className="empty"><div className="ico"><Icon name="history" /></div>{historyRows(S).length ? t('No workouts this month') : t('No workouts yet. Your first one will land here.')}</div>}
   </>
 }

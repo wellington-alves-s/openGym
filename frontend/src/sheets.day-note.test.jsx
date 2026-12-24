@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #261: "I want to write a note why I missed today, and see it in the heatmap." The day sheet
 // offers a note on today and past days with nothing logged, the note sheet saves a quick pick
-// and a line of text (or takes it away), and the calendar, heatmap, week strip and History show it.
+// and a line of text (or takes it away), and the calendar, week strip and History show it.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -9,7 +9,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { dayOverrideSheet, dayNoteSheet, calendarSheet } from './sheets.jsx'
-import Heatmap from './components/Heatmap.jsx'
 import History, { historyRows } from './views/History.jsx'
 import { withDayNote, dayNoteOf } from './lib/day-notes.js'
 
@@ -145,17 +144,6 @@ describe('where a noted day shows', () => {
     useUI.setState({ sheets: [] })
     calendarSheet('2026-09-01')
     expect(mountTopSheet().querySelector('.cal-legend').textContent).not.toContain('Day note')
-  })
-
-  it('the heatmap outlines it and lets you tap it', () => {
-    install({ dayNotes: notes })
-    const onDay = vi.fn()
-    const host = mount(<Heatmap S={S()} onDay={onDay} />)
-    const cell = [...host.querySelectorAll('.hm-c')].find(c => c.getAttribute('title')?.startsWith('2026-09-14'))
-    expect(cell.className).toContain('noted')
-    expect(cell.getAttribute('title')).toBe('2026-09-14 · Sick · Flu')
-    act(() => { cell.click() })
-    expect(onDay).toHaveBeenCalledWith('2026-09-14')
   })
 
   it('History lists it between the workouts, newest first; a trained day keeps only its workout', () => {
