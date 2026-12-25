@@ -114,6 +114,17 @@ machine, never in CI (see "Exercise media" below and docs/APP_STORES.md).
   (the picked month lasts the session). The calendar is `components/MonthCalendar.jsx`, the same one
   the calendar sheet (`calendarSheet`) opens. Body is described below. `S.heatmapMetric` is unused
   and stays in the state.
+- **Guided Focus and set times**: the Focus layout docks a panel (`components/FocusDock.jsx`) with
+  the timer line and the button that logs the set, in place of the floating timer bar
+  (`useUI.focusDock`); its phases are pure (`lib/focus-phase.js`). The countdown before a set
+  (`S.prepSec`, off by default) is the rest timer with kind `'prep'`: no notification or alarm, and
+  it follows no set. `useUI.restOver` is a new object each time a countdown ends by itself or is
+  skipped (never on `stopRest`): `store/focus-timing.js` banks its time and `views/Workout.jsx`
+  decides what follows (`S.autoHold` starts a hold, only on the set on screen). Set rows may carry
+  `tPrep`, `tWork` (reps only, dropped over 300 s) and `tRest` in whole seconds
+  (`lib/set-timing.js`), written when the set is ticked, cleared on untick and never copied to
+  another set or workout. `S.active.timing` holds what is banked until that tick; only a live
+  session in Focus fills it, never a past workout or the editor.
 - **Exercise sheet (`components/ExerciseSheet.jsx`)**: one sheet per exercise with the tabs
   Statistics (`components/ExerciseStats.jsx`), Instructions and History. `sheets.jsx` only opens it:
   `exerciseDetailSheet(ex, tab)` and `exerciseHistorySheet(exId, tab)`, `tab` being `'stats'`,

@@ -203,6 +203,8 @@ body.no-tabbar #app{padding-bottom:calc(24px + var(--sab))}
 body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
 /* The Focus layout's panel (FocusView.css #focus-dock): the timer line and the button under it. */
 body.no-tabbar.focus-docked #app{padding-bottom:calc(160px + var(--sab))}
+/* A field brought into view for typing stops above the panel, not behind it. */
+html:has(body.focus-docked){scroll-padding-bottom:calc(152px + var(--sab))}
 .workout-end-spacer{height:0}
 @keyframes viewfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 #app > .page.vfade{animation:viewfade var(--med) var(--ease)}
