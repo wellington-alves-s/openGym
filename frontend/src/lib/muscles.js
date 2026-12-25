@@ -23,6 +23,9 @@ export const MUSCLES = [
   'calves', 'tibialis',
 ]
 
+// Picked on the labelled map beside the muscles, though it is none: it stands for the cardio exercises.
+export const CARDIO = 'cardio'
+
 // A picked list in the map's own order rather than the order the chips were tapped in — two
 // people building the same exercise get the same exercise. Unknown names keep their place at the end.
 export const inMuscleOrder = list => {

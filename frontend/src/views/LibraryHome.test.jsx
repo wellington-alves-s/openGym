@@ -5,6 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LibraryHome from './LibraryHome.jsx'
+import MuscleExplorer from '../components/MuscleExplorer.jsx'
 import { useUI } from '../store/useUI.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -26,10 +27,115 @@ const mounted = []
 const btn = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent === text)
 
 beforeEach(() => {
-  mocks.S = { unit: 'kg', lang: 'en', routines: [], workouts: [], customEx: [], exWeights: {}, equipProfiles: [], activeEquipId: null, equipFilterOn: false }
+  mocks.S = { unit: 'kg', lang: 'en', routines: [], workouts: [], customEx: [], exWeights: {}, equipProfiles: [], activeEquipId: null, equipFilterOn: false, exerciseView: 'cards' }
   document.body.innerHTML = ''
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
+
+const type = (el, value) => act(() => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+})
+const nameBtn = (host, label) => [...host.querySelectorAll('.bm-name')].find(b => b.textContent === label)
+const titles = host => [...host.querySelectorAll('.list .item .tt')].map(e => e.textContent)
+async function mount(node = <LibraryHome />) {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  mounted.push(root)
+  act(() => root.render(node))
+  await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector('.bm-name')).not.toBeNull() })
+  return host
+}
+function topSheet() {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  mounted.push(root)
+  const top = useUI.getState().sheets.at(-1)
+  act(() => root.render(top.render(() => useUI.getState().closeSheet(top.id))))
+  return host
+}
+
+describe('LibraryHome search and cardio', () => {
+  it('searches the whole catalogue in place of the map, keeping the field', async () => {
+    const host = await mount()
+    const input = host.querySelector('.search input')
+    input.focus()
+    type(input, 'bench press')
+    expect(host.querySelector('.bm-lab')).toBeNull()
+    expect(host.querySelectorAll('.list .item').length).toBeGreaterThan(0)
+    expect(host.querySelector('.search input')).toBe(input)
+    expect(document.activeElement).toBe(input)
+    for (const text of ['Also trains', 'Primary target', 'Exercises for', 'Clear selection']) expect(host.textContent).not.toContain(text)
+    type(input, '')
+    expect(host.querySelector('.bm-lab')).not.toBeNull()
+    expect(host.querySelector('.list')).toBeNull()
+    expect(host.querySelector('.search input')).toBe(input)
+  })
+
+  it('keeps no filter from an earlier list for the next search', async () => {
+    const host = await mount()
+    const input = host.querySelector('.search input')
+    act(() => nameBtn(host, 'Biceps').click())
+    act(() => [...host.querySelectorAll('.chips .chip')].find(c => c.textContent === 'lower arms').click())
+    type(input, 'curl')
+    act(() => btn(host, 'Clear selection').click())
+    expect(input.value).toBe('')
+    expect(host.querySelector('.bm-lab')).not.toBeNull()
+    expect(host.querySelector('.search-count')).toBeNull()
+    type(input, 'bench press')
+    expect(host.querySelectorAll('.list .item').length).toBeGreaterThan(0)
+    expect(btn(host, 'All').classList.contains('on')).toBe(true)
+  })
+
+  it('lists cardio and adds it to the picked muscles', async () => {
+    useUI.setState({ sheets: [] })
+    const host = await mount()
+    act(() => nameBtn(host, 'Cardio').click())
+    expect(nameBtn(host, 'Cardio').getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('h4').textContent).toBe('Exercises for Cardio')
+    expect(host.querySelectorAll('.list .item').length).toBeGreaterThan(0)
+    expect([...host.querySelectorAll('.list .item .ss')].every(e => e.textContent.startsWith('Primary target'))).toBe(true)
+    act(() => nameBtn(host, 'Biceps').click())
+    expect(host.querySelector('h4').textContent).toBe('Exercises for Cardio, Biceps')
+    act(() => btn(host, 'Muscle groups (2)').click())
+    const sheet = topSheet()
+    expect(btn(sheet, 'Cardio').getAttribute('aria-pressed')).toBe('true')
+    act(() => btn(sheet, 'Apply').click())
+    expect(host.querySelector('h4').textContent).toBe('Exercises for Biceps, Cardio')
+    act(() => btn(host, 'Rotate').click())
+    expect(nameBtn(host, 'Cardio').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('follows the list or cards setting', async () => {
+    mocks.S.exerciseView = 'list'
+    const host = await mount()
+    act(() => nameBtn(host, 'Chest').click())
+    expect(host.querySelector('.list')).not.toBeNull()
+    expect(host.querySelector('.ex-grid')).toBeNull()
+  })
+
+  it('finds own cardio exercises too', async () => {
+    mocks.S.customEx = [{ id: 'c1', n: 'Zorbing Laps', bp: 'cardio', tg: 'cardiovascular system', eq: 'body weight', custom: true }]
+    const host = await mount()
+    act(() => nameBtn(host, 'Cardio').click())
+    type(host.querySelector('.search input'), 'zorbing')
+    expect(titles(host).some(n => /zorbing laps/i.test(n))).toBe(true)
+  })
+
+  it('opens on the side the muscle is drawn on, and scrolls to the list only after a tap', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const host = await mount(<MuscleExplorer labeled initial="gluteal" onDetail={() => {}} />)
+    expect(nameBtn(host, 'Glutes')).toBeDefined()
+    expect(scroll).not.toHaveBeenCalled()
+    act(() => btn(host, 'Rotate').click())
+    expect(nameBtn(host, 'Chest')).toBeDefined()
+    act(() => nameBtn(host, 'Chest').click())
+    expect(scroll).toHaveBeenCalledTimes(1)
+    scroll.mockRestore()
+  })
+})
 
 describe('LibraryHome', () => {
   it('names the muscles on the figure and Rotate turns it to the back', async () => {
@@ -47,8 +153,8 @@ describe('LibraryHome', () => {
     expect(names()).not.toContain('Chest')
     act(() => [...host.querySelectorAll('.bm-name')].find(b => b.textContent === 'Glutes').click())
     expect(host.textContent).toContain('Exercises for Glutes')
-    expect(host.querySelector('.list').classList.contains('ex-grid')).toBe(true)   // picture cards, whatever the list/cards setting
-    expect(host.querySelector('button[aria-label="Cards"]')).toBeNull()
+    expect(host.querySelector('.list').classList.contains('ex-grid')).toBe(true)
+    expect(host.querySelector('.search-row button[aria-label="Cards"]')).not.toBeNull()
     act(() => btn(host, 'Alphabetical').click())
     const shown = [...host.querySelectorAll('.list .item .tt')].map(e => e.textContent)
     expect(shown.length).toBeGreaterThan(1)
@@ -98,10 +204,11 @@ describe('LibraryHome', () => {
     const root = createRoot(host)
     mounted.push(root)
     act(() => root.render(<LibraryHome />))
-    expect(host.querySelector('.search-row')).toBeNull()      // no list search until a muscle is chosen
+    expect(host.querySelectorAll('.search input')).toHaveLength(1)
+    expect(host.querySelector('.list')).toBeNull()            // no exercises until a muscle is chosen or something is typed
     expect(btn(host, 'By muscle')).toBeUndefined()
     act(() => btn(host, 'List').click())
-    expect(host.querySelector('.search-row')).not.toBeNull()
+    expect(host.querySelector('.list')).not.toBeNull()
     act(() => btn(host, 'By muscle').click())
     expect(btn(host, 'List')).toBeDefined()
   })

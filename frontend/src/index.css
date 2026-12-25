@@ -1785,6 +1785,8 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 .bm-name.l{left:0;text-align:start}
 .bm-name.r{right:0;text-align:end}
 .bm-name.on{color:var(--acc);border-bottom-color:var(--acc)}
+/* Cardio has no place on the body, so its name sits in the corner across from the rotate button. */
+.bm-name.bm-cardio{bottom:0;transform:none}
 .bm-rot{position:absolute;right:0;bottom:0}
 .bodymap.tappable .bm-m:focus-visible{outline:none;stroke:var(--label);stroke-width:7;filter:drop-shadow(0 0 2px var(--surface))}
 /* A hairline in the surface colour separates neighbouring muscles; the artwork has no

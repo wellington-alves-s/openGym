@@ -39,6 +39,9 @@ export function pathBox(d) {
   return box
 }
 
+// Whether a map opened on `slug` starts turned round: true when the muscle is drawn only on the back.
+export const opensOnBack = (view, slug) => !view.front.p[slug]?.length && !!view.back.p[slug]?.length
+
 // One entry per muscle drawn in `view`, top to bottom, alternating left and right of the figure.
 // `ax, ay`: the point on the muscle (the outer-most piece on its label's side) the line ends on.
 // `y`: where the name sits, the same height as `ay` unless a neighbour on that side is closer than `gap`.

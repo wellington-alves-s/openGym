@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathBox, labelLayout } from './body-labels.js'
+import { pathBox, labelLayout, opensOnBack } from './body-labels.js'
 import paths from './body-paths.js'
 import { MUSCLES } from './muscles.js'
 
@@ -13,6 +13,16 @@ describe('pathBox', () => {
   })
   it('stops on a path it cannot read instead of looping', () => {
     expect(pathBox('M1 2 9')).toEqual({ x0: 1, y0: 2, x1: 1, y1: 2 })
+  })
+})
+
+describe('opensOnBack', () => {
+  it('turns to the back only for muscles drawn only there', () => {
+    const view = paths.male
+    expect(opensOnBack(view, 'gluteal')).toBe(true)
+    expect(opensOnBack(view, 'chest')).toBe(false)
+    expect(opensOnBack(view, 'deltoids')).toBe(false)
+    expect(opensOnBack(view, null)).toBe(false)
   })
 })
 

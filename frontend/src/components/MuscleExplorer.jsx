@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
-import { BODYPARTS, allExercises, equipmentOf, searchExercises, isCustomEx } from '../lib/exercises.js'
+import { BODYPARTS, allExercises, equipmentOf, searchExercises, isCustomEx, isCardio } from '../lib/exercises.js'
 import { activeProfile, exAvailable } from '../lib/equipment.js'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount } from '../lib/format.js'
-import { MUSCLES, MUSCLE_NAME, musclesOf, inMuscleOrder } from '../lib/muscles.js'
+import { MUSCLES, MUSCLE_NAME, CARDIO, musclesOf, inMuscleOrder } from '../lib/muscles.js'
 import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import BodyMap from './BodyMap.jsx'
 import BodyMapLabeled from './BodyMapLabeled.jsx'
@@ -19,6 +19,9 @@ import { useAutoMore } from '../lib/use-auto-more.js'
 import { favIds, isFav, sortFavouritesFirst } from '../lib/favourites.js'
 
 const FAV = '☆'
+const nameOf = m => m === CARDIO ? t('Cardio') : t(MUSCLE_NAME[m])
+// How much `e` trains a picked muscle: 1 as its main target, less as a helper, nothing otherwise.
+const weightOn = (e, m) => m === CARDIO ? (isCardio(e) ? 1 : 0) : musclesOf(e)[m]
 
 // One explorer for the Library and every catalogue picker. Supplying `onPick` turns
 // a result into a selection; without it the explorer behaves like the normal Library.
@@ -32,14 +35,22 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   const [bp, setBp] = useState('')
   const [eq, setEq] = useState([])   // equipment types; the chip strip sets one, the labelled sheet any number
   const [shown, setShown] = useState(40)
-  const [sortBy, setSortBy] = useState('relevance')   // 'name' = A to Z by the name on screen; only the Exercises tab offers it
+  const [sortBy, setSortBy] = useState('relevance')   // 'name' = A to Z by the name on screen; only the labelled map offers it
   const [showAll, setShowAll] = useState(false)   // ignore the active equipment profile for this session
   const moreRef = useAutoMore(() => setShown(s => s + 40))
   const resultsRef = useRef(null)
   // The labelled map is tall, so the exercises of a tapped muscle start below the fold: bring them up.
-  useEffect(() => { if (labeled && picked.length) resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [labeled, picked.length])
-  // The labelled (Exercises tab) flow always shows picture cards; the list/cards button is for the other explorers.
-  const cards = labeled || S.exerciseView === 'cards'
+  // Only after a tap: opened on a muscle, the map is what shows first.
+  const tapped = useRef(false)
+  useEffect(() => {
+    if (labeled && tapped.current) resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    tapped.current = false
+  }, [labeled, picked.length])
+  // On the labelled map the text alone searches the whole catalogue, and the results take the map's place.
+  const searching = labeled && !picked.length && !!q.trim()
+  const results = picked.length > 0 || searching
+  // The filters are only on screen with the results, so they go when those do.
+  useEffect(() => { if (labeled && !results) { setBp(''); setEq([]) } }, [labeled, results])
   // Same rule as the Library and the picker: the active equipment profile narrows the catalogue
   // (and the per-muscle counts) unless the user asks for everything.
   const profile = activeProfile(S)
@@ -51,11 +62,12 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
     catalog.filter(e => musclesOf(e)[m]).length
   ])), [catalog])
   const pick = muscle => {
+    tapped.current = true
     setPicked(cur => labeled ? (cur.includes(muscle) ? cur.filter(m => m !== muscle) : [...cur, muscle]) : (cur[0] === muscle ? [] : [muscle]))
     setEq([]); setShown(40)
   }
   // Several muscles: an exercise counts when it trains any of them.
-  const targeted = picked.length ? catalog.filter(e => { const w = musclesOf(e); return picked.some(m => w[m]) }) : []
+  const targeted = picked.length ? catalog.filter(e => picked.some(m => weightOn(e, m))) : searching ? catalog : []
   // The picker's Favourites chip (#669), here for the chosen muscle: '☆' in place of a body part.
   const favOn = bp === FAV
   const favHere = targeted.filter(e => isFav(S, e.id)).length
@@ -70,11 +82,17 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   const choose = ex => onPick ? onPick(ex) : onDetail(ex)
   // The live count and the × of the Library's search (#338): the count while a search or a
   // filter narrows the muscle's list, the × while there is text.
-  const narrowed = !!(q.trim() || bp || eqOn.length)
+  const narrowed = results && !!(q.trim() || bp || eqOn.length)
+  const searchRow = <div className="search-row" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+    <input className="input" placeholder={labeled ? t('Search exercises') : t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
+    {narrowed && <span className="search-count" role="status" aria-label={exCount(exercises.length)}>{fmtNum(exercises.length)}</span>}
+    {q && <button className="clear" onClick={() => { setQ(''); setShown(40) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}
+  </div>{results && <ExerciseViewToggle />}</div>
   const sheet = (title, options, values, onApply) =>
     useUI.getState().openSheet(close => <FilterSheet title={title} options={options} values={values} onApply={onApply} close={close} />)
 
   return <>
+    {labeled && searchRow}
     {profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
       <Icon name="kettlebell" style={{ fontSize: 13 }} />
       {showAll ? t('Showing all equipment') : t('Showing what you have in "{0}"', profile.name)}
@@ -82,8 +100,8 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
         {showAll ? t('Filter by "{0}"', profile.name) : t('Show all equipment')}
       </button>
     </div>}
-    <div className={'card' + (labeled ? ' bm-card' : '')}>
-      {labeled ? <BodyMapLabeled body={S.body} selected={picked} onMuscle={pick} /> : <>
+    {!searching && <div className={'card' + (labeled ? ' bm-card' : '')}>
+      {labeled ? <BodyMapLabeled body={S.body} selected={picked} onMuscle={pick} initial={initial} /> : <>
         <BodyMap className="tappable" body={S.body} selected={selected} onMuscle={pick} />
         <div className="chips" style={{ marginTop: 10 }}>
           {MUSCLES.map(m => <button key={m} className={'chip' + (selected === m ? ' on' : '')}
@@ -92,23 +110,19 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
           </button>)}
         </div>
       </>}
-    </div>
+    </div>}
 
-    {!picked.length && onPick && <div className="empty"><div className="ico"><Icon name="figureStrength" /></div>{t('Choose a muscle to see exercises that train it.')}</div>}
+    {!results && onPick && <div className="empty"><div className="ico"><Icon name="figureStrength" /></div>{t('Choose a muscle to see exercises that train it.')}</div>}
 
-    {picked.length > 0 && <>
-      <div className="row between" ref={resultsRef} style={{ margin: '2px 0 10px' }}>
-        <h4 className="sec" style={{ margin: 0 }}>{t('Exercises for {0}', picked.map(m => t(MUSCLE_NAME[m])).join(', '))}</h4>
-        <Button size="sm" variant="ghost" onClick={() => { setPicked([]); setEq([]); setShown(40) }}>{t('Clear selection')}</Button>
-      </div>
-      <div className="search-row" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-        <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
-        {narrowed && <span className="search-count" role="status" aria-label={exCount(exercises.length)}>{fmtNum(exercises.length)}</span>}
-        {q && <button className="clear" onClick={() => { setQ(''); setShown(40) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}
-      </div>{!labeled && <ExerciseViewToggle />}</div>
+    {results && <>
+      {picked.length > 0 && <div className="row between" ref={resultsRef} style={{ margin: '2px 0 10px' }}>
+        <h4 className="sec" style={{ margin: 0 }}>{t('Exercises for {0}', picked.map(nameOf).join(', '))}</h4>
+        <Button size="sm" variant="ghost" onClick={() => { setPicked([]); setEq([]); setShown(40); if (labeled) setQ('') }}>{t('Clear selection')}</Button>
+      </div>}
+      {!labeled && searchRow}
       {labeled && <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <Button size="sm" variant="tinted" icon="figureStrength" onClick={() => sheet(t('Muscle groups'), MUSCLES.map(m => ({ value: m, label: t(MUSCLE_NAME[m]) })), picked, v => { setPicked(inMuscleOrder(v)); setEq([]); setShown(40) })}>
-          {t('Muscle groups')} ({picked.length})</Button>
+        <Button size="sm" variant="tinted" icon="figureStrength" onClick={() => sheet(t('Muscle groups'), [...MUSCLES, CARDIO].map(m => ({ value: m, label: nameOf(m) })), picked, v => { tapped.current = true; setPicked(inMuscleOrder(v)); setEq([]); setShown(40) })}>
+          {t('Muscle groups')}{picked.length > 0 && ` (${picked.length})`}</Button>
         {(eqOpts.length > 1 || eqOn.length > 0) && <Button size="sm" variant="tinted" icon="kettlebell" onClick={() => sheet(t('Equipment'), eqOpts.map(x => ({ value: x, label: t(x) })), eqOn, v => { setEq(v); setShown(40) })}>
           {t('Equipment')}{eqOn.length > 0 && ` (${eqOn.length})`}</Button>}
       </div>}
@@ -126,13 +140,13 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
         <button className={'chip nocap' + (!eqOn.length ? ' on' : '')} onClick={() => { setEq([]); setShown(40) }}>{t('Any equipment')}</button>
         {eqOpts.map(x => <button key={x} className={'chip' + (eqOn.includes(x) ? ' on' : '')} onClick={() => { setEq([x]); setShown(40) }}>{t(x)}</button>)}
       </div>}
-      <div className={'list' + (cards ? ' ex-grid' : '')}>
+      <div className={'list' + (S.exerciseView === 'cards' ? ' ex-grid' : '')}>
         {exercises.slice(0, shown).map(e => {
           const best = bestWeightFor(S, e.id)
-          const primary = picked.some(m => musclesOf(e)[m] === 1)
+          const primary = picked.some(m => weightOn(e, m) === 1)
           return <div key={e.id} className="item" {...tappable(() => choose(e))}>
             <Thumb ex={e} />
-            <div className="grow"><div className={`tt ${exerciseNameClass(e)}`}>{isFav(S, e.id) && <Icon name="starFill" className="fav-star" />}{exerciseNameFor(e)}</div><div className="ss">{t(primary ? 'Primary target' : 'Also trains')} · <span className="capitalize">{t(MUSCLE_NAME[e.tg] || e.tg || e.bp)} · {t(e.eq)}</span></div></div>
+            <div className="grow"><div className={`tt ${exerciseNameClass(e)}`}>{isFav(S, e.id) && <Icon name="starFill" className="fav-star" />}{exerciseNameFor(e)}</div><div className="ss">{picked.length > 0 && <>{t(primary ? 'Primary target' : 'Also trains')} · </>}<span className="capitalize">{t(MUSCLE_NAME[e.tg] || e.tg || e.bp)} · {t(e.eq)}</span></div></div>
             {onPick ? <Icon name={pickIcon} className="chev" /> : <>
               {best > 0 && <span className="tag acc">{fmtNum(best)}</span>}
               <Button size="sm" variant="tinted" icon="plus" onClick={ev => { ev.stopPropagation(); onPlan(e) }}>{t('Plan')}</Button>
