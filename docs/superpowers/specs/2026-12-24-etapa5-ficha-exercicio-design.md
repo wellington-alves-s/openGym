@@ -2,7 +2,8 @@
 
 Data: 2026-12-24. Estado: para revisão. Etapa 5 da spec mestra
 [2026-11-01-personal-aluno-design.md](2026-11-01-personal-aluno-design.md) (seções 7.3 e 10). Não depende das etapas
-de personal. Desenhada a partir do texto da spec mestra; as imagens do app de referência não foram conferidas.
+de personal. Conferida contra as capturas da referência de layout: seguimos as funções e o layout dela, com as cores
+e o estilo do openGym. Nenhuma marca, texto ou imagem dela entra no projeto (decisão 30 da spec mestra).
 
 ## 1. Objetivo
 
@@ -10,8 +11,9 @@ Uma ficha única por exercício, com as abas **Estatísticas, Instruções e His
 (detalhes e histórico) e do gráfico que mora em Atividades. Sucesso: o aluno vê, no mesmo lugar e sem sair do treino,
 como fazer o exercício, se está evoluindo nele e o que fez das outras vezes.
 
-Não é objetivo: mudar o registro do treino, a progressão ou o que é gravado. Falha, mesmo com tudo funcionando: sumir
-uma função que existe hoje, mostrar dois valores diferentes para o mesmo recorde, ou tirar o aluno do treino.
+Não é objetivo: mudar o registro do treino, a progressão ou o formato do que é gravado. Falha, mesmo com tudo
+funcionando: sumir uma função que existe hoje, mostrar dois valores diferentes para o mesmo recorde, ou tirar o aluno
+do treino.
 
 ## 2. Decisões tomadas
 
@@ -19,9 +21,9 @@ uma função que existe hoje, mostrar dois valores diferentes para o mesmo recor
 |---|---|
 | Forma | Uma janela (sheet) por cima da tela atual, não uma rota nova. |
 | Atividades | O cartão "Progresso por exercício" vira uma lista curta dos últimos exercícios treinados, com busca. |
-| Controles sem lugar na spec mestra | Ficam no fim da aba Instruções (seção 3.3). |
-| Diretório | Busca na própria tela do mapa; "Explorar músculos" passa a usar o mapa com nomes. |
-| Dados | Nada novo é gravado. Servidor, sync, backup, CSV, Apple Watch e MCP não mudam. |
+| Controles que a referência não tem | Ficam no fim da aba Instruções (seção 3.3). |
+| Diretório | Um só mapa, com nomes, na aba Exercícios, em "Explorar músculos" e no "Por músculo" do seletor. |
+| Dados | Mesmo formato de hoje. A ficha só ganha um caminho a mais para registrar um treino passado (3.2). Servidor, sync, backup, CSV, Apple Watch e MCP não mudam. |
 
 ### 2.1 Caminhos considerados
 
@@ -33,8 +35,14 @@ uma função que existe hoje, mostrar dois valores diferentes para o mesmo recor
 
 ## 3. A ficha
 
-Cabeçalho fixo: nome do exercício e estrela de favorito. Abaixo, as três abas. Botão "Adicionar ao meu plano"
-acessível nas três.
+De cima para baixo:
+
+1. Nome do exercício e estrela de favorito. **Só esta linha fica fixa**; o resto rola.
+2. Músculo principal e secundários, por extenso (cardio: sistema cardiovascular; sem músculo conhecido: nada).
+3. A animação, comum às três abas (trocar de aba não a recarrega).
+4. As abas **Estatísticas, Instruções, Histórico**.
+
+O botão "Adicionar ao meu plano" fica acessível nas três.
 
 **Qual aba abre.** As duas funções de hoje ganham um segundo argumento opcional, a aba. Sem ele,
 `exerciseHistorySheet` abre Histórico, e `exerciseDetailSheet` abre Estatísticas se houver sessão registrada e
@@ -46,13 +54,38 @@ Instruções se não houver.
 | Aba Exercícios, lista, "Explorar músculos", exercício recém-criado | detalhe, sem argumento | Estatísticas ou Instruções |
 | "Histórico" (`Workout.jsx`, `FocusView.jsx`), exercício no detalhe de um treino passado (`sheets.jsx`) | histórico, sem argumento | Histórico |
 | Lista da visão Força (`Stats.jsx`), lista curta de Atividades | histórico, passando Estatísticas | Estatísticas |
+| **Novo:** botão "Estatísticas" na configuração do exercício de uma rotina própria | histórico, passando Estatísticas | Estatísticas |
 
 O botão "Histórico" que hoje existe dentro dos detalhes sai, porque vira aba.
 
 ### 3.1 Estatísticas
 
-**Recordes**, de todo o histórico, cada um com a data: maior carga, melhor 1RM estimado, maior volume numa sessão e
-mais reps numa série. Conforme o tipo:
+Na ordem da referência: **progresso** (título e seletor de período), **o gráfico**, **as fichas** do que ele mostra,
+**uma frase** explicando a opção escolhida, **os recordes** e a calculadora de 1RM.
+
+**Gráfico.** O período é o seletor de hoje e muda só o gráfico. Fichas roláveis, nesta ordem; só aparecem as que têm
+dados, e abre na primeira delas.
+
+| Ficha | De onde vem |
+|---|---|
+| Volume total | **Nova:** volume da sessão. Só trabalho por reps; aquecimentos contam conforme o ajuste do perfil |
+| 1RM est. | Cartão de Atividades |
+| Carga | É a "Melhor série" de hoje nos exercícios com carga. Sem carga ela se chama "Melhor série" (reps, tempo ou velocidade) |
+| Reps | **Nova:** total de reps das séries de trabalho na sessão |
+| Por série | Cartão de Atividades, com a legenda e a frase de onde você costuma cair |
+| Reps máx | Cartão de Atividades (séries Max de pirâmide) |
+| Minutos | Janela de histórico de hoje: minutos por sessão, só cardio (no cardio, "Melhor série" é a velocidade) |
+| Esforço | Cartão de Atividades; a intensidade também continua marcada nos pontos de Carga |
+| Peso corporal | Cartão de Atividades, com a escolha entre 1RM e melhor série e a frase do peso no período |
+
+As quatro primeiras são as da referência; as demais o openGym já tem e não podem sumir. As frases são as de hoje,
+mais duas novas, escritas por nós, para Volume total e Reps.
+
+Menos de duas sessões no período: a frase de hoje, pedindo um período maior. Sem nenhuma sessão: uma linha dizendo
+que ainda não há treinos, e a calculadora.
+
+**Recordes**, de todo o histórico, cada um com a data e um botão de informação com uma linha de explicação: melhor
+volume numa sessão, melhor 1RM estimado, maior carga e mais reps numa série. Conforme o tipo:
 
 - Peso corporal nunca carregado: só mais reps numa série.
 - Tempo: sustentação mais longa. Cardio: mais minutos numa sessão e maior velocidade, e 1RM e volume não aparecem.
@@ -61,37 +94,26 @@ mais reps numa série. Conforme o tipo:
 Exercício registrado em mais de um modo segue o mais recente, como hoje. Recorde sem dado (1RM quando todas as séries
 passam do limite de reps da fórmula, por exemplo) não aparece.
 
-**Um gráfico**, com um seletor do que ele mostra (fichas roláveis) e do período (o mesmo seletor de hoje; o período
-muda o gráfico, não os recordes). Só aparecem as opções que têm dados.
-
-| Opção | De onde vem |
-|---|---|
-| Melhor série | Cartão de Atividades (carga, tempo, velocidade ou reps, conforme o exercício) |
-| Por série | Cartão de Atividades, com a legenda e a frase de onde você costuma cair |
-| 1RM est. | Cartão de Atividades |
-| Volume | **Nova:** volume da sessão. Só trabalho por reps; aquecimentos contam conforme o ajuste do perfil |
-| Reps | **Nova:** total de reps das séries de trabalho na sessão (escolha minha) |
-| Reps máx | Cartão de Atividades (séries Max de pirâmide) |
-| Minutos | Janela de histórico de hoje: minutos por sessão, só cardio (no cardio, "Melhor série" é a velocidade) |
-| Esforço | Cartão de Atividades; a intensidade também continua marcada nos pontos de Melhor série |
-| Peso corporal | Cartão de Atividades, com a escolha entre 1RM e melhor série e a frase do peso no período |
-
-Menos de duas sessões no período: a frase de hoje, pedindo um período maior. Sem nenhuma sessão: uma linha dizendo
-que ainda não há treinos, e a calculadora.
-
 **Calculadora de 1RM**, como hoje (não aparece em cardio nem em máquina assistida).
 
 ### 3.2 Histórico
 
 As sessões, da mais nova para a mais antiga: data, marca de PR, séries, volume, 1RM estimado. Mostra 10 e tem
-"Mostrar mais" até a primeira (hoje são só as 10 últimas).
+"Mostrar mais" até a primeira (hoje são só as 10 últimas). Sem nenhuma, "Histórico vazio".
+
+**"Registrar treino passado"**, no fim da lista e no estado vazio. Usa o fluxo que já existe no Histórico
+(`logPastWorkoutSheet`), que passa a aceitar um exercício: a sessão começa como livre, já com ele. Com um treino em
+andamento o botão não aparece. Ao continuar, a ficha fecha e abre a tela de treino.
 
 ### 3.3 Instruções
 
-Nesta ordem: animação; etiquetas; **diagrama de músculos** (frente e costas, principais em destaque e secundários em
-tom mais fraco, sem os músculos com peso zero no catálogo); descrição; passos, com o aviso de instruções em inglês;
-apelidos; carga de discos e pilha de pesos; "o que o peso significa" (halteres); editar e excluir (exercício
-próprio); "Sugerir uma correção".
+Nesta ordem: etiquetas de parte do corpo e equipamento (as de músculo saem, porque estão no cabeçalho); descrição;
+passos, com o aviso de instruções em inglês; "Sugerir uma correção"; **"Músculos alvo"** (frente e costas,
+principais na cor de destaque e secundários no mesmo tom mais fraco, sem os músculos com peso zero no catálogo, com
+legenda dando os nomes); e os ajustes do openGym: apelidos, carga de discos e pilha de pesos, "o que o peso
+significa" (halteres), editar e excluir (exercício próprio).
+
+Os textos são os do catálogo do openGym; não criamos seções que ele não tem.
 
 Sem músculos conhecidos (cardio, exercício próprio sem músculo): sem diagrama. Exercício que não está mais no
 catálogo (só o nome ficou no treino): a aba diz que não há instruções; Estatísticas e Histórico funcionam.
@@ -106,16 +128,20 @@ no computador, coluna estreita quando está sozinho). O gráfico, os seletores e
 
 ## 5. Diretório por músculo
 
-O mapa com nomes, botão de girar, seleção múltipla e filtros já existe na aba Exercícios. Faltam duas coisas:
+O mapa com nomes, botão de girar, seleção múltipla e filtros já existe na aba Exercícios. Muda o seguinte:
 
 - **Busca na tela do mapa.** Um campo acima do mapa. Sem músculo escolhido, digitar procura em todo o catálogo e
   os resultados **ocupam o lugar do mapa** (no celular o mapa enche a tela e esconderia o que viesse abaixo), e apagar
   o texto traz o mapa de volta. Com músculo escolhido, procura entre os dele, como hoje.
-- **"Explorar músculos"** (aberto por Atividades) usa o mesmo mapa. Quando abre num músculo, o corpo já vem virado
-  para o lado em que ele aparece. Com a troca, saem dessa tela a contagem de exercícios por músculo e o botão de
-  alternar lista e cartões: ela passa a ser igual à aba Exercícios (escolha minha).
+- **Cardio no mapa.** Um nome "Cardio" junto ao corpo, na frente e nas costas, que lista os exercícios de cardio e
+  soma com os músculos escolhidos.
+- **Lista ou cartões.** O botão de alternar aparece nos resultados e vale o ajuste que já existe.
+- **Um mapa só.** "Explorar músculos" (aberto por Atividades) e o "Por músculo" do seletor de exercícios passam a
+  usar este. Quando abre num músculo, o corpo já vem virado para o lado em que ele aparece. O mapa antigo, com a
+  lista de músculos e a contagem por músculo, sai.
 
-O seletor de exercícios (ao montar rotina ou trocar exercício) não muda.
+O seletor continua abrindo na lista, como hoje (a referência abre no mapa; a lista é mais rápida para trocar um
+exercício). No seletor, a busca e o mapa respeitam o que ele já esconde (exercícios próprios na visão do personal).
 
 ## 6. Cuidados
 
@@ -139,9 +165,9 @@ O seletor de exercícios (ao montar rotina ou trocar exercício) não muda.
   e os novos (recordes, volume, reps) viram funções puras em `lib/`, com teste ao lado, recebendo os dados e não o
   store, para a etapa 7 poder mostrá-las ao personal.
 - Os testes do cartão de Atividades (período, peso corporal, velocidade) passam a testar a ficha; os das duas janelas
-  são ajustados para as abas.
+  são ajustados para as abas; os do mapa antigo passam para o mapa com nomes.
 
 ## 8. Fora
 
 Visão do personal (etapa 7). Rota ou link direto para um exercício. Gravar a aba ou o gráfico escolhido (vale só
-enquanto a janela está aberta). Mídia maior que 180 px. Mudar o seletor de exercícios.
+enquanto a janela está aberta). Mídia maior que 180 px. Mudar a tela em que o seletor de exercícios abre.

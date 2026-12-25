@@ -24,7 +24,7 @@ treinar e evoluir, emite e confirma faturas, e o aluno vê tudo isso no app, onl
 | Login do aluno | Convite por link de uso único. O aluno escolhe senha ou cria passkey. |
 | Pagamento | Pix manual primeiro. Interface de provedor de cobrança para plugar Mercado Pago, Asaas ou Stripe depois. |
 | Bloqueio de inadimplente | Opcional por aluno, desligado por padrão. Nunca apaga dados do aluno. |
-| Telas do aluno | Layout redesenhado como a referência, com o estilo atual do openGym. |
+| Telas do aluno | Há duas referências. A de layout (app de treino): funções e layout. A de gestão (app de personal): só funções, com foco em gestão de alunos e interação aluno/personal. Cores e estilo continuam os do openGym. |
 | Navegação do aluno | Barra atual mantida. "Estatísticas" vira "Atividades", com abas Atividades, Histórico e Corpo. |
 | Navegação do personal | Barra própria (Início, Alunos, Modelos, Financeiro, Perfil). Em cada aluno, Atividades, Histórico e Corpo são as telas do aluno em modo leitura. |
 | Marca e mídia | Só as funções das referências. Nenhuma marca, imagem ou ilustração delas entra no projeto. |
@@ -231,3 +231,18 @@ As etapas 3 a 6 não dependem das de personal e podem andar em paralelo com 1 e 
 | Prescrição como fatia local fora do documento sincronizado (recomendado) | Etapa 2 |
 | Política de tradução dos textos novos | Etapa 1 |
 | Limites de engajamento, antecedência da fatura e dias de atraso do bloqueio: valores iniciais acima, configuráveis | Etapas 7 e 8 |
+
+## 13. Levantamento das capturas das referências (2026-12-24)
+
+O que as capturas mostram e esta spec ainda não previa. São **candidatos a decidir na spec de cada etapa**, não
+decisões. Antes de adotar, conferir o que o openGym já faz. A ficha e o diretório (etapa 5) estão na spec própria.
+
+| Onde | Candidatos | Referência |
+|---|---|---|
+| Etapa 2 (pronta) | Validade por rotina, quando mostrar ao aluno, arquivar sozinha, arquivadas e excluídas, rotina de aeróbico separada, treinos extras fora do programa | Gestão |
+| Etapas 3 e 4 (prontas) | Registros de Corpo na lista do Histórico, cartão "resumo do mês" em Atividades, calorias nos totais | Layout |
+| Etapa 6 | Estatísticas ao vivo (% concluído, tempo, calorias, séries, reps, carga, fadiga por músculo), lista com "em execução", ajustes do treino (avanço automático, som, vibração, contagem de preparação, sugestão), esforço da última série, relatório final com tempo dividido e observação | Layout |
+| Etapa 7 | Resumo de retenção (ativos, engajamento, crescimento, recuperação); cinco níveis (engajado, oscilando, em risco, abandono, recuperado) no lugar dos três da seção 6; frequência da semana; relatório de frequência; caixa de atualizações pendentes e resolvidas por categoria (inclui aniversários); feedback do aluno e evolução por treino; anotações privadas; lembrete de foto de progresso; botão de WhatsApp dos dois lados; grupos de alunos; inativar sem excluir | Gestão |
+| Etapa 8 | Faturas abertas, pagas e vencidas; aviso de atraso na tela inicial do aluno; enviar fatura; receitas e despesas do próprio personal, por categoria | Gestão |
+| Etapa 10 | Protocolos de avaliação (dobras, online com dados enviados pelo aluno, bioimpedância, personalizada), morfológica, neuromotora, postural, anamnese, zonas de FC | Gestão |
+| Sem etapa | Agenda do personal; treino imediato gerado por músculo, duração, equipamento, nível e objetivo; catálogo de programas prontos; cartão do treino para compartilhar com foto | Ambas |
