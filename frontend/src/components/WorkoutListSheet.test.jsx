@@ -74,6 +74,20 @@ describe('workout exercise list sheet', () => {
     expect(rows(sheet)[0].querySelector('.ss').textContent).toBe('2 sets')
   })
 
+  // As the routine list counts them: work sets only, a timed Left/Right pair as one.
+  it('leaves warm-ups out of the summary and counts a per-side hold once', () => {
+    const warm = { w: 20, r: 5, phase: 'warmup', done: false }
+    const hold = (side, done) => ({ sec: 45, w: 0, side, done })
+    const sheet = openList(mount({
+      entries: [
+        { id: '0025', target: { mode: 'reps', sets: 3, reps: 10 }, sets: [warm, row(false), row(false), row(false)] },
+        { id: '0001', target: { mode: 'time', sets: 2, sec: 45, side: true }, sets: [hold('L', true), hold('R', false), hold('L', false), hold('R', false)] },
+      ],
+    }))
+    expect(rows(sheet).map(r => r.querySelector('.ss').textContent)).toEqual(['3 × 10', '2 × 0:45'])
+    expect(rows(sheet).map(r => r.querySelector('[data-count]').textContent)).toEqual(['0/4', '1/4'])
+  })
+
   it('goes to the second member of a superset', () => {
     const sheet = openList(mount({ cur: 2 }))
     click(rows(sheet)[1])

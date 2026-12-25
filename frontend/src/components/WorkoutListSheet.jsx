@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exOr } from '../lib/exercises.js'
-import { supersetUnits, setsRepsOf, modeOf } from '../lib/history.js'
+import { supersetUnits, setsRepsOf, modeOf, setSpanAt } from '../lib/history.js'
 import { progressOf } from '../lib/workout-figures.js'
+import { isWarmupRow } from '../lib/workout-model.js'
 import { isPyramid } from '../lib/pyramid.js'
 import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { Thumb } from './Media.jsx'
@@ -23,10 +24,12 @@ function List({ close, onGo, onAdd }) {
     const cfg = { ...(entry.target || {}), id: entry.id }
     const { done, total } = progressOf([entry])
     const mode = modeOf(cfg)
+    // Counted as the routine list counts them: no warm-ups, a timed Left/Right pair as one set.
+    const sets = entry.sets.filter((s, i) => !isWarmupRow(s) && setSpanAt(entry.sets, i)[0] === i).length
     // A saved or imported workout in the editor may have no target, so no reps to name.
-    const summary = mode === 'reps' && cfg.reps == null && !isPyramid(cfg)
-      ? t('{0} sets', entry.sets.length)
-      : setsRepsOf({ ...cfg, mode, sets: entry.sets.length })
+    const summary = !sets || (mode === 'reps' && cfg.reps == null && !isPyramid(cfg))
+      ? t('{0} sets', sets)
+      : setsRepsOf({ ...cfg, mode, sets })
     const state = total && done === total ? 'done' : done ? 'partial' : 'todo'
     return <button type="button" key={idx} className="item" data-list-row onClick={() => { close(); onGo(idx) }}>
       {/* The state only: ticking the whole exercise from here would log sets nobody did. */}
