@@ -817,8 +817,9 @@ body.chips-dragging *{cursor:inherit}
 .seg-inline button span{white-space:nowrap}
 .seg-inline button .icn{font-size:14px}
 /* The four workout layouts overlap on one line of a narrow phone ("Компактный" is wider than a
-   quarter of the row): two by two there, the picked one filled itself instead of by the thumb. */
-@media (max-width:374px){
+   quarter of the row): two by two there, the picked one filled itself instead of by the thumb.
+   375 included: the picked label is bolder and runs edge to edge across the thumb. */
+@media (max-width:379px){
   .seg-inline.seg-2x2{grid-auto-flow:row;grid-template-columns:1fr 1fr;width:100%}
   .seg-2x2 .seg-sel{display:none}
   .seg-2x2 button.on{background:var(--surface);border-radius:7px}
