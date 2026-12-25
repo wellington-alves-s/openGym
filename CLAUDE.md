@@ -107,8 +107,9 @@ machine, never in CI (see "Exercise media" below and docs/APP_STORES.md).
   trained regions and exercise types (`components/ActivityOverview.jsx`; 7, 14, 28 or 90 days, 28
   to start, the picked one lasting the session), then the tiles, the muscle and effort cards and a
   short list of the five exercises trained last (`recentExercises`), with a search over every
-  exercise trained; a tap opens the exercise sheet on its statistics. The overview's numbers are the pure `lib/activity.js`: a period is the
-  calendar days ending today, counted by `workoutDay`, compared with the same length right before.
+  exercise trained; a tap opens the exercise sheet on its statistics. The overview's numbers are
+  the pure `lib/activity.js`: a period is the calendar days ending today, counted by `workoutDay`,
+  compared with the same length right before.
   `views/History.jsx` shows one month, the calendar and then that month's workouts and day notes
   (the picked month lasts the session). The calendar is `components/MonthCalendar.jsx`, the same one
   the calendar sheet (`calendarSheet`) opens. Body is described below. `S.heatmapMetric` is unused
@@ -117,11 +118,12 @@ machine, never in CI (see "Exercise media" below and docs/APP_STORES.md).
   Statistics (`components/ExerciseStats.jsx`), Instructions and History. `sheets.jsx` only opens it:
   `exerciseDetailSheet(ex, tab)` and `exerciseHistorySheet(exId, tab)`, `tab` being `'stats'`,
   `'howto'` or `'history'`. The numbers are pure: `lib/exercise-history.js` is the one session list
-  and `lib/exercise-progress.js` takes the charts, the all-time records, the current figure and the
-  recent exercises from it, always with the profile's 1RM formula. It opens over a workout and
-  never leaves it. The exercise settings of an own routine open it with `{ overConfig: true }`,
-  which hides what would drop the unsaved settings underneath (logging a past workout, and editing
-  or deleting an own exercise).
+  and `lib/exercise-progress.js` takes most charts and the all-time records from it, and reads the
+  current figure and the recent exercises by the same rules, always with the profile's 1RM formula.
+  It opens over a workout and never leaves it. The exercise settings of an own routine open it with
+  `{ overConfig: true }`, which hides what would drop the unsaved settings underneath (logging a
+  past workout, and editing or deleting an own exercise) and keeps "Add to my plan" with a new
+  routine from navigating to it.
 - **Muscle map (`components/MuscleExplorer.jsx`)**: the one labelled map
   (`components/BodyMapLabeled.jsx`) with search, Cardio and filters, used by the Exercises tab,
   Explore muscles and the exercise picker (`onPick`).

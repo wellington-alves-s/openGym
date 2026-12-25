@@ -31,6 +31,7 @@ export function closeThenNav(close, to) {
 
 // Closes every open sheet, then goes on. Each sheet has its own entry and Modals.jsx rewinds them
 // all in one step, but only while the page has not moved: `fn` (a navigation) waits for that step.
+// So it needs a rewind to fire: with none, the one-shot listener waits and fires on the next back.
 export function closeAllThen(closeAll, fn) {
   if (!onSheetEntry()) { closeAll(); fn(); return }
   window.addEventListener('popstate', () => fn(), { once: true })

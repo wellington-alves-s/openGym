@@ -109,7 +109,6 @@ export const PT_BR_OVERRIDES = {
   'The new plan goes on {0}. Your existing routines stay; only those days of the weekly plan change.': 'O novo plano fica em {0}. Suas rotinas continuam; só esses dias do plano semanal mudam.',
   'Push / Pull / Legs': 'Push / Pull / Legs',
   'Build my own plan': 'Criar meu próprio plano',
-  'Finish your first workout and your progress curves will show up here.': 'Termine seu primeiro treino e seus gráficos de progresso aparecem aqui.',
   'Your weekly routine': 'Sua rotina semanal',
   'Make one, or grab the starter plan to get going.': 'Crie uma, ou pegue o plano inicial para começar.',
   'No exercises yet. Add your first one!': 'Nenhum exercício ainda. Adicione o primeiro!',

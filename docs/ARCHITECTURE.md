@@ -82,14 +82,14 @@ flowchart TB
 - **Activities.** `/stats`, `/history` and `/body` are three tabs (`components/ActivityTabs.jsx`)
   of one tab bar entry. `views/Stats.jsx` opens with `components/ActivityOverview.jsx`: totals for
   the last 7, 14, 28 or 90 days against the same length before, the most trained regions and the
-  exercise types, all from the pure `lib/activity.js`. `views/History.jsx` shows one month at a
-  time: `components/MonthCalendar.jsx` (shared with the calendar sheet) over that month's workouts
-  and day notes. Below the overview, a short list of the exercises trained last opens the exercise
-  sheet.
+  exercise types, all from the pure `lib/activity.js`. Below them, a short list of the exercises
+  trained last opens the exercise sheet. `views/History.jsx` shows one month at a time:
+  `components/MonthCalendar.jsx` (shared with the calendar sheet) over that month's workouts and
+  day notes.
 - **Exercise sheet.** `components/ExerciseSheet.jsx` shows one exercise in three tabs: Statistics
   (`components/ExerciseStats.jsx`), Instructions and History. The charts and records come from the
-  pure `lib/exercise-progress.js`, which reads the same session list as the History tab
-  (`lib/exercise-history.js`), so the numbers agree everywhere.
+  pure `lib/exercise-progress.js`, which takes most charts and the records from the same session
+  list as the History tab (`lib/exercise-history.js`), so the numbers agree everywhere.
 - **Muscle map.** `components/MuscleExplorer.jsx` is the one labelled map, with search and Cardio,
   behind the Exercises tab, Explore muscles and the exercise picker.
 - **Body.** `views/Body.jsx` (`/body`) gathers progress photos, weight, measurements and a BMI card
