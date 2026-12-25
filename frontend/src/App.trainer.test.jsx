@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
+import { weightDecimals } from './lib/format.js'
+import { openStudentView, studentView } from './lib/student-view.js'
 import { getModel, getRx, saveRxDraft } from './lib/trainer-api.js'
 import { dropSession } from './views/trainer/PrescriptionWorkspace.jsx'
 import { dropSession as dropModel } from './views/trainer/ModelWorkspace.jsx'
@@ -67,6 +69,17 @@ describe('an approved trainer', () => {
     expect(window.location.hash).toBe('#/settings')
     await open('#/settings/units')
     expect(window.location.hash).toBe('#/settings/units')
+  })
+
+  it('a sync that changes their weight decimals leaves a student’s page alone until it closes', async () => {
+    signIn(approved)
+    const close = openStudentView(studentView('abc', { data: { wdec: 1 } }))
+    try {
+      await open('#/students')
+      await act(async () => useStore.setState({ S: { ...useStore.getState().S, wdec: 2 } }))
+      expect(weightDecimals()).toBe(1)
+    } finally { close() }
+    expect(weightDecimals()).toBe(2)
   })
 
   it('reaches a routine of a month of a student’s draft in the editor, with Students lit in the bar', async () => {

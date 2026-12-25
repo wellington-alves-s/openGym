@@ -228,6 +228,28 @@ export function createMediaSync(deps = {}) {
   }
 
   /**
+   * Downloads one file from `path` into memory, checked, and stores nothing: fetchToStore keeps
+   * what it returns, a student's file (lib/student-view.js) is only shown. The Blob carries the
+   * type its bytes have. Rejects with the codes fetchToStore lists.
+   */
+  async function fetchToMemory(path, hash, expect = {}) {
+    let blob
+    try { blob = await d.apiBlob(path, { expectSize: typeof expect.size === 'number' ? expect.size : undefined }) }
+    catch (e) {
+      if (e?.status === 404) throw Object.assign(new Error('missing'), { code: 'missing' })
+      if (e?.code === 'not-paired' || e?.status === 401) throw Object.assign(new Error('unavailable'), { code: 'unavailable' })
+      if (isNetwork(e)) throw Object.assign(new Error('offline'), { code: 'offline' })
+      throw Object.assign(new Error('integrity'), { code: 'integrity' })
+    }
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    const mime = sniffKind(bytes.subarray(0, 64))?.mime
+    if (!mime || !MEDIA_MIMES[mime] || (expect.mime && mime !== expect.mime) || (await d.sha256(bytes)) !== hash) {
+      throw Object.assign(new Error('integrity'), { code: 'integrity' })
+    }
+    return new Blob([bytes], { type: mime })
+  }
+
+  /**
    * Downloads one file into the local store, checked: its sha256 must be its name and its
    * first bytes must be the type the state says (`expect.mime`), and an answer longer than the
    * state says (`expect.size`) is not even read. Resolves true once it is stored. Rejects with
@@ -240,20 +262,9 @@ export function createMediaSync(deps = {}) {
     const job = (async () => {
       if (!force && active(missBackoff, hash)) throw Object.assign(new Error('missing'), { code: 'missing' })
       let blob
-      try { blob = await d.apiBlob('/api/media/' + hash, { expectSize: typeof expect.size === 'number' ? expect.size : undefined }) }
-      catch (e) {
-        if (e?.status === 404) { bump(missBackoff, hash, MISSING_BACKOFF); throw Object.assign(new Error('missing'), { code: 'missing' }) }
-        if (e?.code === 'not-paired' || e?.status === 401) throw Object.assign(new Error('unavailable'), { code: 'unavailable' })
-        if (isNetwork(e)) throw Object.assign(new Error('offline'), { code: 'offline' })
-        throw Object.assign(new Error('integrity'), { code: 'integrity' })
-      }
-      const bytes = new Uint8Array(await blob.arrayBuffer())
-      const sniffed = sniffKind(bytes.subarray(0, 64))
-      const mime = sniffed?.mime
-      if (!mime || !MEDIA_MIMES[mime] || (expect.mime && mime !== expect.mime) || (await d.sha256(bytes)) !== hash) {
-        throw Object.assign(new Error('integrity'), { code: 'integrity' })
-      }
-      await d.media.put(hash, new Blob([bytes], { type: mime }), { mime, pending: false })
+      try { blob = await fetchToMemory('/api/media/' + hash, hash, expect) }
+      catch (e) { if (e.code === 'missing') bump(missBackoff, hash, MISSING_BACKOFF); throw e }
+      await d.media.put(hash, blob, { mime: blob.type, pending: false })
       missBackoff.delete(hash)
       return true
     })()
@@ -411,7 +422,7 @@ export function createMediaSync(deps = {}) {
     return () => { unsub(); stopPrefetch(); clearTimeout(timer); clearTimeout(gcTimer); globalThis.removeEventListener?.('online', online) }
   }
 
-  return { syncMedia, settle, fetchToStore, mayFetch, localMediaGc, startCustomMediaPrefetch, start, _setStore: s => { store = s } }
+  return { syncMedia, settle, fetchToMemory, fetchToStore, mayFetch, localMediaGc, startCustomMediaPrefetch, start, _setStore: s => { store = s } }
 }
 
 // The app's own instance, made on first use so importing this module costs nothing.
@@ -419,6 +430,7 @@ let shared = null
 const inst = () => (shared || (shared = createMediaSync()))
 export const startMediaSync = appStore => inst().start(appStore)
 export const syncMedia = opts => inst().syncMedia(opts)
+export const fetchToMemory = (path, hash, expect) => inst().fetchToMemory(path, hash, expect)
 export const fetchToStore = (hash, expect, opts) => inst().fetchToStore(hash, expect, opts)
 export const mayFetch = hash => inst().mayFetch(hash)
 export const localMediaGc = () => inst().localMediaGc()

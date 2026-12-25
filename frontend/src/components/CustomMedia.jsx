@@ -8,6 +8,8 @@
 // that stores media, it is fetched into the store first, checked against its sha256, and shown
 // from there. That is what makes a paired phone work (an <img src> cannot carry its Bearer token)
 // and what keeps a workout showing its pictures offline. Lists only ever load posters.
+// The one exception is a student's file on the trainer's device (lib/student-view.js): fetched
+// through the student's own route, checked the same way, shown from memory and never stored.
 //
 // Videos up to 15 s behave like the catalogue's GIFs: muted, looping, tap to pause — except in
 // the workout's list layout (several cards at once must not run several decoders), under reduced
@@ -17,13 +19,14 @@
 //
 // A link is only ever opened, after a tap, in a new browsing context without an opener or a
 // referrer. Nothing fetches it: no thumbnail, no favicon, no embed.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { t, exerciseNameFor } from '../lib/i18n.js'
 import { mediaOf, cleanUrl, linkKind } from '../lib/media-refs.js'
-import { mediaStore } from '../lib/media-store.js'
-import { fetchToStore, mayFetch } from '../lib/media-sync.js'
+import { mediaStore, playType } from '../lib/media-store.js'
+import { fetchToMemory, fetchToStore, mayFetch } from '../lib/media-sync.js'
 import { prefetchAllowed } from '../lib/media-prefetch.js'
+import { remoteMediaPath } from '../lib/student-view.js'
 import { LOOP_MAX_SEC } from '../lib/media-limits.js'
 import Icon from './Icon.jsx'
 
@@ -44,6 +47,13 @@ export function openExternal(url) {
 export function useMediaUrl(file, { auto = true } = {}) {
   const hash = file && typeof file.hash === 'string' ? file.hash : null
   const canFetch = useStore(s => !!(s.user && s.config?.media))
+  // Kept for as long as the picture is up: one still on screen as the student's page closes must
+  // not turn to the trainer's own files.
+  const remote = useMemo(() => (hash ? remoteMediaPath(hash) : null), [hash])
+  // `auto` follows the connection. With no stored copy to come back to, a change would drop a
+  // student's file that is showing, so there the first answer holds.
+  const [firstAuto] = useState(auto)
+  const unasked = remote ? firstAuto : auto
   const [state, setState] = useState({ url: null, status: hash ? 'loading' : 'none' })
   const [asked, setAsked] = useState(0)
   const [rev, setRev] = useState(0)
@@ -53,14 +63,16 @@ export function useMediaUrl(file, { auto = true } = {}) {
   useEffect(() => {
     if (!hash || ready) return
     const bump = () => setRev(v => v + 1)
-    const off = mediaStore.subscribe(bump)
+    // A student's file never lands in the store, whose changes would only restart its download.
+    const off = remote ? () => {} : mediaStore.subscribe(bump)
     globalThis.addEventListener?.('online', bump)
     return () => { off(); globalThis.removeEventListener?.('online', bump) }
-  }, [hash, ready])
+  }, [hash, ready, remote])
   useEffect(() => {
     if (!hash) { setState({ url: null, status: 'none' }); return }
     let alive = true
     let held = false
+    let memoryUrl = null
     const show = url => {
       if (!alive) { mediaStore.release(hash); return }
       held = true
@@ -70,20 +82,30 @@ export function useMediaUrl(file, { auto = true } = {}) {
       const here = await mediaStore.url(hash).catch(() => null)
       if (here) return show(here)
       if (!alive) return
-      if (!canFetch) return setState({ url: null, status: 'missing' })
-      if (!auto && !asked) return setState({ url: null, status: 'idle' })
-      if (!asked && !mayFetch(hash)) return setState({ url: null, status: 'missing' })
+      if (!remote && !canFetch) return setState({ url: null, status: 'missing' })
+      if (!unasked && !asked) return setState({ url: null, status: 'idle' })
+      if (!remote && !asked && !mayFetch(hash)) return setState({ url: null, status: 'missing' })
       setState(s => (s.status === 'loading' ? s : { url: null, status: 'loading' }))
-      try { await fetchToStore(hash, file, { force: asked > 0 }) }
+      try {
+        if (remote) {
+          const blob = await fetchToMemory(remote, hash, file)
+          if (!alive) return
+          memoryUrl = URL.createObjectURL(new Blob([blob], { type: playType(blob.type) }))
+          return setState({ url: memoryUrl, status: 'ready' })
+        }
+        await fetchToStore(hash, file, { force: asked > 0 })
+      }
       catch (e) { if (alive) setState({ url: null, status: e?.code === 'offline' ? 'offline' : 'missing' }); return }
       const got = await mediaStore.url(hash).catch(() => null)
       if (got) show(got)
       else if (alive) setState({ url: null, status: 'missing' })
     })()
-    return () => { alive = false; if (held) mediaStore.release(hash) }
+    return () => { alive = false; if (held) mediaStore.release(hash); if (memoryUrl) URL.revokeObjectURL(memoryUrl) }
     // `file` is described by its hash; the rest of it cannot change without the hash changing.
-  }, [hash, auto, asked, canFetch, rev])
-  return { ...state, load: () => setAsked(n => n + 1) }
+  }, [hash, unasked, asked, canFetch, rev, remote])
+  // A tap while a student's file is on its way would start its download over.
+  const load = () => { if (!(remote && state.status === 'loading')) setAsked(n => n + 1) }
+  return { ...state, load }
 }
 
 const reducedMotion = () => {

@@ -83,18 +83,30 @@ export function byCategory(list, cat) {
 
 // Custom (user-created) exercises live in synced state S.customEx (issue #11) and are
 // merged into the id index here so every EXIDX[id] lookup keeps working unchanged.
+// A guest's (a student whose data the trainer reads, lib/student-view.js) lie on top of them, and
+// stay there when a sync registers the own list again.
 let customIds = new Set()
+let ownCustom = []
+let guestCustom = []
 const BUILTIN = new Set(CATALOGUE)
-export function registerCustom(list) {
+// Defined, not assigned: a drawing's id is read-only in the index, and a document may hold any id.
+const setIdx = (id, value, enumerable = true) =>
+  Object.defineProperty(EXIDX, id, { value, enumerable, configurable: true, writable: true })
+function indexCustom() {
   customIds.forEach(id => {
     delete EXIDX[id]
-    const builtIn = CATALOGUE.find(ex => ex.id === id)
-    if (builtIn) EXIDX[id] = builtIn
+    const alias = Object.hasOwn(EXALIAS, id)
+    const builtIn = CATALOGUE.find(ex => ex.id === (alias ? EXALIAS[id] : id))
+    if (builtIn) setIdx(id, builtIn, !alias)
   })
-  const xs = (Array.isArray(list) ? list : []).filter(e => e && e.id != null)
+  const xs = [...ownCustom, ...guestCustom]
   customIds = new Set(xs.map(e => e.id))
-  xs.forEach(e => { EXIDX[e.id] = e })
+  xs.forEach(e => setIdx(e.id, e))
 }
+const withId = list => (Array.isArray(list) ? list : []).filter(e => e && e.id != null)
+export function registerCustom(list) { ownCustom = withId(list); indexCustom() }
+/** Another person's custom exercises, until the next call; [] leaves only the own ones. */
+export function registerGuestCustom(list) { guestCustom = withId(list); indexCustom() }
 
 // A built-in catalogue entry itself (never a copy, a snapshot or a custom one). Those objects never
 // change while the app runs, so what is derived from them alone can be remembered (muscles.js).

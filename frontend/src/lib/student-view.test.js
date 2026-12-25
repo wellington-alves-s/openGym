@@ -1,0 +1,239 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const net = vi.hoisted(() => ({ apiBlob: vi.fn() }))
+vi.mock('./api.js', async load => ({ ...(await load()), apiBlob: (...a) => net.apiBlob(...a) }))
+
+import { DEF, useStore } from '../store/useStore.js'
+import { EXIDX, isCustomEx, registerCustom, registerGuestCustom } from './exercises.js'
+import { EXALIAS } from './exercises-data.js'
+import { setWeightDecimals, weightDecimals } from './format.js'
+import { createMediaStore, memoryBackend, _setMediaStore } from './media-store.js'
+import { jpeg, png } from './media-samples.test-util.js'
+import { sha256Hex } from './sha256.js'
+import { useMediaUrl } from '../components/CustomMedia.jsx'
+import { openStudentView, remoteMediaPath, studentView, studentViewOpen, useViewS } from './student-view.js'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const answer = (data = {}, over = {}) => ({ data, shares: { photos: true }, linkedAt: 5, versions: [{ v: 1 }], ...over })
+const own = { id: 'c1', n: 'mine', custom: true }
+const theirs = { id: 'c1', n: 'theirs', custom: true }
+
+const opened = []
+const open = view => { const close = openStudentView(view); opened.push(close); return close }
+
+beforeEach(() => {
+  useStore.setState({ S: structuredClone(DEF), user: null, config: null })
+  setWeightDecimals(1)
+})
+afterEach(() => {
+  opened.splice(0).forEach(close => close())
+  registerGuestCustom([])
+  registerCustom([])
+})
+
+describe('registerGuestCustom', () => {
+  it('survives a later registerCustom of the own list, and leaves it in place when removed', () => {
+    registerCustom([own])
+    registerGuestCustom([theirs, { id: 'c2', n: 'only theirs' }])
+    const synced = { ...own, n: 'mine, renamed' }
+    registerCustom([synced, { id: 'c3', n: 'new', custom: true }])
+    expect(EXIDX.c1).toBe(theirs)
+    expect(EXIDX.c2.n).toBe('only theirs')
+    registerGuestCustom([])
+    expect(EXIDX.c1).toBe(synced)
+    expect(EXIDX.c2).toBeUndefined()
+    expect(EXIDX.c3.n).toBe('new')
+  })
+
+  it('gives a catalogue id and a drawing id back to the catalogue', () => {
+    const alias = Object.keys(EXALIAS).find(id => EXIDX[id])
+    const before = [EXIDX['0025'], EXIDX[alias], Object.keys(EXIDX).length]
+    registerGuestCustom([{ id: '0025', n: 'a' }, { id: alias, n: 'b' }])
+    expect([EXIDX['0025'].n, EXIDX[alias].n]).toEqual(['a', 'b'])
+    registerGuestCustom([])
+    expect([EXIDX['0025'], EXIDX[alias], Object.keys(EXIDX).length]).toEqual(before)
+  })
+
+  it('takes any id a document holds, and skips what is no exercise', () => {
+    registerGuestCustom([null, { n: 'no id' }, JSON.parse('{"id":"__proto__","n":"odd"}')])
+    expect(Object.getPrototypeOf(EXIDX)).toBe(Object.prototype)
+    expect(EXIDX.n).toBeUndefined()
+    registerGuestCustom(undefined)
+  })
+
+  it('counts a guest exercise without the flag as custom', () => {
+    const ex = { id: 'g1', n: 'old' }
+    registerGuestCustom([ex])
+    expect(isCustomEx(ex)).toBe(true)
+    registerGuestCustom([])
+    expect(isCustomEx(ex)).toBe(false)
+  })
+})
+
+describe('studentView', () => {
+  it('has nothing of the signed-in store', () => {
+    const S = structuredClone(DEF)
+    for (const k of Object.keys(S)) S[k] = 'TRAINER'
+    useStore.setState({ S })
+    const v = studentView('s1', answer({ workouts: [{ id: 'w' }], unit: 'lb', active: { id: 'x' } }))
+    expect(JSON.stringify(v)).not.toContain('TRAINER')
+    expect(v).toEqual({
+      sid: 's1', S: { ...DEF, workouts: [{ id: 'w' }], unit: 'lb', active: null },
+      shares: { photos: true }, linkedAt: 5, versions: [{ v: 1 }],
+    })
+  })
+})
+
+describe('openStudentView', () => {
+  const view = (sid, data) => studentView(sid, answer(data))
+
+  it('registers the exercises, the media path and the decimals, and close puts the own ones back', () => {
+    registerCustom([own])
+    const close = open(view('s 1', { wdec: 2, customEx: [theirs] }))
+    expect(studentViewOpen()).toBe(true)
+    expect(EXIDX.c1).toBe(theirs)
+    expect(weightDecimals()).toBe(2)
+    expect(remoteMediaPath('ab')).toBe('/api/trainer/students/s%201/media/ab')
+    close()
+    expect(studentViewOpen()).toBe(false)
+    expect(EXIDX.c1).toBe(own)
+    expect(weightDecimals()).toBe(1)
+    expect(remoteMediaPath('ab')).toBeNull()
+  })
+
+  it('gives back the decimals the store holds at close, not at open', () => {
+    const close = open(view('a', { wdec: 1 }))
+    useStore.setState({ S: { ...useStore.getState().S, wdec: 2 } })
+    close()
+    expect(weightDecimals()).toBe(2)
+  })
+
+  it('closing an older view keeps the newer one, the same student opened twice included', () => {
+    const a = view('a', { customEx: [{ id: 'ga', n: 'a' }] })
+    const closeA = open(a)
+    const closeB = open(view('b', { wdec: 2, customEx: [{ id: 'gb', n: 'b' }] }))
+    closeA()
+    expect(EXIDX.ga).toBeUndefined()
+    expect(EXIDX.gb.n).toBe('b')
+    expect(weightDecimals()).toBe(2)
+    expect(remoteMediaPath('h')).toContain('/students/b/')
+    const first = open(a)
+    closeB()
+    open(a)
+    first()
+    expect(EXIDX.ga.n).toBe('a')
+    expect(remoteMediaPath('h')).toContain('/students/a/')
+  })
+})
+
+describe('in a component', () => {
+  let host, root, media, made, revoked, got
+  const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) }) }
+  const Probe = ({ file, auto = true }) => { got = useMediaUrl(file, { auto }); return null }
+  const mount = async el => { act(() => root.render(el)); await settle() }
+  const file = jpeg()
+  let hash
+
+  beforeEach(async () => {
+    hash = await sha256Hex(file)
+    made = []; revoked = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(b => 'blob:r/' + made.push(b))
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(u => { revoked.push(u) })
+    media = createMediaStore(memoryBackend(), { objectURL: { createObjectURL: () => 'blob:local', revokeObjectURL: () => {} } })
+    _setMediaStore(media)
+    net.apiBlob.mockReset().mockImplementation(async () => new Blob([file]))
+    // Signed in to a server that stores media: the own route would be asked without the view.
+    useStore.setState({ user: { id: 't' }, config: { media: {} } })
+    host = document.createElement('div')
+    root = createRoot(host)
+  })
+  afterEach(() => { act(() => root.unmount()); _setMediaStore(null); vi.restoreAllMocks() })
+
+  it('useViewS reads the view, else the store', async () => {
+    let S
+    const Read = ({ view }) => { S = useViewS(view); return null }
+    const v = studentView('a', answer({ unit: 'lb' }))
+    await mount(createElement(Read, { view: v }))
+    expect(S).toBe(v.S)
+    await mount(createElement(Read))
+    expect(S).toBe(useStore.getState().S)
+  })
+
+  it('a remote file comes from the student route once, stays out of the store and is revoked', async () => {
+    open(studentView('a', answer()))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg', size: file.length } }))
+    expect(got).toMatchObject({ url: 'blob:r/1', status: 'ready' })
+    expect(made[0].type).toBe('image/jpeg')
+    expect(net.apiBlob.mock.calls).toEqual([[`/api/trainer/students/a/media/${hash}`, { expectSize: file.length }]])
+    expect(await media.list()).toEqual([])
+    expect(revoked).toEqual([])
+    await mount(null)
+    expect(revoked).toEqual(['blob:r/1'])
+  })
+
+  it('a copy the device already has is used', async () => {
+    await media.put(hash, new Blob([file]), { mime: 'image/jpeg', pending: false })
+    open(studentView('a', answer()))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg' } }))
+    expect(got.url).toBe('blob:local')
+    expect(net.apiBlob).not.toHaveBeenCalled()
+  })
+
+  it('waits for a tap where it should, and a tap while loading does not start over', async () => {
+    let answerNow
+    net.apiBlob.mockImplementation(() => new Promise(r => { answerNow = () => r(new Blob([file])) }))
+    open(studentView('a', answer()))
+    await mount(createElement(Probe, { auto: false, file: { hash, mime: 'image/jpeg' } }))
+    expect(got.status).toBe('idle')
+    act(() => got.load()); await settle()
+    act(() => got.load()); await settle()
+    expect(net.apiBlob).toHaveBeenCalledTimes(1)
+    answerNow(); await settle()
+    expect(got.status).toBe('ready')
+  })
+
+  it('a connection that turns metered or drops does not take away what is showing', async () => {
+    open(studentView('a', answer()))
+    const f = { hash, mime: 'image/jpeg' }
+    await mount(createElement(Probe, { file: f }))
+    await mount(createElement(Probe, { file: f, auto: false }))
+    expect(got).toMatchObject({ url: 'blob:r/1', status: 'ready' })
+    expect(revoked).toEqual([])
+    expect(net.apiBlob).toHaveBeenCalledTimes(1)
+  })
+
+  it('bytes that are not the file are not shown, nor asked for on the own route', async () => {
+    net.apiBlob.mockImplementation(async () => new Blob([png()]))
+    open(studentView('a', answer()))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg' } }))
+    expect(got).toMatchObject({ url: null, status: 'missing' })
+    expect(made).toEqual([])
+    expect(net.apiBlob).toHaveBeenCalledTimes(1)
+  })
+
+  it('an answer after the page is gone makes no URL', async () => {
+    let answerNow
+    net.apiBlob.mockImplementation(() => new Promise(r => { answerNow = () => r(new Blob([file])) }))
+    const close = open(studentView('a', answer()))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg' } }))
+    await mount(null)
+    close()
+    answerNow(); await settle()
+    expect(made).toEqual([])
+    expect(await media.list()).toEqual([])
+  })
+
+  it('a picture still on screen as the view closes never turns to the own route', async () => {
+    const close = open(studentView('a', answer()))
+    net.apiBlob.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg' } }))
+    close()
+    act(() => got.load()); await settle()
+    expect(net.apiBlob).toHaveBeenCalledTimes(2)
+    for (const [path] of net.apiBlob.mock.calls) expect(path).toContain('/api/trainer/students/a/')
+  })
+})
