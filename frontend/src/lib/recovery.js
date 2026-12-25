@@ -110,6 +110,16 @@ function exerciseFor(entry) {
 
 export const LB_TO_KG = 0.45359237
 
+// The user's own last registered bodyweight, in kg: the body-mass part of a bodyweight
+// exercise's load for fatigue and for estimated effort, so both read the same set the same way.
+export function profileBodyweightKg(S) {
+  const entries = S.bodyweight || []
+  if (!entries.length) return null
+  const last = entries.slice().sort((a, b) => String(a.d).localeCompare(String(b.d))).at(-1)
+  if (!last || !(last.w > 0)) return null
+  return S.unit === 'lb' ? last.w * LB_TO_KG : last.w
+}
+
 function numeric(value) {
   if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null
   const n = Number(value)

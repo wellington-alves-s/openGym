@@ -15,7 +15,7 @@ export function workoutsInPeriod(workouts, days, today) {
 
 const zero = () => ({ time: 0, sets: 0, reps: 0, volume: 0 })
 
-const numbersOf = (w, S) => ({
+export const numbersOf = (w, S) => ({
   time: workoutDuration(w),
   sets: workSetsDone(w),
   reps: (w.entries || []).reduce((n, e) => n + (e.sets || []).reduce((m, s) => m + (isWarmupRow(s) ? 0 : completedRepsOf(s)), 0), 0),

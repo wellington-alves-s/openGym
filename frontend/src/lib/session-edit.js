@@ -23,7 +23,7 @@ const list = v => (Array.isArray(v) ? v : [])
 // Which record the editor works on. A workout logged before ids existed is keyed by its day and
 // start, the way the sync keys it; Save freezes that key as its id (as a date move does), so the
 // other device's untouched copy is still recognised as the same record.
-const keyOf = w => (w?.id != null ? w.id : legacySyncKey(w))
+export const keyOf = w => (w?.id != null ? w.id : legacySyncKey(w))
 
 // The fields of the whole workout the editor can change — its note, its name (renamed, or derived
 // again when a routine is added) and the body weight it was logged with — which the history can
