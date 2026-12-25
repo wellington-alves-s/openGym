@@ -105,12 +105,16 @@ for (const mode of ['1', '']) {
 
 test('no admin GET carries anything a student wrote', async t => {
   const failed = uid => ({ at: CREATED, uid, kind: 'review', trigger: 'manual', outcome: 'failed', errorClass: 'invalid', ms: 1, detail: `${uid}-detail` });
-  const { get } = await startServer(t, { TRAINER_MODE: '1' }, [failed(LINKED)]);
+  // A debrief runs after a workout, so whose it was and when would say when they last trained.
+  const ready = { at: CREATED, uid: LINKED, kind: 'debrief', trigger: 'auto', outcome: 'ready', errorClass: null, ms: 1, detail: null };
+  const { get } = await startServer(t, { TRAINER_MODE: '1' }, [ready, failed(LINKED)]);
   const paths = ['/api/admin/users', `/api/admin/user?id=${LINKED}`, `/api/admin/user?id=${ALONE}`,
     '/api/admin/invites', '/api/admin/audit', '/api/admin/trainers', '/api/admin/coach'];
   for (const p of paths) assert.doesNotMatch((await get(p)).text, /LINKED|ALONE|u_stu_\d-(live|detail)/, p);
   // The failure itself still shows: only its free text, which can quote the plan, is held back.
-  const { lastError } = (await get('/api/admin/coach')).body;
+  const { lastSuccess, lastError } = (await get('/api/admin/coach')).body;
+  assert.equal(lastSuccess.uid, null);
+  assert.equal(lastError.uid, null);
   assert.equal(lastError.errorClass, 'invalid');
   assert.equal(lastError.detail, null);
 });

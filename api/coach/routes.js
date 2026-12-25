@@ -28,6 +28,8 @@ const hostOf = url => { try { return url ? new URL(url).host : null; } catch { r
 const HTTP_FOR = { off: 503, busy: 409, cap: 429, consent: 403, shared: 409, unprivileged: 503 };
 
 export function coachRoutes({ json, readBody, readSession, requireAdmin, showsDetail = () => false }) {
+  // Whose job it was says when a student trained, and a failure's text can quote their plan.
+  const shownJob = e => e && !showsDetail(e.uid) ? { ...e, uid: null, detail: null } : e;
   /** Every user route starts the same way: signed in, feature on, feature reachable. The class
    *  goes beside the words, as enqueue's refusal sends it: the app shows its own translated line
    *  for the class, and these English words only where it has none. */
@@ -228,8 +230,8 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin, showsDe
         // Counts and outcomes only — never intake answers, payloads or proposals (FR-12/A4).
         // The same counter the instance cap reads, so the card and the cap cannot disagree.
         jobsToday: cfg.daily?.date === today ? cfg.daily.count : 0,
-        lastSuccess: cfgStore.lastSuccess(),
-        lastError: (e => e && !showsDetail(e.uid) ? { ...e, detail: null } : e)(cfgStore.lastError()),
+        lastSuccess: shownJob(cfgStore.lastSuccess()),
+        lastError: shownJob(cfgStore.lastError()),
         recent: log.slice(-20).reverse().map(e => ({ at: e.at, kind: e.kind, trigger: e.trigger, outcome: e.outcome, errorClass: e.errorClass, ms: e.ms }))
       });
     },

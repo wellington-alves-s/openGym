@@ -3141,9 +3141,9 @@ paths:
         the same reason a job is refused with.
 
         Counts and outcomes only: no intake answers, no payloads, no proposals, and never
-        a credential, only whether one is filed and what it is labelled. `lastError.detail`,
-        free text that can quote a plan, is null unless the job belongs to an account known
-        not to be a student.
+        a credential, only whether one is filed and what it is labelled. In `lastSuccess`
+        and `lastError`, `uid` and `detail` (free text that can quote a plan) are null
+        unless the job belongs to an account known not to be a student.
       responses:
         '200':
           description: The card.

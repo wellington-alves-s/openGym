@@ -2994,7 +2994,7 @@ const routes = {
   // Routes live in coach/routes.js and are handed the helpers above rather than importing
   // them: they are closures over db and SECRET, and passing them in keeps that module free of
   // a cycle. Every one of them is inert while the feature is unconfigured.
-  // A failure's free text can quote someone's plan: shown only for an account known not to be a student.
+  // Whose Coach job it was, and its free text, go out only for an account known not to be a student.
   ...coachRoutes({ json, readBody, readSession, requireAdmin, showsDetail: uid => db.users.some(u => u.id === uid && !isStudent(u)) }),
 
   /* ---------- trainer mode ---------- */
