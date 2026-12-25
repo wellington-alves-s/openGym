@@ -447,11 +447,12 @@ export const useUI = create((set, get) => ({
     set({ work: { left: total, total, endsAt, label, overtime: useStore.getState().S.timedSetOvertime === true, ...(owner ? { owner } : {}) } })
     runWork(set, get)
   },
-  // The workout screen, back on a hold restored after a reload: `make(work)` gives it the handler
-  // its own start would have. Nothing to do for a hold that has one, or whose set is gone.
+  // The workout screen, back on a running hold (after a reload, or a trip to another screen):
+  // `make(work)` gives it the handler its own start would have, in place of the one from a screen
+  // that is gone. Nothing to do for a hold whose set is gone.
   bindWork(make) {
     const wk = get().work
-    if (!wk?.owner || workDone || !ownerSet(wk.owner)) return
+    if (!wk?.owner || !ownerSet(wk.owner)) return
     workDone = make(wk)
   },
   // Ended the hold early — log what was actually held.

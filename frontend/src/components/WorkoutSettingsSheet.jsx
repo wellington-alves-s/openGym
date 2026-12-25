@@ -66,7 +66,7 @@ export function WorkoutSettings({ close }) {
           options={[{ value: 0, label: t('Off') }, ...[5, 10, 15].map(v => ({ value: v, label: t('{0} s', v) }))]}
           value={S.prepSec || 0} onChange={v => update(s => { s.prepSec = v })} />
       </Row>
-      <Row icon="play" iconTint="var(--green)" title={t('Start the next hold on its own')} subtitle={t('When the rest ends. Never ticks a set of reps.')}>
+      <Row icon="play" iconTint="var(--green)" title={t('Start the next hold on its own')} subtitle={t('Focus layout only.') + ' ' + t('When the rest ends. Never ticks a set of reps.')}>
         <Switch aria-label={t('Start the next hold on its own')} checked={!!S.autoHold}
           onChange={v => update(s => { s.autoHold = v })} />
       </Row>

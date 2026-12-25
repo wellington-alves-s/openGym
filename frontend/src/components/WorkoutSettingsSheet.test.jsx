@@ -95,6 +95,7 @@ describe('the in-workout settings sheet', () => {
   it('writes the countdown and the auto start', () => {
     expect(row('Preparation countdown').querySelector('.lrow-s').textContent).toBe('Focus layout only.')
     expect(row('Preparation countdown').querySelector('button.on').textContent).toBe('Off')
+    expect(row('Start the next hold on its own').querySelector('.lrow-s').textContent).toBe('Focus layout only. When the rest ends. Never ticks a set of reps.')
     const sw = () => row('Start the next hold on its own').querySelector('[role=switch]')
     expect(sw().getAttribute('aria-checked')).toBe('false')
     pick('Preparation countdown', '10 s')

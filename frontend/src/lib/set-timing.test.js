@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TIME_KEYS, WORK_MAX_SEC, tickTimes, addTimes, clearTimes, applyRestOver, timeSplit } from './set-timing.js'
+import { TIME_KEYS, WORK_MAX_SEC, tickTimes, addTimes, clearTimes, applyRestOver, dropMarks, timeSplit } from './set-timing.js'
 import { copyRowAt, makeWarmupAt, makeWorkAt } from './history.js'
 
 describe('tickTimes', () => {
@@ -77,6 +77,15 @@ describe('applyRestOver', () => {
   it('adds nothing for a countdown with no usable start', () => {
     expect(applyRestOver({ restMs: 1000 }, { startedAt: 9000, at: 1000 })).toMatchObject({ restMs: 1000 })
     expect(applyRestOver({ restMs: 1000 }, { at: 1000 })).toMatchObject({ restMs: 1000 })
+  })
+})
+
+describe('dropMarks', () => {
+  it('keeps the banked time and an ended rest, nothing of the set under way', () => {
+    const bank = { restMs: 60000, prepMs: 5000 }
+    const rest = { kind: 'rest', at: 9 }
+    expect(dropMarks({ ...bank, workAt: 7, hold: { idx: 0, i: 0 }, over: { kind: 'prep', at: 9 } })).toEqual(bank)
+    expect(dropMarks({ ...bank, workAt: 7, over: rest })).toEqual({ ...bank, over: rest })
   })
 })
 

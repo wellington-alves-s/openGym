@@ -51,7 +51,7 @@ import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import { progressOf } from '../lib/workout-figures.js'
 import { afterCountdown, LATE_MS } from '../lib/focus-phase.js'
-import { addTimes, clearTimes, tickTimes } from '../lib/set-timing.js'
+import { addTimes, clearTimes, dropMarks, tickTimes } from '../lib/set-timing.js'
 import '../store/focus-timing.js'
 import FocusView from './FocusView.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -875,10 +875,7 @@ const leaveExercise = () => {
   const { timer, stopRest } = useUI.getState()
   if (timer?.kind === 'prep') stopRest()
   const { S, update } = useStore.getState()
-  if (S.active?.timing) update(s => {
-    const { workAt, hold, over, ...bank } = s.active.timing
-    s.active.timing = over && over.kind !== 'prep' ? { ...bank, over } : bank
-  })
+  if (S.active?.timing) update(s => { s.active.timing = dropMarks(s.active.timing) })
 }
 // Every move to another exercise the person asks for; the ones the app makes itself only set `cur`.
 const goToExercise = to => {
@@ -971,6 +968,7 @@ export function removeActiveExercise(idx) {
   const rest = useUI.getState().timer
   if (rest && rest.forIdx === idx) useUI.getState().stopRest()
   else useUI.getState().shiftRestOwner(idx + 1, -1)
+  if (useStore.getState().S.active?.cur === idx) leaveExercise()   // another one comes on screen
   useStore.getState().update(s => {
     if (!s.active || !Array.isArray(s.active.entries)) return
     if (idx < 0 || idx >= s.active.entries.length) return
@@ -1851,7 +1849,7 @@ function ActiveWorkout() {
     if (hold) startTimed(idx, i)
   }
   // What a hold hands back to its row: on its end, its Done, or a rest displacing it. Also bound
-  // again to a hold restored after a reload (useUI.bindWork, below).
+  // again to a hold already running when the screen opens (useUI.bindWork, below).
   const holdDone = (owner, plan, onFocusProgress) => (elapsed, { abandoned = false, chimed = false } = {}) => {
     // The row may have moved while the hold ran (a set copied or removed above it): write to
     // where it is now. holdAt is that place (deleteActiveSet, copyActiveSet, addExercise).
@@ -1873,7 +1871,8 @@ function ActiveWorkout() {
     mutEntry(idx, en => { en.sets[i].sec = elapsed; delete en.sets[i].planSec })
     if (!useStore.getState().S.active.entries[idx].sets[i].done) toggleRef.current(idx, i, undefined, { quiet: chimed, onFocusProgress })   // the latest: the list may have changed since the start
   }
-  // A hold that came back from a reload has no handler yet: this screen gives it its own.
+  // A hold already running when this screen opens (a reload, or back from another screen) gets this
+  // screen's handler: the one it had, if any, reads the workout as the old screen last saw it.
   const holdDoneRef = useRef(holdDone)
   holdDoneRef.current = holdDone
   useEffect(() => {
@@ -1889,7 +1888,7 @@ function ActiveWorkout() {
   // `quiet`: the hold that ticks this set has just ended with the chime and its buzz pattern
   // (store/useUI.js). The tick's own beep would sound over the chime's first note and clip it,
   // and its short buzz would cut the pattern off: a new vibrate call replaces the running one.
-  const toggle = (idx, i, side, { quiet = false, onFocusProgress = focusProgress.current?.(idx), at } = {}) => {
+  const toggle = (idx, i, side, { quiet = false, onFocusProgress = focusMode ? focusProgress.current?.(idx) : undefined, at } = {}) => {
     // Ticking a set ends the typing in that row: drop the keyboard before the rest timer, the
     // effort sheet or the next exercise moves in. WebKit keeps the input focused across the
     // button tap, and a focused input with its keyboard gone is what leaves the tab bar

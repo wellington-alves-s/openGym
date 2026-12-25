@@ -46,6 +46,12 @@ export function applyRestOver(timing, { kind, startedAt, at }) {
   return { ...timing, [key]: (timing?.[key] || 0) + since(startedAt, at), over: { kind: over, at } }
 }
 
+/** `timing` without what belongs to the exercise on screen (the set under way, the hold a countdown
+ *  is for, an ended countdown before it), for when another one takes its place. */
+export function dropMarks({ workAt, hold, over, ...bank }) {
+  return over && over.kind !== 'prep' ? { ...bank, over } : bank
+}
+
 /** A workout's duration as preparation, execution, rest and everything else, in seconds.
  *  Null when no set was measured. */
 export function timeSplit(w, durationMs) {

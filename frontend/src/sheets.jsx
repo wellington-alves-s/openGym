@@ -77,7 +77,7 @@ import { workoutText } from './lib/workout-text.js'
 import { numbersOf } from './lib/activity.js'
 import { profileBodyweightKg } from './lib/recovery.js'
 import { progressOf, snapshotFor, weightKgFor, caloriesOf, trainedFatigue } from './lib/workout-figures.js'
-import { timeSplit } from './lib/set-timing.js'
+import { dropMarks, timeSplit } from './lib/set-timing.js'
 import { FatigueBars, CaloriesTile, TimeSplitBar } from './components/WorkoutFigures.jsx'
 import { workoutCardModel, layoutWorkoutCard, drawWorkoutCard, viewAspect, CARD_FONT } from './lib/workout-card.js'
 import { copyText } from './lib/clipboard.js'
@@ -1495,7 +1495,11 @@ function commitActiveSwap(index, ex, cfg) {
     // before the selected occurrence can be replaced or a new entry shifts those indexes.
     ui().stopWork()
     ui().stopRest()
-    update(state => { swapActiveExercise(state.active, index, replacement, options) }, true)
+    update(state => {
+      // The replacement comes on screen, so the set under way is not its time.
+      if (state.active.timing) state.active.timing = dropMarks(state.active.timing)
+      swapActiveExercise(state.active, index, replacement, options)
+    }, true)
   }
   const logged = (current.sets || []).some(set => set.done === true)
   if (!logged) { apply(); return }

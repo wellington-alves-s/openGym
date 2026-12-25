@@ -9,7 +9,7 @@ import Workout, { deleteActiveSet, removeActiveExercise, _resetHintQuiet } from 
 import RestTimer from '../components/RestTimer.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { restoreRest, useUI } from '../store/useUI.js'
-import { exConfigSheet, finishWorkoutNow, saveWorkoutEdits } from '../sheets.jsx'
+import { exConfigSheet, finishWorkoutNow, saveWorkoutEdits, swapActiveWorkoutToBackup } from '../sheets.jsx'
 import { editCompletedSession } from '../lib/session-edit.js'
 import { applyEvents, _resetWatchSync } from '../lib/watch-sync.js'
 import { applyLiveEvents } from '../lib/live-activity.js'
@@ -477,6 +477,95 @@ describe('a tick heard of late', () => {
     event({ type: 'restSkip', at: T0 + 30_000 }, 'live')
     expect(timer()).toBeNull()
     expect(active().timing).toEqual({ restMs: 30_000, workAt: T0 + 30_000 })
+  })
+})
+
+describe('a trip away from the workout screen', () => {
+  const two = extra => [hold(1), hold(1, { id: '0464' }), ...(extra || [])]
+  const leave = () => act(() => root.unmount())
+  const back = () => { root = createRoot(container); renderIt() }
+  const main = () => document.querySelector('.focus-dock-main')
+
+  it('the last hold of an exercise ends on the screen that is back: on to the next one', () => {
+    for (const restSec of [60, 0]) {
+      mount(two(), { restSec, prepSec: 0 })
+      tap('Start set'); later(10); leave(); later(5); back(); later(15)
+      expect(work()).toBeNull()
+      expect(row(0)).toMatchObject({ done: true, sec: 30 })
+      expect(!!timer()).toBe(restSec > 0)
+      expect(active().cur).toBe(1)
+      expect(main().disabled).toBe(false)
+    }
+  })
+
+  it('an exercise put in above after coming back: the hold still ticks its own set', () => {
+    mount(two(), { prepSec: 0, active: { cur: 1 } })
+    tap('Start set'); later(10); leave(); back()
+    act(() => useStore.getState().update(s => { s.active.cur = 0 }))
+    click([...container.querySelectorAll('button')].find(b => b.textContent === 'Add exercise'))
+    const host = document.createElement('div'), sheet = createRoot(host)
+    act(() => sheet.render(useUI.getState().sheets.at(-1).render(() => {})))
+    click(host.querySelector('[aria-label^="Add"]'))
+    act(() => sheet.unmount())
+    expect(active().entries).toHaveLength(3)
+    expect(work().owner).toMatchObject({ idx: 2, i: 0, id: '0464' })
+    later(20)
+    expect(work()).toBeNull()
+    expect(row(0, 2)).toMatchObject({ done: true, sec: 30 })
+    expect(doneOf(0)).toEqual([false])
+  })
+
+  it('a hold that ends while away ticks its set, starts its rest and leads on', () => {
+    for (const restSec of [60, 0]) {
+      mount(two(), { restSec, prepSec: 0 })
+      tap('Start set'); later(10); leave(); later(20)
+      expect(work()).toBeNull()
+      expect(row(0)).toMatchObject({ done: true, sec: 30 })
+      expect(!!timer()).toBe(restSec > 0)
+      expect(active().cur).toBe(1)
+      back()
+      expect(main().disabled).toBe(false)
+    }
+  })
+})
+
+it('after a switch to Cards, a tick follows the Cards rules, not what Focus left behind', () => {
+  mount([reps(1), reps(1, { id: '0464' })], { prepSec: 0, restSec: 0 })
+  act(() => useStore.getState().update(s => { s.active.workoutView = 'cards' }))
+  event({ entryIdx: 0, setIdx: 0, at: Date.now() })
+  expect(doneOf()).toEqual([true])
+  expect(active().cur).toBe(0)
+})
+
+describe('the exercise under way goes', () => {
+  const lifting = entries => { mount(entries, { prepSec: 0, restSec: 0 }); tap('Start set'); later(100) }
+
+  it('removed: the next one does not take its time', () => {
+    lifting([reps(2), reps(2, { id: '0464' })])
+    act(() => { removeActiveExercise(0) })
+    later(20)
+    tap('Complete set')
+    expect(times(row(0))).toEqual({})
+  })
+
+  it('swapped: nor does its replacement', () => {
+    lifting([reps(2)])
+    act(() => { swapActiveWorkoutToBackup(0, '0047') })
+    expect(active().entries[0].id).toBe('0047')
+    later(20)
+    tap('Complete set')
+    expect(times(row(0))).toEqual({})
+  })
+
+  it('another one removed, below or above: the set under way goes on', () => {
+    for (const gone of [1, 0]) {
+      mount([reps(2), reps(2, { id: '0464' })], { prepSec: 0, restSec: 0, active: { cur: 1 - gone } })
+      tap('Start set'); later(100)
+      act(() => { removeActiveExercise(gone) })
+      later(20)
+      tap('Complete set')
+      expect(times(row(0))).toEqual({ tWork: 120 })
+    }
   })
 })
 

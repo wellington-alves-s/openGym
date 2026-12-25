@@ -334,6 +334,7 @@ describe('the pages', () => {
   it('Fine-tuning writes the countdown and the auto start the workout sheet writes', () => {
     mount('advanced')
     act(() => [...rowTitled('Preparation countdown').querySelectorAll('button')].find(b => b.textContent === '15 s').click())
+    expect(rowTitled('Start the next hold on its own').querySelector('.lrow-s').textContent).toBe('Focus layout only. When the rest ends. Never ticks a set of reps.')
     act(() => rowTitled('Start the next hold on its own').querySelector('[role="switch"]').click())
     expect(mocks.S).toMatchObject({ prepSec: 15, autoHold: true })
   })

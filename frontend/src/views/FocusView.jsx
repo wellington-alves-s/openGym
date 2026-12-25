@@ -226,10 +226,11 @@ export default function FocusView({
   }
 
   // For the ticks that do not start here: the watch, the Lock Screen, a key, the end of a hold.
+  // progressRef outlives this screen: a hold that ends while the person is elsewhere still leads on.
   useLayoutEffect(() => {
     progressRef.current = idx => (unit.includes(idx) ? onProgress : undefined)
     shownSetRef.current = { i: setIdx }
-    return () => { progressRef.current = null; shownSetRef.current = null }
+    return () => { shownSetRef.current = null }
   })
 
   const complete = () => {
