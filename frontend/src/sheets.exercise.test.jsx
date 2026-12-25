@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { exerciseHistorySheet, exerciseDetailSheet } from './sheets.jsx'
-import { EXIDX, exOr } from './lib/exercises.js'
+import { deleteCustomEx, exerciseHistorySheet, exerciseDetailSheet } from './sheets.jsx'
+import { EXIDX, exOr, registerCustom } from './lib/exercises.js'
 import { fmtDateRange } from './lib/format.js'
 import { setNav } from './lib/nav.js'
 import { withDbLoad } from './lib/dumbbells.js'
@@ -136,6 +136,25 @@ describe('the exercise sheet', () => {
   it('calls an exercise nothing names unknown, not by its id', () => {
     exerciseHistorySheet(GONE)
     expect(renderTop().querySelector('h3').textContent).toBe('Unknown exercise')
+  })
+})
+
+describe('an own exercise deleted while its sheet is open', () => {
+  const MINE = { id: 'cx1', n: 'My press', bp: 'chest', eq: 'barbell', tg: 'pectorals' }
+  afterEach(() => registerCustom([]))
+
+  it('keeps its logged name and stops offering what needs the exercise', () => {
+    registerCustom([MINE])
+    log([session(0, [entry([set(40, 8)], MINE.id)])], { customEx: [MINE] })
+    exerciseHistorySheet(MINE.id)
+    const host = renderTop()
+    go(host, 'Instructions')
+    expect(button(host, 'Add to my plan')).toBeTruthy()
+    deleteCustomEx(MINE)
+    click(button(renderTop(), 'Delete'))
+    expect(useStore.getState().S.customEx).toEqual([])
+    expect(host.querySelector('h3').textContent).toBe('My press')
+    for (const name of ['Add to my plan', 'Edit', 'Delete', 'Log a past workout']) expect(button(host, name), name).toBeUndefined()
   })
 })
 

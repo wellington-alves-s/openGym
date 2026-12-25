@@ -231,6 +231,20 @@ describe('log a past workout with an exercise', () => {
     expect(nav).toHaveBeenCalledTimes(1)
   })
 
+  it('replaces the workout of that day, reading only what came before it', () => {
+    const host = openBoth()
+    pick(host, '2026-03-12')
+    act(() => { button(host, 'Replace').click() })
+    expect(active().backfill.replaceId).toBe('2026-03-12')
+    expect(active().entries.map(e => e.id)).toEqual([EX])
+    expect(active().entries[0].sets[0].w).toBe(60)   // not the 80 kg of the workout it replaces
+    expect(go.mock.calls).toEqual([[-3]])
+    expect(nav).not.toHaveBeenCalled()
+    popped()
+    expect(nav).toHaveBeenCalledTimes(1)
+    expect(nav.mock.calls[0][0]).toBe('/workout')
+  })
+
   it('keeps the exercise sheet when the same-day choice is cancelled', () => {
     const host = openBoth()
     pick(host, '2026-03-02')

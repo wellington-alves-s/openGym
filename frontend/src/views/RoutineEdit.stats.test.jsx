@@ -12,6 +12,7 @@ import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { WorkspaceContext, createWorkspaceStore } from '../lib/workspace.js'
 import { registerCustom } from '../lib/exercises.js'
+import { setNav } from '../lib/nav.js'
 
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
 vi.mock('../components/Media.jsx', () => ({ default: () => null, Thumb: () => null }))
@@ -83,6 +84,30 @@ describe('Statistics on a routine\'s exercise settings', () => {
     expect(weight().value).toBe('55')
     click(button(top(), 'Save'))
     expect(useStore.getState().S.routines[0].ex[0]).toMatchObject({ id: BENCH, weight: 55 })
+  })
+
+  it('adds it to a new routine without leaving the settings', () => {
+    const went = vi.fn()
+    setNav(went)
+    mount()
+    openRow(1)
+    act(() => type(weight(), '55'))
+    click(button(top(), 'Statistics'))
+    click(button(top(), 'Add to my plan'))
+    click([...top().querySelectorAll('.item')].at(-1))
+    click(button(top(), 'Add to routine'))
+    setNav(() => {})
+    const routines = () => useStore.getState().S.routines
+    expect(went).not.toHaveBeenCalled()
+    expect(routines()[1].ex.map(e => e.id)).toEqual([MINE.id])
+    expect(sheets()).toHaveLength(2)
+    expect(top().querySelector('.ex-tabs')).toBeTruthy()
+    act(() => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
+    expect(weight().value).toBe('55')
+    click(button(top(), 'Save'))
+    expect(routines()[0].ex[0]).toEqual(slot(BENCH))
+    expect(routines()[0].ex[1]).toMatchObject({ id: MINE.id, weight: 55 })
+    expect(routines()[1].ex[0].weight).not.toBe(55)
   })
 
   it('offers no past workout there, which would close the settings', () => {

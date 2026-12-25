@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { isCustomEx } from '../lib/exercises.js'
+import { exOr, isCustomEx } from '../lib/exercises.js'
 import { exerciseHistory, HISTORY_SESSIONS } from '../lib/exercise-history.js'
 import { loggedName } from '../lib/exercise-progress.js'
 import { modeOf, setLabel } from '../lib/history.js'
@@ -110,9 +110,10 @@ function History({ exId, missing, overConfig }) {
 
 /** One exercise: its name, muscles and animation over the tabs 'stats', 'howto' and 'history'.
  *  `overConfig`: the exercise's settings wait underneath with unsaved changes (sheets.jsx ExConfig). */
-export default function ExerciseSheet({ ex, tab: first, overConfig, close }) {
+export default function ExerciseSheet({ ex: given, tab: first, overConfig, close }) {
   useLang()
   const st = useStore(s => s.S)
+  const ex = exOr(given.id)   // on every render: an own exercise can be deleted from a sheet above
   const update = useStore(s => s.update)
   const [tab, setTab] = useState(first)
   // A tab is built on its first visit and then only hidden, so a picked chart, the sessions
@@ -148,6 +149,6 @@ export default function ExerciseSheet({ ex, tab: first, overConfig, close }) {
       { value: 'stats', label: t('Statistics') }, { value: 'howto', label: t('Instructions') }, { value: 'history', label: t('History') },
     ]} />
     {seen.map(v => <div key={v} className="ex-panel" hidden={v !== tab}>{panels[v]()}</div>)}
-    {!ex.missing && <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex)}>{t('Add to my plan')}</Button></div>}
+    {!ex.missing && <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex, { overConfig })}>{t('Add to my plan')}</Button></div>}
   </>
 }

@@ -1081,7 +1081,7 @@ export const exerciseDetailSheet = (ex, tab = exerciseHistory(S(), ex.id).total 
 export const exerciseHistorySheet = (exId, tab = 'history', opts) => exerciseDetailSheet(exOr(exId), tab, opts)
 
 /* ============================ add to routine ============================ */
-function AddToRoutine({ ex, close }) {
+function AddToRoutine({ ex, overConfig, close }) {
   const st = useStore(s => s.S)
   const pick = rid => {
     close()
@@ -1094,8 +1094,8 @@ function AddToRoutine({ ex, close }) {
       })
       const r = isNew ? S().routines[S().routines.length - 1] : st.routines.find(x => x.id === rid)
       toast(t('“{0}” added to {1}', exerciseNameText(ex), r ? r.name : t('routine')))
-      // Opened from a running workout, the new routine waits in the plan: nothing leaves the workout.
-      if (isNew && r && !globalThis.location?.hash.startsWith('#/workout')) nav('/plan/r/' + r.id)
+      // Over a running workout or open exercise settings, the new routine waits in the plan: nothing leaves them.
+      if (isNew && r && !overConfig && !globalThis.location?.hash.startsWith('#/workout')) nav('/plan/r/' + r.id)
     }, null, isNew ? null : st.routines.find(x => x.id === rid))
   }
   return <>
@@ -1112,7 +1112,8 @@ function AddToRoutine({ ex, close }) {
     </div>
   </>
 }
-export const addToRoutineSheet = ex => ui().openSheet(close => <AddToRoutine ex={ex} close={close} />)
+// `opts.overConfig`: an exercise's settings are open underneath, with unsaved changes.
+export const addToRoutineSheet = (ex, opts = {}) => ui().openSheet(close => <AddToRoutine ex={ex} overConfig={!!opts.overConfig} close={close} />)
 
 /* ============================ custom exercises (issue #11) ============================ */
 // Name + body part is all it takes — the exercise then behaves like any built-in one

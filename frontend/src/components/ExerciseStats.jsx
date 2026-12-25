@@ -76,7 +76,7 @@ function PersonalRecords({ records, assisted, valueText }) {
       const [title, sentence] = recordText(kind, assisted)
       return <div key={kind} data-record={kind}>
         <div className="row between" style={{ gap: 10, minHeight: 44 }}>
-          <span className="grow"><span className="nm" id={id + kind}>{title}</span><span className="small dim" style={{ display: 'block' }}>{dayText(d)}</span></span>
+          <span className="lrow-m"><span className="nm" id={id + kind}>{title}</span><span className="small dim">{dayText(d)}</span></span>
           <b className="accent">{valueText(kind, value)}</b>
           <button className="helpbtn" aria-label={t('Details')} aria-describedby={id + kind} aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}><Icon name="info" /></button>
         </div>
