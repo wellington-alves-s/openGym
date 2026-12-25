@@ -317,6 +317,38 @@ describe('holds in the Focus panel', () => {
     expect(active().entries[1].sets.some(s => s.done)).toBe(false)
   })
 
+  const addWarmup = () => {
+    tap('More')
+    const host = document.createElement('div'), sheet = createRoot(host)
+    act(() => sheet.render(useUI.getState().sheets.at(-1).render(() => {})))
+    click([...host.querySelectorAll('.menu-item')].find(el => el.textContent.includes('Add warm-up set')))
+    act(() => sheet.unmount())
+  }
+  it('follows a hold whose row moved down for a warm-up added above it', () => {
+    mount([hold(2)])
+    tap('Start set')
+    addWarmup()
+    expect(doneOf()).toHaveLength(3)
+    expect(useUI.getState().work.owner).toMatchObject({ idx: 0, i: 1 })
+    expect(dot()).toBe('Set 1')
+    expect(main().textContent).toBe('Complete set')   // the warm-up is on screen, not the hold
+    later(5000)
+    click(lineButton('Done'))
+    expect(doneOf()).toEqual([false, true, false])
+    expect(active().entries[0].sets.map(s => s.sec)).toEqual([30, 5, 30])
+  })
+
+  it('a second warm-up goes under the first, and the rest follows its set too', () => {
+    const e = hold(2)
+    e.sets.unshift({ sec: 30, w: 0, done: true, phase: 'warmup' })
+    mount([e])
+    tap('Complete set')
+    expect(useUI.getState().timer.forSet).toBe(1)
+    addWarmup()
+    expect(doneOf()).toEqual([true, false, true, false])
+    expect(useUI.getState().timer.forSet).toBe(2)
+  })
+
   it('a double tap on Skip starts no hold', () => {
     mount([hold(2)])
     act(() => useUI.getState().startRest(60, 0))
