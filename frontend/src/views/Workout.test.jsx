@@ -69,6 +69,8 @@ const mocks = vi.hoisted(() => {
     skipRest: state.skipRest,
     backdateRest: state.backdateRest,
     startWork: state.startWork,
+    finishWorkEarly: vi.fn(),
+    setFocusDock: vi.fn(),
     toast: state.toast,
   })
   return state
@@ -117,7 +119,7 @@ vi.mock('../sheets.jsx', () => ({
   exerciseHistorySheet: mocks.exerciseHistorySheet,
   addRoutineToSessionSheet: vi.fn(),
 }))
-vi.mock('../components/Media.jsx', () => ({ default: () => null }))
+vi.mock('../components/Media.jsx', () => ({ default: () => null, Thumb: () => null }))
 vi.mock('../components/WorkoutThumb.jsx', () => ({
   default: ({ onExpand }) => React.createElement('button', { className: 'wthumb', 'aria-label': 'Expand', onClick: onExpand }),
   hasWorkoutMedia: () => true,
@@ -206,7 +208,8 @@ async function pressNext() {
   await act(async () => { button.dispatchEvent(new dom.Event('click', { bubbles: true })) })
 }
 
-const buttonNamed = name => container.querySelector(`button[aria-label="${name}"]`)
+// The whole page: the Focus panel sits in the body, after the view.
+const buttonNamed = name => document.querySelector(`button[aria-label="${name}"]`)
 const click = async element => {
   expect(element).toBeTruthy()
   await act(async () => { element.dispatchEvent(new dom.Event('click', { bubbles: true })) })
@@ -1858,8 +1861,9 @@ describe('workout focus view', () => {
       exercise('plain-row', [false]),
     ], 0, { active: { workoutView: 'focus' } })
 
-    await click(buttonNamed('Complete set'))
+    await click([...container.querySelectorAll('.focus-card button')].find(b => b.textContent === 'Completed'))
     await rerender()
+    expect(mocks.S.active.entries[0].sets[0].done).toBe(false)
     await click(buttonNamed('Complete set'))
 
     expect(mocks.S.active.entries[0].sets[0].done).toBe(true)

@@ -12,6 +12,18 @@ import { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
 import { STATE_WORD } from './WorkoutChips.jsx'
 
+/** An exercise of the session in a line: its sets and reps, seconds or minutes. */
+export function entrySummary(entry) {
+  const cfg = { ...(entry.target || {}), id: entry.id }
+  const mode = modeOf(cfg)
+  // Counted as the routine list counts them: no warm-ups, a timed Left/Right pair as one set.
+  const sets = entry.sets.filter((s, i) => !isWarmupRow(s) && setSpanAt(entry.sets, i)[0] === i).length
+  // A saved or imported workout in the editor may have no target, so no reps to name.
+  return !sets || (mode === 'reps' && cfg.reps == null && !isPyramid(cfg))
+    ? tn('{0} set', '{0} sets', sets)
+    : setsRepsOf({ ...cfg, mode, sets })
+}
+
 function List({ close, onGo, onAdd }) {
   const A = useStore(s => s.S.active)
   // The watch can finish or discard the session behind the sheet.
@@ -20,15 +32,7 @@ function List({ close, onGo, onAdd }) {
   const row = idx => {
     const entry = A.entries[idx]
     const ex = exOr(entry.id)
-    const cfg = { ...(entry.target || {}), id: entry.id }
     const { done, total } = progressOf([entry])
-    const mode = modeOf(cfg)
-    // Counted as the routine list counts them: no warm-ups, a timed Left/Right pair as one set.
-    const sets = entry.sets.filter((s, i) => !isWarmupRow(s) && setSpanAt(entry.sets, i)[0] === i).length
-    // A saved or imported workout in the editor may have no target, so no reps to name.
-    const summary = !sets || (mode === 'reps' && cfg.reps == null && !isPyramid(cfg))
-      ? tn('{0} set', '{0} sets', sets)
-      : setsRepsOf({ ...cfg, mode, sets })
     const state = entryProgress(entry)   // the chips' rule: the two must not disagree
     return <button type="button" key={idx} className="item" data-list-row onClick={() => { close(); onGo(idx) }}>
       {/* The state only: ticking the whole exercise from here would log sets nobody did. */}
@@ -36,7 +40,7 @@ function List({ close, onGo, onAdd }) {
       <Thumb ex={ex} />
       <span className="grow">
         <span className={'tt ' + exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
-        <span className="ss">{summary}</span>
+        <span className="ss">{entrySummary(entry)}</span>
         {idx === A.cur && <span className="tag acc nocap">{t('In progress')}</span>}
       </span>
       <span className="muted small" data-count dir="ltr">{done}/{total}</span>

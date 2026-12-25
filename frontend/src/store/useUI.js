@@ -239,7 +239,10 @@ export const useUI = create((set, get) => ({
   restOver: null,      // { at, startedAt, forIdx, kind }: a new one each time a countdown ends by
                        // itself or is skipped, never when it is only taken away (stopRest)
   work: null,          // work countdown DURING a timed set (issue #16) — { left, total, endsAt, label, overtime? }
+  focusDock: false,    // the Focus layout's panel is up and shows the timer in the floating bar's place
   timerFlashId: 0,     // changing the id retriggers the theme-blink visual alert
+
+  setFocusDock(on) { set({ focusDock: on }) },
 
   flashTimer() {
     if (!useStore.getState().S.timerFlash) return

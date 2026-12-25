@@ -2260,6 +2260,7 @@ export const PT_BR_OVERRIDES = {
   'Preparation countdown': 'Contagem de preparação',
   'Focus layout only.': 'Só no modo Foco.',
   'Start the next hold on its own': 'Iniciar sozinho a próxima sustentação',
+  'Do the set': 'Faça a série',
   'When the rest ends. Never ticks a set of reps.': 'Quando o descanso termina. Nunca marca uma série de repetições.',
 }
 

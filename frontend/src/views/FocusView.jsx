@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { exOr } from '../lib/exercises.js'
 import { clampIncline, hasIncline, inclineFits, INCLINE_MAX, INCLINE_STEP } from '../lib/incline.js'
 import { exerciseNameClass, exerciseNameFor, t } from '../lib/i18n.js'
 import { fmtDate, fmtNum, fmtPlate } from '../lib/format.js'
 import { EFFORT, effortOf, modeOf } from '../lib/history.js'
-import { lastEntryFor, pinnedNoteFor, setsRepsOf } from '../lib/history.js'
+import { lastEntryFor, pinnedNoteFor, setsRepsOf, supersetUnits } from '../lib/history.js'
 import { effortColor, rirOf } from '../lib/effort.js'
 import { progressionGuidance } from '../lib/progression-copy.js'
 import {
@@ -14,11 +14,15 @@ import {
   setDropAt, setSideClusterAt, setSideDropAt, setSideField,
 } from '../lib/workout-model.js'
 import { weightIncrement, stepWeight } from '../lib/progression.js'
+import { nextOpenUnit } from '../lib/focus-phase.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { effortPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
 import { baseWeightFor, inventoryFor, loadKindFor, rowLoad } from '../lib/plates.js'
 import { ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
+import FocusDock from '../components/FocusDock.jsx'
 import Icon from '../components/Icon.jsx'
+import { Thumb } from '../components/Media.jsx'
+import { entrySummary } from '../components/WorkoutListSheet.jsx'
 import { Button, Stepper } from '../components/ui.jsx'
 import './FocusView.css'
 
@@ -111,6 +115,7 @@ export default function FocusView({
   entryIdx, unit, onToggle, onToggleSide, onField, onMutateSet, onStartTimed,
   onAddSet, onAddWarmup, onRemoveSetAt, onProgressionSettings, onSwap, onRemoveExercise,
   onNoProg, busy, onSelectEntry, onAdvanceUnit, onPairPrev, onPairNext, onUnpair, pointerEpoch,
+  progressRef, unitIdx, unitCount, onGoTo, editing,
 }) {
   const S = useStore(state => state.S)
   const speedUnit = speedUnitOf(S)
@@ -200,7 +205,8 @@ export default function FocusView({
     </section>
   }
 
-  const onProgress = ({ unitDone }) => {
+  // Where a ticked set leads, whoever ticked it. `from`: the row to look on from for the next set.
+  const onProgress = ({ unitDone, from }) => {
     const active = useStore.getState().S.active
     if (!active) return
     if (unitDone) {
@@ -208,9 +214,21 @@ export default function FocusView({
       const nextEntryIdx = useStore.getState().S.active?.cur
       if (nextEntryIdx !== entryIdx) clearPointer(nextEntryIdx)
     }
-    else if (unit.length === 1) selectSet(setIdx + 1)
+    else if (unit.length === 1) {
+      const sets = active.entries[entryIdx].sets
+      const ahead = sets.findIndex((row, index) => index >= from && !row.done)
+      // Back to a work set left open, but not to a warm-up that was skipped.
+      const open = ahead < 0 ? sets.findIndex(row => !row.done && !isWarmupRow(row)) : ahead
+      selectSet(open < 0 ? from - 1 : open)
+    }
     else clearPointer(active.cur)
   }
+
+  // For the ticks that do not start here: the watch, the Lock Screen, a key, the end of a hold.
+  useLayoutEffect(() => {
+    progressRef.current = idx => (unit.includes(idx) ? onProgress : undefined)
+    return () => { progressRef.current = null }
+  })
 
   const complete = () => {
     if (!isSideSet(set)) return onToggle(setIdx, onProgress)
@@ -257,7 +275,19 @@ export default function FocusView({
     ],
   })
 
+  const entries = S.active.entries
+  const next = nextOpenUnit(entries, supersetUnits(entries), entryIdx)
+  const goNext = () => {
+    const to = next.find(index => entries[index].sets.some(row => !row.done))
+    clearPointer(to)
+    onGoTo(to)
+  }
+  const onPrev = unit.length > 1
+    ? sequenceIdx > 0 && (() => selectSequence(sequenceIdx - 1))
+    : setIdx > 0 && (() => selectSet(setIdx - 1))
+
   return <div className="focus-view" data-testid="focus-view">
+    <div className="focus-count muted small">{t('Exercise {0} of {1}', unitIdx + 1, unitCount)}</div>
     <div className="focus-card">
       {unit.length > 1 && <div className="focus-superset-inline">
         <Icon name="reset" />
@@ -314,8 +344,6 @@ export default function FocusView({
               onChange={value => onField(setIdx, 'w', value)} />
           {mode === 'time' ? <div className="focus-timed">
             <strong>{t('{0}s hold', set.sec || entry.target?.sec || 45)}</strong>
-            <Button icon="play" aria-label={t('Start set')} disabled={readOnly || busy}
-              onClick={() => onStartTimed(setIdx, onProgress)}>{t('Start')}</Button>
           </div> : <Stepper label={t('Reps')} ariaLabel="reps" value={set.r || 0} step={1} decimal={false} disabled={readOnly}
             onChange={value => onField(setIdx, 'r', value)} />}</>}
         </>}
@@ -341,7 +369,8 @@ export default function FocusView({
           style={effortTint ? { color: effortTint, borderColor: effortTint, background: `color-mix(in srgb, ${effortTint} 20%, var(--surface-2))` } : undefined}
           aria-label={t(EFFORT[effort].hd)} disabled={readOnly} onClick={openEffort}>{effortValue == null ? t(EFFORT[effort].hd) : fmtNum(effortValue)}</button>}
       </div>
-      <Button variant="primary" icon="check" aria-label={t('Complete set')} onClick={complete}>{set.done ? t('Completed') : t('Complete')}</Button>
+      {/* Logging a set is the panel's (FocusDock); this takes a done one back. */}
+      {set.done && <Button variant="tinted" icon="check" onClick={complete}>{t('Completed')}</Button>}
       <div className="focus-secondary">
         <button className="focus-skip" aria-label={t('Skip set')} disabled={setIdx >= entry.sets.length - 1} onClick={() => selectSet(setIdx + 1)}>
           <Icon name="play" />{t('Skip')}
@@ -359,5 +388,20 @@ export default function FocusView({
       </div>
       <button aria-label={t('Next set')} disabled={setIdx === entry.sets.length - 1} onClick={() => selectSet(setIdx + 1)}><Icon name="chevronRight" /></button>
     </footer>
+
+    {next && <button type="button" className="item focus-next" onClick={goNext}>
+      <Thumb ex={exOr(entries[next[0]].id)} />
+      <span className="grow">
+        <span className="ss">{t('Next exercise')}</span>
+        <span className="tt">{next.map(index => exerciseNameFor(exOr(entries[index].id))).join(' + ')}</span>
+        <span className="ss">{next.map(index => entrySummary(entries[index])).join(' + ')}</span>
+      </span>
+      <Icon name="chevronRight" />
+    </button>}
+
+    <FocusDock editing={editing} allDone={entries.every(row => row.sets.every(item => item.done))}
+      isHold={mode === 'time'} setNo={setIdx + 1} setCount={entry.sets.length} done={!!set.done} locked={locked}
+      onPrev={onPrev || undefined} prevLabel={unit.length > 1 ? t('Previous superset set') : t('Previous set')}
+      onStart={() => onStartTimed(setIdx)} onComplete={complete} />
   </div>
 }

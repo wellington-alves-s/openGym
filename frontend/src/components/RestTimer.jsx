@@ -78,18 +78,25 @@ function useSkipFits(actsRef, deps) {
 }
 
 export default function RestTimer() {
+  const on = useUI(s => !!(s.work || s.timer) && !s.focusDock)
+  // The page keeps room at its bottom for the bar (index.css body.resting), so the last set and
+  // the Finish button can scroll clear of it.
+  useEffect(() => {
+    document.body.classList.toggle('resting', on)
+    return () => document.body.classList.remove('resting')
+  }, [on])
+  return on ? <TimerBar /> : null
+}
+
+// The bar itself, floating on its own or inside the Focus panel (FocusDock.jsx), whose main button
+// is a hold's Done (`hideDone`).
+export function TimerBar({ hideDone = false }) {
   const timer = useUI(s => s.timer)
   const work = useUI(s => s.work)
   const { addRest, skipRest, pauseRest, resumeRest, finishWorkEarly, stopWork } = useUI()
   const on = work || timer
   const actsRef = useRef(null)
   const skipFits = useSkipFits(actsRef, [!!timer && !work && timer.kind !== 'prep', t('Skip'), t('Dismiss')])
-  // The page keeps room at its bottom for the bar (index.css body.resting), so the last set and
-  // the Finish button can scroll clear of it.
-  useEffect(() => {
-    document.body.classList.toggle('resting', !!on)
-    return () => document.body.classList.remove('resting')
-  }, [!!on])
   if (!on) return null
   const pct = Math.max(0, Math.min(100, (on.left / on.total) * 100))
   // The bar shrinks by transform, not width: a width transition lays the page out again on every
@@ -104,7 +111,7 @@ export default function RestTimer() {
       </div>
       <div className="acts">
         <Button size="sm" onClick={stopWork}>{t('Cancel')}</Button>
-        <Button size="sm" variant="primary" icon="check" onClick={finishWorkEarly}>{t('Done')}</Button>
+        {!hideDone && <Button size="sm" variant="primary" icon="check" onClick={finishWorkEarly}>{t('Done')}</Button>}
       </div>
     </div>
   )

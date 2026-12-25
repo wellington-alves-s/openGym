@@ -3253,5 +3253,6 @@ export default {
   'Preparation countdown': 'Preparation countdown',
   'Focus layout only.': 'Focus layout only.',
   'Start the next hold on its own': 'Start the next hold on its own',
+  'Do the set': 'Do the set',
   'When the rest ends. Never ticks a set of reps.': 'When the rest ends. Never ticks a set of reps.',
 }

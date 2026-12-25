@@ -31,3 +31,11 @@ describe('Focus mode stays on the screen (#655)', () => {
     expect(rule('.focus-superset-inline strong')).toMatch(/overflow-wrap:anywhere/)
   })
 })
+
+describe('the docked panel', () => {
+  it('is fixed to the bottom and lays the timer inside itself', () => {
+    expect(rule('#focus-dock')).toMatch(/position:fixed/)
+    // Two ids: body.no-tabbar #timer (index.css) docks the bar to the screen with one.
+    expect(rule('#focus-dock #timer')).toMatch(/position:relative/)
+  })
+})
