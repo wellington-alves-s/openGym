@@ -38,7 +38,8 @@ do treino.
 De cima para baixo:
 
 1. Nome do exercício e estrela de favorito. **Só esta linha fica fixa**; o resto rola.
-2. Músculo principal e secundários, por extenso (cardio: sistema cardiovascular; sem músculo conhecido: nada).
+2. Músculo principal e secundários, por extenso (cardio: sistema cardiovascular como principal, e os secundários
+   que o catálogo tiver; sem músculo conhecido: nada).
 3. A animação, comum às três abas (trocar de aba não a recarrega).
 4. As abas **Estatísticas, Instruções, Histórico**.
 
@@ -64,13 +65,13 @@ Na ordem da referência: **progresso** (título e seletor de período), **o grá
 **uma frase** explicando a opção escolhida, **os recordes** e a calculadora de 1RM.
 
 **Gráfico.** O período é o seletor de hoje e muda só o gráfico. Fichas roláveis, nesta ordem; só aparecem as que têm
-dados, e abre na primeira delas.
+dados, e abre na primeira delas. No cardio, abre em Minutos.
 
 | Ficha | De onde vem |
 |---|---|
-| Volume total | **Nova:** volume da sessão. Só trabalho por reps; aquecimentos contam conforme o ajuste do perfil |
+| Volume total | **Nova:** volume da sessão. Só trabalho por reps; aquecimentos contam conforme o ajuste do perfil. Não aparece em máquina assistida |
 | 1RM est. | Cartão de Atividades |
-| Carga | É a "Melhor série" de hoje nos exercícios com carga. Sem carga ela se chama "Melhor série" (reps, tempo ou velocidade) |
+| Carga | É a "Melhor série" de hoje quando o gráfico mostra carga. Quando mostra reps, tempo ou velocidade (inclusive sustentação com peso), continua "Melhor série" |
 | Reps | **Nova:** total de reps das séries de trabalho na sessão |
 | Por série | Cartão de Atividades, com a legenda e a frase de onde você costuma cair |
 | Reps máx | Cartão de Atividades (séries Max de pirâmide) |
@@ -89,7 +90,8 @@ volume numa sessão, melhor 1RM estimado, maior carga e mais reps numa série. C
 
 - Peso corporal nunca carregado: só mais reps numa série.
 - Tempo: sustentação mais longa. Cardio: mais minutos numa sessão e maior velocidade, e 1RM e volume não aparecem.
-- Máquina assistida: a "maior carga" é a menor ajuda; sem 1RM.
+- Máquina assistida: a "maior carga" é a menor ajuda; sem 1RM e sem melhor volume (o volume multiplica as reps pela
+  ajuda, então premiaria quem usou **mais** ajuda).
 
 Exercício registrado em mais de um modo segue o mais recente, como hoje. Recorde sem dado (1RM quando todas as séries
 passam do limite de reps da fórmula, por exemplo) não aparece.
@@ -115,7 +117,7 @@ significa" (halteres), editar e excluir (exercício próprio).
 
 Os textos são os do catálogo do openGym; não criamos seções que ele não tem.
 
-Sem músculos conhecidos (cardio, exercício próprio sem músculo): sem diagrama. Exercício que não está mais no
+Sem nenhum músculo que o corpo desenhe (cardio sem secundários, exercício próprio sem músculo): sem diagrama. Exercício que não está mais no
 catálogo (só o nome ficou no treino): a aba diz que não há instruções; Estatísticas e Histórico funcionam.
 
 ## 4. Atividades
@@ -135,7 +137,8 @@ O mapa com nomes, botão de girar, seleção múltipla e filtros já existe na a
   o texto traz o mapa de volta. Com músculo escolhido, procura entre os dele, como hoje.
 - **Cardio no mapa.** Um nome "Cardio" junto ao corpo, na frente e nas costas, que lista os exercícios de cardio e
   soma com os músculos escolhidos.
-- **Lista ou cartões.** O botão de alternar aparece nos resultados e vale o ajuste que já existe.
+- **Lista ou cartões.** O botão de alternar aparece nos resultados e segue o ajuste que já existe (o padrão é
+  cartões). Hoje a aba Exercícios força cartões; quem escolheu lista em outra tela passa a vê-la aqui também.
 - **Um mapa só.** "Explorar músculos" (aberto por Atividades) e o "Por músculo" do seletor de exercícios passam a
   usar este. Quando abre num músculo, o corpo já vem virado para o lado em que ele aparece. O mapa antigo, com a
   lista de músculos e a contagem por músculo, sai.
