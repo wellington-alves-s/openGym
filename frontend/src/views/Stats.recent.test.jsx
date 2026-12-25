@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindUI } from '../components/ui.jsx'
 import { fmtDateRange } from '../lib/format.js'
 import { useUI } from '../store/useUI.js'
+import { recentExercises } from '../lib/exercise-progress.js'
 import Stats from './Stats.jsx'
 
 const mocks = vi.hoisted(() => ({ S: null, open: vi.fn() }))
@@ -14,6 +15,10 @@ vi.mock('../components/ActivityOverview.jsx', () => ({ default: () => null }))
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: mocks.S }) }))
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/stats' }), useNavigate: () => () => {} }))
 vi.mock('../sheets.jsx', () => ({ exerciseHistorySheet: mocks.open, bwDeltaColor: () => 'inherit' }))
+vi.mock('../lib/exercise-progress.js', async original => {
+  const real = await original()
+  return { ...real, recentExercises: vi.fn(real.recentExercises) }
+})
 vi.mock('../components/BodyMap.jsx', () => ({ default: () => null, BodyMapLegend: () => null }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -96,6 +101,32 @@ describe('Activities: recent exercises', () => {
     act(() => options[0].click())
     expect(mocks.open.mock.calls[1]).toEqual(['0026', 'stats'])
     expect(useUI.getState().sheets).toHaveLength(0)
+  })
+
+  it('finds a removed exercise by the name it is listed under, wherever it was logged', () => {
+    const c = card([
+      workout(9, 'gone-1', [{ w: 40, r: 8 }]),
+      workout(3, 'gone-1', [{ w: 50, r: 8 }], { n: 'Old Machine' }),
+      workout(2, '0025', [{ w: 80, r: 5 }]),
+    ])
+    const sheet = searchSheet(c)
+    const input = sheet.querySelector('input')
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'old mach')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect([...sheet.querySelectorAll('.sect-b button')].map(o => o.textContent)).toEqual(['Old Machine · 50 kg'])
+  })
+
+  it('reads the history again only when something the list shows has changed', () => {
+    card(seven())
+    const root = roots.at(-1)
+    const again = change => { mocks.S = { ...mocks.S, ...change }; act(() => root.render(<Stats />)) }
+    recentExercises.mockClear()
+    again({ restSec: 90 })
+    expect(recentExercises).not.toHaveBeenCalled()
+    again({ unit: 'lb' })
+    expect(recentExercises).toHaveBeenCalledTimes(1)
   })
 
   it('says there is no data yet without workouts', () => {

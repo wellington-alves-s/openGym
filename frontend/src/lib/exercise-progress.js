@@ -1,14 +1,14 @@
 // What the exercise sheet's Statistics tab and the short list in Activities show: the charts, the
-// all-time records and the current figure of one exercise. Everything starts from the one session
-// list (lib/exercise-history.js), so a chart, a record and the History tab never disagree.
-import { exerciseHistory } from './exercise-history.js'
+// all-time records and the current figure of one exercise. Sessions are read by the History tab's own
+// rules (lib/exercise-history.js), so a chart, a record and that tab never disagree.
+import { exerciseHistory, readWorkout } from './exercise-history.js'
 import { EXIDX, beatsWeight, isAssisted } from './exercises.js'
 import { completedRepsOf, metricEntriesForExercise, workoutAt } from './history.js'
 import { fmtNum } from './format.js'
 import { speedUnitOf, speedLabel, toSpeed } from './speed.js'
 import { t, exerciseNameFor } from './i18n-core.js'
 import { e1rmSeries, formulaOf } from './onerm.js'
-import { currentDbLoad, historyAs } from './dumbbells.js'
+import { currentDbLoad, historyAs, workoutAs } from './dumbbells.js'
 import { maxRepsSeries } from './pyramid.js'
 import { perSetSessions, perSetLines, dropOffSet } from './per-set.js'
 import { relativeSeries } from './relative-strength.js'
@@ -162,20 +162,27 @@ export function exerciseRecords(S, exId) {
   ]
 }
 
-/** The latest figure of an exercise, as the lists quote it; `mx` is 0 when no session has one. */
-export function currentValue(S, exId) {
-  const { sessions } = exerciseHistory(S, exId, { limit: Infinity })
+// The order of the History tab: of two workouts at the same time, the one stored last comes first.
+const newestFirst = S => [...(S?.workouts || [])].sort((a, b) => workoutAt(a) - workoutAt(b)).reverse()
+
+/** The latest figure of an exercise, as the lists quote it; `mx` is 0 when no session has one.
+ *  It stops at the first one it finds: a list asks for every exercise ever trained. */
+export function currentValue(S, exId, workouts = newestFirst(S)) {
+  const as = currentDbLoad(S, exId)
   const speedUnit = speedUnitOf(S)
-  for (const s of sessions) {
+  for (const w of workouts) {
+    const s = readWorkout(workoutAs(w, exId, as), exId)
+    if (!s) continue
     if (s.mode === 'cardio') {
-      if (s.speed > 0) return { mx: toSpeed(s.speed, speedUnit), unit: speedLabel(speedUnit) }
+      const speed = Math.max(0, ...s.rows.map(x => Number(x.speed) || 0))
+      if (speed > 0) return { mx: toSpeed(speed, speedUnit), unit: speedLabel(speedUnit) }
     } else if (s.mode === 'time') {
-      const sec = Math.max(0, ...s.sets.map(x => Number(x.sec) || 0))
+      const sec = Math.max(0, ...s.rows.map(x => Number(x.sec) || 0))
       if (sec > 0) return { mx: sec, unit: 's' }
     } else {
       if (s.load > 0) return { mx: s.load, unit: S.unit }
       // Unloaded reps work still has a current figure, its rep count.
-      const reps = mostReps(s.sets)
+      const reps = mostReps(s.rows)
       if (reps > 0) return { mx: reps, unit: t('reps') }
     }
   }
@@ -184,7 +191,7 @@ export function currentValue(S, exId) {
 
 /** The `n` exercises trained last, newest first. An id nothing gives a name to is left out. */
 export function recentExercises(S, n = 5) {
-  const seen = new Set(), out = []
+  const seen = new Set(), out = [], sorted = newestFirst(S)
   for (const w of [...(S?.workouts || [])].sort((a, b) => workoutAt(b) - workoutAt(a))) {
     for (const e of w.entries || []) {
       if (out.length >= n) return out
@@ -192,7 +199,7 @@ export function recentExercises(S, n = 5) {
       if (seen.has(id) || !metricEntriesForExercise(w, id).length) continue
       seen.add(id)
       const name = loggedName(S, id)
-      if (EXIDX[id] || name !== id) out.push({ id, name, d: w.d, ...currentValue(S, id) })
+      if (EXIDX[id] || name !== id) out.push({ id, name, d: w.d, ...currentValue(S, id, sorted) })
     }
   }
   return out

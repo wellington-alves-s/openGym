@@ -184,6 +184,34 @@ describe('currentValue', () => {
     const noSpeed = session(2, '0025', [{ min: 20, done: true }], { target: { mode: 'cardio' } })
     expect(currentValue(profile(session(0, '0025', [], { topW: 70 }), noSpeed), '0025')).toEqual({ mx: 70, unit: 'kg' })
   })
+
+  it('stops at the newest session with a figure', () => {
+    let reads = 0
+    const older = session(0, '0025', [work(60, 5)])
+    const { entries } = older
+    Object.defineProperty(older, 'entries', { get() { reads++; return entries } })
+    // Its own meaning is set, so nothing has to look for the one it was last logged with.
+    const S = { ...profile(older, session(2, '0025', [work(65, 5)])), dbLoad: { '0025': { mode: 'total', _ts: 1 } } }
+    expect(currentValue(S, '0025').mx).toBe(65)
+    expect(reads).toBe(0)
+  })
+
+  it('reads a workout by its rules: date, latest mode, each occurrence, least help, current meaning', () => {
+    const both = (i, id, ...entries) => ({ ...session(i, id, []), entries: entries.map(e => ({ id, target: { mode: 'reps' }, ...e })) })
+    const hold = { target: { mode: 'time' }, sets: [{ sec: 30, done: true }] }
+    const mx = (id, ...workouts) => currentValue(profile(...workouts), id).mx
+    // By date, not storage order; of two at the same time, the one stored last.
+    expect(mx('0025', session(4, '0025', [work(80, 5)]), session(1, '0025', [work(60, 5)]))).toBe(80)
+    expect(mx('0025', session(1, '0025', [work(80, 5)]), session(1, '0025', [work(60, 5)]))).toBe(60)
+    expect(mx('0025', both(0, '0025', { sets: [work(60, 5)] }, hold))).toBe(30)
+    expect(mx('0025', both(0, '0025', hold, { sets: [work(60, 5)] }))).toBe(60)
+    expect(mx('0025', both(0, '0025', { sets: [], topW: 90 }, { sets: [work(60, 5)] }))).toBe(90)
+    expect(mx('1027', both(0, '1027', { sets: [work(20, 8)] }, { sets: [work(35, 8)] }))).toBe(20)
+    expect(currentValue(S_switched, DB_ID).mx).toBe(20)
+    // Never given a meaning of its own: read as it was last logged.
+    expect(mx(DB_ID, session(0, DB_ID, [work(40, 8)], { target: { mode: 'reps', dbLoad: 'total' } }),
+      session(2, DB_ID, [], { target: { mode: 'reps', dbLoad: 'each' } }))).toBe(20)
+  })
 })
 
 describe('recentExercises', () => {

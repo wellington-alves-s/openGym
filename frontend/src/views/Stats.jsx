@@ -455,8 +455,9 @@ export function WeeklyPlanVolume({ S }) {
 const RECENT_ROWS = 5
 function RecentExercises({ S }) {
   const lang = useLang()
-  // Each exercise costs a read of the whole history, so not on every render.
-  const trained = useMemo(() => recentExercises(S, Infinity), [S, lang])
+  // Reads the history, so keyed on the fields it depends on and not on S.
+  const trained = useMemo(() => recentExercises(S, Infinity),
+    [S.workouts, S.dbLoad, S.unit, S.speedUnit, S.customEx, lang])
   const nameOf = x => (EXIDX[x.id] ? exerciseNameText(EXIDX[x.id]) : x.name)
   const valueOf = x => (x.mx ? fmtNum(x.mx) + ' ' + x.unit : null)
   const open = id => exerciseHistorySheet(id, 'stats')
@@ -468,7 +469,7 @@ function RecentExercises({ S }) {
     const firstAvailable = (...values) => values.map(listOf).find(list => list.length) || []
     const primaries = firstAvailable(snapshot.primaries, entry?.primaries)
     return {
-      n: snapshot.n || entry?.n || id,
+      n: trained.find(x => x.id === id).name,
       bp: snapshot.bp || entry?.bp || '',
       tg: primaries[0] || snapshot.tg || entry?.tg || '',
       sm: firstAvailable(

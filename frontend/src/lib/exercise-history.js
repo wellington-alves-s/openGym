@@ -29,6 +29,24 @@ export const HISTORY_SESSIONS = 10
 // A dumbbell entry logged per bell counts both bells (lib/dumbbells.js volumeFactor).
 const entryVolume = (rows, en) => rows.reduce((v, s) => v + completedVolumeOf(s), 0) * volumeFactor(en)
 
+/** One exercise in one workout: its latest mode, that mode's entries and work rows, and the best
+ *  load. Null when the workout holds nothing completed of it. */
+export function readWorkout(w, exId) {
+  // A combined session can contain the same exercise more than once. Keep one dated
+  // snapshot, but read every completed occurrence that shares the session's latest mode.
+  const entries = metricEntriesForExercise(w, exId)
+  if (!entries.length) return null
+  const mode = entries.at(-1).mode
+  const sameMode = entries.filter(item => item.mode === mode)
+  // Load is read per occurrence: merged into one entry, a topW-only record would be lost behind
+  // the other's rows. On an assistance machine the least help wins.
+  const load = sameMode.reduce((b, { entry }) => {
+    const v = bestWeightForEntry(entry)
+    return beatsWeight(exId, v, b) ? v : b
+  }, 0)
+  return { mode, sameMode, rows: sameMode.flatMap(item => item.rows), load }
+}
+
 export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
   // Dumbbell weights are read in the exercise's current meaning (lib/dumbbells.js), so the curve,
   // the best and the sessions compare like with like after a switch between each and total.
@@ -37,20 +55,11 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
   // inserted by date rather than appended.
   const logged = []
   workouts.forEach(w => {
-    // A combined session can contain the same exercise more than once. Keep one dated
-    // snapshot, but read every completed occurrence that shares the session's latest mode.
-    const entries = metricEntriesForExercise(w, exId)
-    if (!entries.length) return
-    const mode = entries.at(-1).mode
-    const sameMode = entries.filter(item => item.mode === mode)
-    const rows = sameMode.flatMap(item => item.rows)
+    const read = readWorkout(w, exId)
+    if (!read) return
+    const { mode, sameMode, rows, load } = read
     const en = { ...sameMode.at(-1).entry, sets: rows }
-    // Load and 1RM are read per occurrence: merged into one entry, a topW-only record would be
-    // lost behind the other's rows. On an assistance machine the least help wins.
-    const load = sameMode.reduce((b, { entry }) => {
-      const v = bestWeightForEntry(entry)
-      return beatsWeight(exId, v, b) ? v : b
-    }, 0)
+    // Per occurrence, like the load.
     const ests = mode === 'reps' ? sameMode.map(({ entry }) => bestSetOf(entry, formulaOf(S))?.est).filter(v => v != null) : []
     const e1rm = ests.length ? Math.max(...ests) : null
     // Its done warm-ups, only ever added to the session's volume and only when the profile
