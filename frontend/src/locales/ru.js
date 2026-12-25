@@ -3167,4 +3167,12 @@ export default {
   'No instructions for this exercise.': 'No instructions for this exercise.',
   'Search exercises': 'Search exercises',
   'Get ready': 'Get ready',
+  'Exercise list': 'Exercise list',
+  'Workout time': 'Workout time',
+  'Calories (estimated)': 'Calories (estimated)',
+  'Log your body weight to see calories.': 'Log your body weight to see calories.',
+  'Muscle fatigue': 'Muscle fatigue',
+  'Tick a set to see the muscles you worked.': 'Tick a set to see the muscles you worked.',
+  'In progress': 'In progress',
+  '{0} of {1}': '{0} of {1}',
 }

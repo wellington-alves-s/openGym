@@ -19,7 +19,7 @@ vi.mock('../lib/api.js', () => ({
   api: vi.fn(() => Promise.resolve({})), IS_APPLE: false, IS_ANDROID: false, BIO: 'biometrics',
 }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
-vi.mock('../components/Media.jsx', () => ({ default: () => null }))
+vi.mock('../components/Media.jsx', () => ({ default: () => null, Thumb: () => null }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -127,5 +127,31 @@ describe('rating a superset set closes a sheet and moves the marker in one tap',
     await click(host.querySelector('[role="checkbox"]'))
     expect(useStore.getState().S.active.cur).toBe(1)
     expect(scrolls).toEqual([host.querySelectorAll('.setrow')[2]])
+  })
+})
+
+describe('picking a row in the exercise list sheet, List layout', () => {
+  const pick = async i => {
+    await click([...host.querySelectorAll('[data-workout-views] button')].find(b => b.textContent === 'Exercise list'))
+    await runFrames()
+    scrolls.length = 0
+    await click(document.querySelectorAll('[data-list-row]')[i])
+    expect(useUI.getState().sheets.length).toBe(0)
+    await runFrames()
+    await act(async () => { vi.advanceTimersByTime(1000) })
+    await runFrames()
+  }
+
+  // The third exercise, the second member of the superset, and the one already current.
+  it.each([[2, '.wl-unit[data-exidx="2"]'], [1, '.ss-ex[data-exidx="1"]'], [0, '.wl-unit[data-exidx="0"]']])('scrolls to row %i after the sheet put the page back', async (i, target) => {
+    act(() => useStore.getState().update(s => { s.active.workoutView = 'list' }))
+    await mount()
+    await runFrames()
+    await pick(i)
+    expect(useStore.getState().S.active.cur).toBe(i)
+    const el = host.querySelector(target)
+    expect(scrolls.filter(s => s === 'scrollTo').length).toBeGreaterThan(0)
+    expect(scrolls.lastIndexOf(el)).toBeGreaterThan(scrolls.lastIndexOf('scrollTo'))
+    expect(scrolls.at(-1)).toBe(el)
   })
 })

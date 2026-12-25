@@ -2249,6 +2249,14 @@ export const PT_BR_OVERRIDES = {
   'No instructions for this exercise.': 'Não há instruções para este exercício.',
   'Search exercises': 'Buscar exercícios',
   'Get ready': 'Prepare-se',
+  'Exercise list': 'Lista de exercícios',
+  'Workout time': 'Tempo de treino',
+  'Calories (estimated)': 'Calorias (estimativa)',
+  'Log your body weight to see calories.': 'Registre seu peso para ver as calorias.',
+  'Muscle fatigue': 'Fadiga muscular',
+  'Tick a set to see the muscles you worked.': 'Marque uma série para ver os músculos trabalhados.',
+  'In progress': 'Em execução',
+  '{0} of {1}': '{0} de {1}',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

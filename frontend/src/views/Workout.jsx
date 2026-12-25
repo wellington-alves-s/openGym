@@ -24,6 +24,8 @@ import WorkoutChips from '../components/WorkoutChips.jsx'
 import { supersetMeta } from '../lib/superset-meta.js'
 import WorkoutThumb, { hasWorkoutMedia } from '../components/WorkoutThumb.jsx'
 import { workoutSettingsSheet } from '../components/WorkoutSettingsSheet.jsx'
+import { workoutStatsSheet } from '../components/WorkoutStatsSheet.jsx'
+import { workoutListSheet } from '../components/WorkoutListSheet.jsx'
 import { SessionMapButton } from '../components/SessionMuscles.jsx'
 import { durationSheet } from '../components/DurationWheel.jsx'
 import { REST_MAX, fmtRest, restWheelValue } from '../lib/duration.js'
@@ -2031,6 +2033,18 @@ function ActiveWorkout() {
     if (chip.unit.includes(cur)) return
     update(s => { if (s.active) s.active.cur = chip.unit[0] })
   }
+  // A row of the exercise list sheet: that very entry, the second member of a superset included.
+  // The list's scroll waits for the commit that closes the sheet, so that the sheet has started
+  // putting the page back and afterScrollRestore can queue behind it.
+  const [jump, setJump] = useState(null)
+  useEffect(() => {
+    if (!jump || !listMode) return
+    return afterScrollRestore(() => scrollToUnit(listRef.current?.querySelector(`[data-exidx="${jump.idx}"]`), true))
+  }, [jump])
+  // The list sheet outlives renders, so it calls through a ref to the latest of these.
+  const listActions = useRef(null)
+  listActions.current = { go: idx => { selectFocusEntry(idx); setJump({ idx }) }, add: addExercise }
+  const openList = () => workoutListSheet({ onGo: idx => listActions.current.go(idx), onAdd: () => listActions.current.add() })
   // What the session hits so far (#670). It rides at the end of the chip row, which is taller
   // than it and scrolls sideways anyway, so it costs no height; the header bar has no width to
   // spare on a phone (a second line under the name). With the chips off it sits in the header.
@@ -2186,7 +2200,12 @@ function ActiveWorkout() {
         anywhere in a long stack. */}
     {listMode && chipRow}
     </div>
-    {editing && <p className="muted small">{t('Editing a saved workout. Date and duration stay unchanged.')}</p>}
+    {/* Outside the header, so in the list they scroll away instead of growing the pinned part. */}
+    {A.entries.length > 0 && <div className="wviews" data-workout-views>
+      <Button size="sm" variant="tinted" icon="chart" onClick={workoutStatsSheet}>{t('Statistics')}</Button>
+      <Button size="sm" variant="tinted" icon="list" onClick={openList}>{t('Exercise list')}</Button>
+    </div>}
+    {editing &&<p className="muted small">{t('Editing a saved workout. Date and duration stay unchanged.')}</p>}
     {A.backfill && <div className="muted small" style={{ marginBottom: 8 }}>{t('Logging a past workout, so no rest timers.')}</div>}
 
     {A.entries.length ? (listMode ? (

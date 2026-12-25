@@ -3163,4 +3163,12 @@ export default {
   'No instructions for this exercise.': 'Não há instruções para este exercício.',
   'Search exercises': 'Pesquisar exercícios',
   'Get ready': 'Prepara-te',
+  'Exercise list': 'Lista de exercícios',
+  'Workout time': 'Tempo de treino',
+  'Calories (estimated)': 'Calorias (estimativa)',
+  'Log your body weight to see calories.': 'Regista o teu peso para ver as calorias.',
+  'Muscle fatigue': 'Fadiga muscular',
+  'Tick a set to see the muscles you worked.': 'Marca uma série para veres os músculos trabalhados.',
+  'In progress': 'Em execução',
+  '{0} of {1}': '{0} de {1}',
 }
