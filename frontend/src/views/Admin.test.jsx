@@ -6,6 +6,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Admin from './Admin.jsx'
+import { confirmSheet } from '../sheets.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -148,5 +149,43 @@ describe('Admin roles', () => {
     expect(buttons).not.toContain('Make admin')
     expect(buttons).toContain('Disable account')
     expect(page.querySelector('[aria-label="clear log"]')).toBeNull()
+  })
+})
+
+// A student's training and body data stay out of the dashboard: the server sends none of it, and
+// the sheet says so instead of showing zeros or offering an empty export.
+describe('Admin and a student account', () => {
+  const openStudent = async () => {
+    mocks.answers['/api/admin/users'].users = [{ id: 'u1', name: 'Mallory', private: true, workouts: null, lastWorkout: null, live: null, lastSync: null, disabled: false }]
+    Object.assign(mocks.answers['/api/admin/user'], { private: true, workouts: [] })
+    const page = render(<Admin />)
+    await settle()
+    const row = [...page.querySelectorAll('.item')].find(el => el.textContent.includes('Mallory'))
+    act(() => row.click())
+    const sheet = render(mocks.sheets[0](() => {}))
+    await settle()
+    return { row, sheet, buttons: [...sheet.querySelectorAll('button')].map(b => b.textContent) }
+  }
+
+  it('says the data is private, and shows no counts, history or download', async () => {
+    const { row, sheet, buttons } = await openStudent()
+    expect(row.textContent).not.toMatch(/workouts/i)
+    expect(row.textContent).toContain('last sync never')
+    expect(sheet.textContent).toContain('Training and body data of a student are private.')
+    expect([...sheet.querySelectorAll('.tile .l')].map(el => el.textContent)).toEqual(['Last sync'])
+    expect(sheet.textContent).not.toContain('Workout history')
+    expect(sheet.textContent).not.toContain('No workouts logged.')
+    expect(buttons).not.toContain('Download their data')
+    expect(buttons).toContain('Disable account')
+    expect(buttons).toContain('Delete account')
+  })
+
+  it('asks before deleting without telling to download the data first', async () => {
+    const { sheet } = await openStudent()
+    confirmSheet.mockClear()
+    act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Delete account').click())
+    const { message } = confirmSheet.mock.calls[0][0]
+    expect(message).toContain('Everything goes')
+    expect(message).not.toContain('Download their data')
   })
 })

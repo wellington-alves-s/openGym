@@ -4057,7 +4057,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">List all users</span>
   </summary>
   <div class="ep-body">
-<p>One row per user with workout counts, last sync, push status and live presence. <code>workouts</code> counts only the entries the drill-down can show. Admin only.</p>
+<p>One row per user with workout counts, last sync, push status and live presence. <code>workouts</code> counts only the entries the drill-down can show. For a student account (linked to a trainer or not) the row has <code>private: true</code> and <code>workouts</code>, <code>lastWorkout</code> and <code>live</code> are null. Admin only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 
 
@@ -4087,7 +4087,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">One user in detail</span>
   </summary>
   <div class="ep-body">
-<p>Drill-down: full workout history (newest first) and body-weight log for one user. Admin only. Anything in <code>routines</code>, <code>bodyweight</code> or <code>workouts</code> that is not an object is left out, and a list that is not an array reads as empty: PUT /api/data drops those entries now, but a state file written before it did still has them and this route has to answer for it. A workout's <code>media</code> (its photos and videos) is left out: they are the owner's own.</p>
+<p>Drill-down: full workout history (newest first) and body-weight log for one user. Admin only. Anything in <code>routines</code>, <code>bodyweight</code> or <code>workouts</code> that is not an object is left out, and a list that is not an array reads as empty: PUT /api/data drops those entries now, but a state file written before it did still has them and this route has to answer for it. A workout's <code>media</code> (its photos and videos) is left out: they are the owner's own. For a student account (linked to a trainer or not) the answer has <code>private: true</code> and <code>routines</code>, <code>bodyweight</code> and <code>workouts</code> are empty.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -4500,7 +4500,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </summary>
   <div class="ep-body">
 <p>Everything the admin screen renders in one round trip, including a live check of the configured provider: for a runtime provider &quot;is the runtime there&quot;, for an HTTPS one the model list its stored key can see. A runtime-backed provider is not run when the privilege drop cannot be performed, exactly as a job would not be: <code>runtime</code> then reads unavailable, with the same reason a job is refused with.</p>
-<p>Counts and outcomes only: no intake answers, no payloads, no proposals, and never a credential, only whether one is filed and what it is labelled.</p>
+<p>Counts and outcomes only: no intake answers, no payloads, no proposals, and never a credential, only whether one is filed and what it is labelled. <code>lastError.detail</code>, free text that can quote a plan, is null unless the job belongs to an account known not to be a student.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 
 
@@ -6434,14 +6434,19 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc">The invite code this account was created with.</span>
   </div>
   <div class="prow">
+    <span class="p-name">private</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Present (true) for a student account, whose training data is left out.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">workouts</span>
-    <span class="p-type">integer</span>
-    <span class="p-desc">Total logged workouts.</span>
+    <span class="p-type">integer | null</span>
+    <span class="p-desc">Total logged workouts. Null for a student.</span>
   </div>
   <div class="prow">
     <span class="p-name">lastWorkout</span>
     <span class="p-type">string | null</span>
-    <span class="p-desc">ISO day of the newest workout.</span>
+    <span class="p-desc">ISO day of the newest workout. Null for a student.</span>
   </div>
   <div class="prow">
     <span class="p-name">lastSync</span>
@@ -6456,7 +6461,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">live</span>
     <span class="p-type"><a href="#schema-Presence">Presence</a> | null</span>
-    <span class="p-desc">Currently training, or null.</span>
+    <span class="p-desc">Currently training, or null. Null for a student.</span>
   </div>
   <div class="prow">
     <span class="p-name">password</span>
@@ -6529,6 +6534,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="ep-body">
 
 <div class="ptab">
+  <div class="prow">
+    <span class="p-name">private</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Present (true) for a student account: routines, bodyweight and workouts are empty.</span>
+  </div>
   <div class="prow">
     <span class="p-name">user</span>
     <span class="p-type">object</span>

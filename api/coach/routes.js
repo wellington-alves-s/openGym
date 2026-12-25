@@ -27,7 +27,7 @@ const USER_ERROR = {
 const hostOf = url => { try { return url ? new URL(url).host : null; } catch { return null; } };
 const HTTP_FOR = { off: 503, busy: 409, cap: 429, consent: 403, shared: 409, unprivileged: 503 };
 
-export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
+export function coachRoutes({ json, readBody, readSession, requireAdmin, showsDetail = () => false }) {
   /** Every user route starts the same way: signed in, feature on, feature reachable. The class
    *  goes beside the words, as enqueue's refusal sends it: the app shows its own translated line
    *  for the class, and these English words only where it has none. */
@@ -229,7 +229,7 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
         // The same counter the instance cap reads, so the card and the cap cannot disagree.
         jobsToday: cfg.daily?.date === today ? cfg.daily.count : 0,
         lastSuccess: cfgStore.lastSuccess(),
-        lastError: cfgStore.lastError(),
+        lastError: (e => e && !showsDetail(e.uid) ? { ...e, detail: null } : e)(cfgStore.lastError()),
         recent: log.slice(-20).reverse().map(e => ({ at: e.at, kind: e.kind, trigger: e.trigger, outcome: e.outcome, errorClass: e.errorClass, ms: e.ms }))
       });
     },

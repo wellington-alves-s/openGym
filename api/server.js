@@ -17,7 +17,7 @@ import * as coachConfig from './coach/config.js';
 import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
-import { isApprovedTrainer, purgeStalePendingTrainers } from './trainer-access.js';
+import { isApprovedTrainer, isStudent, purgeStalePendingTrainers } from './trainer-access.js';
 import { removeTrainerDir, readStudent } from './trainer-store.js';
 import { startCadence } from './coach/cadence.js';
 import { startWarmup } from './coach/warmup.js';
@@ -2769,21 +2769,25 @@ const routes = {
   },
 
   /* ---------- admin dashboard ---------- */
+  // A trainer is often the server's admin too, so a student's training and body data stay out of
+  // these answers, or the dashboard would skip their consent. By the role alone, TRAINER_MODE or not.
   // One row per user, cheap enough for a personal instance (reads each state file once).
   'GET /api/admin/users': async (req, res) => {
     if (!requireAdmin(req, res)) return;
     const users = db.users.map(u => {
       const S = readState(u.id) || {};
-      const workouts = records(S.workouts);
+      const hidden = isStudent(u);
+      const workouts = hidden ? [] : records(S.workouts);
       const last = workouts[workouts.length - 1];
       return {
         id: u.id, name: u.name, created: u.created || null,
         disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
-        workouts: workouts.length,
+        ...(hidden ? { private: true } : {}),
+        workouts: hidden ? null : workouts.length,
         lastWorkout: last ? last.d : null,
         lastSync: lastSyncOf(u, S),
         hasPush: db.subs.some(s => s.userId === u.id),
-        live: livePresence(u.id),
+        live: hidden ? null : livePresence(u.id),
         // The sign-in e-mail is an admin's to see (to hand out a reset code, to tell two
         // profiles apart), and only while the instance takes passwords at all.
         ...(PASSWORD_LOGIN ? { password: hasPassword(u), email: u.email || null } : {})
@@ -2799,7 +2803,10 @@ const routes = {
     const u = db.users.find(x => x.id === id);
     if (!u) return json(res, 404, { error: 'no such user' });
     const S = readState(u.id) || {};
+    const hidden = isStudent(u);
+    const shown = hidden ? {} : S;
     json(res, 200, {
+      ...(hidden ? { private: true } : {}),
       user: {
         id: u.id, name: u.name, created: u.created || null, disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
         // Only on an instance with password sign-in: whether they have one, and until when an
@@ -2810,11 +2817,11 @@ const routes = {
       },
       unit: S.unit || 'kg',
       lastSync: lastSyncOf(u, S),
-      routines: records(S.routines).map(r => ({ id: r.id, name: r.name, emoji: r.emoji, count: records(r.ex).length })),
-      bodyweight: records(S.bodyweight),
+      routines: records(shown.routines).map(r => ({ id: r.id, name: r.name, emoji: r.emoji, count: records(r.ex).length })),
+      bodyweight: records(shown.bodyweight),
       // records() already copied, so this reverse is ours: newest first for display. A workout's
       // photos and videos are the owner's own: the admin view gets no refs to them.
-      workouts: records(S.workouts).reverse().map(({ media, ...w }) => w)
+      workouts: records(shown.workouts).reverse().map(({ media, ...w }) => w)
     });
   },
 
@@ -2858,7 +2865,8 @@ const routes = {
   // afterwards: an admin deleting themselves, and the last admin standing (issue #107).
   // The invite code that let them in stays burned — it was used, and freeing it would quietly
   // widen an invite-only instance. `GET /api/admin/user` is the export: the dashboard offers it
-  // before the confirm, so the training history can be kept if anyone wants it.
+  // before the confirm, so the training history can be kept if anyone wants it. Not for a student,
+  // whose history that answer leaves out.
   'POST /api/admin/user/delete': async (req, res) => {
     const admin = requireAdmin(req, res); if (!admin) return;
     const body = await readBody(req);
@@ -2986,7 +2994,8 @@ const routes = {
   // Routes live in coach/routes.js and are handed the helpers above rather than importing
   // them: they are closures over db and SECRET, and passing them in keeps that module free of
   // a cycle. Every one of them is inert while the feature is unconfigured.
-  ...coachRoutes({ json, readBody, readSession, requireAdmin }),
+  // A failure's free text can quote someone's plan: shown only for an account known not to be a student.
+  ...coachRoutes({ json, readBody, readSession, requireAdmin, showsDetail: uid => db.users.some(u => u.id === uid && !isStudent(u)) }),
 
   /* ---------- trainer mode ---------- */
   // trainer-routes.js, handed its helpers the same way. Absent while TRAINER_MODE is off.

@@ -142,12 +142,15 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       <span className="adm-pill">{t('joined {0}', u.created ? fmtDate(u.created.slice(0, 10)) : '–')}</span>
     </div>
     <div className="tiles" style={{ textAlign: 'start' }}>
-      <div className="tile"><div className="l">{t('Workouts')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{workouts.length}</div></div>
-      <div className="tile"><div className="l">{t('Weigh-ins')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{d.bodyweight.length}</div></div>
-      <div className="tile"><div className="l">{t('Measurements')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{(d.measurements || []).length}</div></div>
-      <div className="tile"><div className="l">{t('Routines')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{d.routines.length}</div></div>
+      {!d.private && <>
+        <div className="tile"><div className="l">{t('Workouts')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{workouts.length}</div></div>
+        <div className="tile"><div className="l">{t('Weigh-ins')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{d.bodyweight.length}</div></div>
+        <div className="tile"><div className="l">{t('Measurements')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{(d.measurements || []).length}</div></div>
+        <div className="tile"><div className="l">{t('Routines')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{d.routines.length}</div></div>
+      </>}
       <div className="tile"><div className="l">{t('Last sync')}</div><div className="v" style={{ fontSize: '.95rem' }}>{rel(d.lastSync)}</div></div>
     </div>
+    {d.private && <div className="adm-hint">{t('Training and body data of a student are private.')}</div>}
     {viewerOwner && !u.owner && !u.disabled && <>
       <button className="btn" style={{ margin: '12px 0 4px' }}
         onClick={() => u.admin
@@ -172,7 +175,9 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       <button className="btn danger" style={{ margin: '14px 0 4px' }}
         onClick={() => confirmSheet({
           title: t('Delete {0}?', u.name),
-          message: t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used. Download their data first if they might want it.'),
+          message: d.private
+            ? t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.')
+            : t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used. Download their data first if they might want it.'),
           confirmText: t('Continue'),
           danger: true,
           onConfirm: () => confirmSheet({
@@ -183,7 +188,7 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
             onConfirm: doDelete,
           }),
         })}>{t('Delete account')}</button>
-      <button className="btn" style={{ marginBottom: 4 }} onClick={exportUser}>{t('Download their data')}</button>
+      {!d.private && <button className="btn" style={{ marginBottom: 4 }} onClick={exportUser}>{t('Download their data')}</button>}
       <div className="adm-hint">{t('Deleting removes the account and every trace of its training history from this server.')}</div>
       {pwInstance && <>
         <button className="btn" style={{ margin: '14px 0 4px' }} onClick={resetPassword}>{t('Reset password')}</button>
@@ -197,14 +202,16 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       <div className="adm-hint">{t('Lost every device and passkey? A one-time code gives a new device a passkey for this profile. Works with or without password sign-in.')}</div>
     </>}
     {u.owner && u.id !== me?.id && <div className="adm-hint" style={{ marginTop: 14 }}>{t('A locked-out owner gets a recovery code from the server itself:')} <code>docker compose exec api node recover.js "{u.name}"</code></div>}
-    <h4 className="sec">{t('Workout history')}</h4>
-    {workouts.length ? <div className="list" style={{ gap: 0 }}>
-      {workouts.slice(0, 60).map(w => <div key={w.id} className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
-        <div><div className="small" style={{ fontWeight: 600 }}>{w.name}</div>
-          <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {t('{0} sets', setsDone(w))}{w.prs?.length ? ' · ' + t('{0} PR', w.prs.length) : ''}</div></div>
-        <span className="small muted">{fmtVol(w.vol ?? workoutVolume(w), d.unit)}</span>
-      </div>)}
-    </div> : <div className="adm-empty">{t('No workouts logged.')}</div>}
+    {!d.private && <>
+      <h4 className="sec">{t('Workout history')}</h4>
+      {workouts.length ? <div className="list" style={{ gap: 0 }}>
+        {workouts.slice(0, 60).map(w => <div key={w.id} className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
+          <div><div className="small" style={{ fontWeight: 600 }}>{w.name}</div>
+            <div className="dim" style={{ fontSize: '.72rem' }}>{fmtDate(w.d, true)} · {fmtDur((w.end || w.start) - w.start)} · {t('{0} sets', setsDone(w))}{w.prs?.length ? ' · ' + t('{0} PR', w.prs.length) : ''}</div></div>
+          <span className="small muted">{fmtVol(w.vol ?? workoutVolume(w), d.unit)}</span>
+        </div>)}
+      </div> : <div className="adm-empty">{t('No workouts logged.')}</div>}
+    </>}
   </>
 }
 
@@ -410,7 +417,7 @@ export default function Admin() {
       <div className="list">
         {(users || []).map(u => <div key={u.id} className="item" onClick={() => openUser(u.id)} style={u.disabled ? { opacity: .55 } : null}>
           <div className="grow"><div className="tt">{u.live && <Icon name="dot" style={{ fontSize: 9, color: 'var(--green)', display: 'inline-block', marginInlineEnd: 5 }} />}{u.name} {u.admin && <span className="adm-pill acc" style={{ marginInlineStart: 4 }}>{u.owner ? t('owner') : t('admin')}</span>}{u.disabled && <span className="adm-pill bad" style={{ marginInlineStart: 4 }}>{t('disabled')}</span>}</div>
-            <div className="ss">{u.live ? t('training now · {0}', u.live.name) : t('{0} workouts', u.workouts) + (u.lastWorkout ? ' · ' + t('last {0}', fmtDate(u.lastWorkout)) : '') + ' · ' + t('last sync {0}', rel(u.lastSync))}</div>
+            <div className="ss">{u.live ? t('training now · {0}', u.live.name) : [!u.private && t('{0} workouts', u.workouts), u.lastWorkout && t('last {0}', fmtDate(u.lastWorkout)), t('last sync {0}', rel(u.lastSync))].filter(Boolean).join(' · ')}</div>
             {u.email && <div className="ss" title={t('sign-in e-mail')}>{u.email}</div>}</div>
           {u.hasPush && <Icon name="bell" title={t('push notifications on')} style={{ fontSize: 15, color: 'var(--label-3)' }} />}<Icon name="chevronRight" className="chev" />
         </div>)}

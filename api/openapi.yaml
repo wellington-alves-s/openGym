@@ -2373,7 +2373,8 @@ paths:
       description: >-
         One row per user with workout counts, last sync, push status and live
         presence. `workouts` counts only the entries the drill-down can show.
-        Admin only.
+        For a student account (linked to a trainer or not) the row has `private: true`
+        and `workouts`, `lastWorkout` and `live` are null. Admin only.
       responses:
         '200':
           description: All users.
@@ -2404,7 +2405,9 @@ paths:
         an object is left out, and a list that is not an array reads as empty: PUT
         /api/data drops those entries now, but a state file written before it did still
         has them and this route has to answer for it. A workout's `media` (its photos and
-        videos) is left out: they are the owner's own.
+        videos) is left out: they are the owner's own. For a student account (linked
+        to a trainer or not) the answer has `private: true` and `routines`, `bodyweight`
+        and `workouts` are empty.
       parameters:
         - name: id
           in: query
@@ -3138,7 +3141,9 @@ paths:
         the same reason a job is refused with.
 
         Counts and outcomes only: no intake answers, no payloads, no proposals, and never
-        a credential, only whether one is filed and what it is labelled.
+        a credential, only whether one is filed and what it is labelled. `lastError.detail`,
+        free text that can quote a plan, is null unless the job belongs to an account known
+        not to be a student.
       responses:
         '200':
           description: The card.
@@ -5422,17 +5427,20 @@ components:
         invitedBy:
           oneOf: [{ type: string }, { type: 'null' }]
           description: The invite code this account was created with.
-        workouts: { type: integer, description: Total logged workouts. }
+        private: { type: boolean, description: 'Present (true) for a student account, whose training data is left out.' }
+        workouts:
+          oneOf: [{ type: integer }, { type: 'null' }]
+          description: Total logged workouts. Null for a student.
         lastWorkout:
           oneOf: [{ type: string }, { type: 'null' }]
-          description: ISO day of the newest workout.
+          description: ISO day of the newest workout. Null for a student.
         lastSync:
           oneOf: [{ type: number }, { type: 'null' }]
           description: The state's `_ts` (ms).
         hasPush: { type: boolean, description: Has at least one push subscription. }
         live:
           oneOf: [{ $ref: '#/components/schemas/Presence' }, { type: 'null' }]
-          description: Currently training, or null.
+          description: Currently training, or null. Null for a student.
         password:
           type: boolean
           description: PASSWORD_LOGIN instances only. The profile has a password.
@@ -5455,6 +5463,7 @@ components:
     AdminUserDetail:
       type: object
       properties:
+        private: { type: boolean, description: 'Present (true) for a student account: routines, bodyweight and workouts are empty.' }
         user:
           type: object
           properties:
