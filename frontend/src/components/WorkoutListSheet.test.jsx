@@ -74,6 +74,21 @@ describe('workout exercise list sheet', () => {
     expect(rows(sheet)[0].querySelector('.ss').textContent).toBe('2 sets')
   })
 
+  it('says one set in the singular', () => {
+    const sheet = openList(mount({ editingWorkoutId: 'w1', entries: [{ id: '0025', target: null, sets: [row(true)] }] }))
+    expect(rows(sheet)[0].querySelector('.ss').textContent).toBe('1 set')
+  })
+
+  it('marks an exercise finished when only its warm-up was skipped, as the chip does', () => {
+    const warm = { w: 20, r: 5, phase: 'warmup', done: false }
+    const host = mount({ entries: [{ id: '0025', target: { mode: 'reps', sets: 3, reps: 5 }, sets: [warm, row(true), row(true), row(true)] }] })
+    const first = rows(openList(host))[0]
+    expect(first.querySelector('.wmark').className).toBe('wmark done')
+    expect(first.querySelector('.wmark').getAttribute('aria-label')).toBe('Finished')
+    expect(host.querySelector('.wchip').getAttribute('aria-label')).toContain('(Finished)')
+    expect(first.querySelector('[data-count]').textContent).toBe('3/4')
+  })
+
   // As the routine list counts them: work sets only, a timed Left/Right pair as one.
   it('leaves warm-ups out of the summary and counts a per-side hold once', () => {
     const warm = { w: 20, r: 5, phase: 'warmup', done: false }

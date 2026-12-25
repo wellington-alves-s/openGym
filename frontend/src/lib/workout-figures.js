@@ -6,6 +6,7 @@ import { EXIDX, isCustomEx } from './exercises.js'
 import { MUSCLES, exerciseMuscleSnapshot, loadOfWorkouts } from './muscles.js'
 import { fatigueOf, profileBodyweightKg, LB_TO_KG } from './recovery.js'
 import { keyOf } from './session-edit.js'
+import { entryProgress } from './exercise-chips.js'
 
 // 2024 Compendium of Physical Activities: 02054 (resistance training) and 02060 (gym exercise).
 const STRENGTH_MET = 3.5
@@ -18,7 +19,8 @@ export const snapshotFor = e => isCustomEx(EXIDX[e.id]) ? exerciseMuscleSnapshot
 /** The running session as the record finishing it at `now` would save. */
 export const liveRecord = (A, now) => buildCompletedWorkout(A, { end: now, snapshotFor })
 
-/** Set units as the workout header counts them: a per-side set is two. */
+/** Set units as the workout header counts them: a per-side set is two. `exDone` is by the chips'
+ * rule, where a skipped warm-up does not hold an exercise back. */
 export function progressOf(entries) {
   const each = (entries || []).map(e => ({ id: e.id, done: setsDoneActive({ entries: [e] }), total: setUnitsTotal([e]) }))
   const done = each.reduce((n, e) => n + e.done, 0)
@@ -27,7 +29,7 @@ export function progressOf(entries) {
     done,
     total,
     pct: total ? Math.round(done / total * 100) : 0,
-    exDone: each.filter(e => e.total && e.done === e.total).length,
+    exDone: (entries || []).filter(e => entryProgress(e) === 'done').length,
     exTotal: each.length,
     exercises: each.filter(e => e.done),
   }

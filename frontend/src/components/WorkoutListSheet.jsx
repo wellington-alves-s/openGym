@@ -6,12 +6,11 @@ import { supersetUnits, setsRepsOf, modeOf, setSpanAt } from '../lib/history.js'
 import { progressOf } from '../lib/workout-figures.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { isPyramid } from '../lib/pyramid.js'
-import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
+import { entryProgress } from '../lib/exercise-chips.js'
+import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
-
-// The words the chips at the top use for the same three states (WorkoutChips.jsx).
-const STATE_WORD = { done: () => t('Finished'), partial: () => t('Started'), todo: () => t('Not started yet') }
+import { STATE_WORD } from './WorkoutChips.jsx'
 
 function List({ close, onGo, onAdd }) {
   const A = useStore(s => s.S.active)
@@ -28,9 +27,9 @@ function List({ close, onGo, onAdd }) {
     const sets = entry.sets.filter((s, i) => !isWarmupRow(s) && setSpanAt(entry.sets, i)[0] === i).length
     // A saved or imported workout in the editor may have no target, so no reps to name.
     const summary = !sets || (mode === 'reps' && cfg.reps == null && !isPyramid(cfg))
-      ? t('{0} sets', sets)
+      ? tn('{0} set', '{0} sets', sets)
       : setsRepsOf({ ...cfg, mode, sets })
-    const state = total && done === total ? 'done' : done ? 'partial' : 'todo'
+    const state = entryProgress(entry)   // the chips' rule: the two must not disagree
     return <button type="button" key={idx} className="item" data-list-row onClick={() => { close(); onGo(idx) }}>
       {/* The state only: ticking the whole exercise from here would log sets nobody did. */}
       <span className={'wmark ' + state} role="img" aria-label={STATE_WORD[state]()} />

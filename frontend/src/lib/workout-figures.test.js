@@ -76,6 +76,14 @@ describe('progressOf', () => {
     })
     expect(progressOf([])).toMatchObject({ done: 0, total: 0, pct: 0 })
   })
+
+  it('counts an exercise as done when only a warm-up was skipped, as its chip does', () => {
+    const entries = [{ id: '0043', sets: [{ w: 20, r: 5, phase: 'warmup', done: false }, { w: 50, r: 5, done: true }] }]
+    expect(progressOf(entries)).toEqual({
+      done: 1, total: 2, pct: 50, exDone: 1, exTotal: 1,
+      exercises: [{ id: '0043', done: 1, total: 2 }],
+    })
+  })
 })
 
 describe('liveRecord and trainedFatigue', () => {

@@ -2205,7 +2205,7 @@ function ActiveWorkout() {
       <Button size="sm" variant="tinted" icon="chart" onClick={workoutStatsSheet}>{t('Statistics')}</Button>
       <Button size="sm" variant="tinted" icon="list" onClick={openList}>{t('Exercise list')}</Button>
     </div>}
-    {editing &&<p className="muted small">{t('Editing a saved workout. Date and duration stay unchanged.')}</p>}
+    {editing && <p className="muted small">{t('Editing a saved workout. Date and duration stay unchanged.')}</p>}
     {A.backfill && <div className="muted small" style={{ marginBottom: 8 }}>{t('Logging a past workout, so no rest timers.')}</div>}
 
     {A.entries.length ? (listMode ? (

@@ -15,8 +15,9 @@ import { t } from '../lib/i18n.js'
 // The row has one fixed height whatever happens in it, so ticking a set or typing a weight never
 // moves the page under your thumb, and it scrolls sideways on its own (the .chips strip rules in
 // index.css), never the page.
-// Functions, so each word is a literal t() call the string checks can see.
-const STATE_WORD = { done: () => t('Finished'), partial: () => t('Started'), todo: () => t('Not started yet') }
+// Functions, so each word is a literal t() call the string checks can see. The exercise list
+// sheet labels its marks with the same words.
+export const STATE_WORD ={ done: () => t('Finished'), partial: () => t('Started'), todo: () => t('Not started yet') }
 
 export default function WorkoutChips({ entries, cur, onPick }) {
   const strip = useRef(null)
