@@ -161,6 +161,22 @@ describe('History with a view', () => {
     expect(setItem).not.toHaveBeenCalled()
   })
 
+  it('opens an exercise of a workout on the student’s own history', () => {
+    const view = open()
+    workoutDetailSheet(view.S.workouts[0], view)
+    const detail = topSheet()
+    for (const [i, own, sets] of [[0, '3 sessions', '100×10'], [1, '1 session', '20×5']]) {
+      click(detail.querySelectorAll('.wd-ex')[i])
+      const sheet = topSheet()
+      expect(sheet.querySelector('.ex-tabs [aria-pressed="true"]').textContent).toBe('History')
+      expect(sheet.textContent).toContain(own)
+      expect(sheet.textContent).toContain(sets)
+      expect(sheet.textContent).toContain('lb')
+      expect(labels(sheet)).toEqual(['Statistics', 'Instructions', 'History'])
+    }
+    expect(document.body.innerHTML).not.toContain(SENTINEL)
+  })
+
   it('does nothing on a day without a workout, the trainer’s days included', () => {
     const page = render(<History view={open()} />)
     for (const n of [10, 20]) {

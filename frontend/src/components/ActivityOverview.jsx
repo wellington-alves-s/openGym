@@ -36,11 +36,12 @@ function ShareRow({ name, nameClass = '', pct, bar = pct }) {
 let pickedDays = 28
 
 // The period totals, the regions and the exercise types on top of Activities. The period picked
-// lasts the session.
-export default function ActivityOverview({ S, today = todayISO() }) {
+// lasts the session. `readOnly`: a student's, read by the trainer, whose own pick stays out of it, and
+// a region is no way to the trainer's exercises.
+export default function ActivityOverview({ S, today = todayISO(), readOnly }) {
   const nav = useNavigate()
-  const [days, setDays] = useState(pickedDays)
-  const onDays = n => { pickedDays = n; setDays(n) }
+  const [days, setDays] = useState(readOnly ? 28 : pickedDays)
+  const onDays = n => { if (!readOnly) pickedDays = n; setDays(n) }
   // Memoised together: LineChart drops its hover whenever `points` changes identity.
   const { empty, totals, points, regions, kinds } = useMemo(() => {
     const totals = periodTotals(S, days, today)
@@ -62,7 +63,7 @@ export default function ActivityOverview({ S, today = todayISO() }) {
 
   return <>
     <div className="card">
-      <SeasonDeco spot="stats-heatmap" />
+      {!readOnly && <SeasonDeco spot="stats-heatmap" />}
       <Segmented className="seg-range" value={days} onChange={onDays} options={PERIODS} />
       {empty ? <div className="muted small">{t('No workouts in this period.')}</div> : <div className="act-totals">
         {TOTALS.map(key => {
@@ -84,12 +85,16 @@ export default function ActivityOverview({ S, today = todayISO() }) {
       {/* The map beside the list on a computer, above it on a phone. */}
       <div className="cols">
         <BodyMap load={Object.fromEntries(regions.map(r => [r.muscle, r.pct]))} body={S.body} />
-        <div>{regions.map(({ muscle, pct }) => <button type="button" key={muscle} className="mrow" data-region={muscle}
-          onClick={() => nav('/muscles?m=' + encodeURIComponent(muscle), { state: { from: '/stats' } })}>
-          {/* Against the largest region: against 100% a leading 11% looks like nothing. */}
-          <ShareRow name={t(MUSCLE_NAME[muscle])} pct={pct} bar={pct / regions[0].pct * 100} />
-          <Icon name="chevronRight" className="chev" />
-        </button>)}</div>
+        <div>{regions.map(({ muscle, pct }) => {
+          // Against the largest region: against 100% a leading 11% looks like nothing.
+          const share = <ShareRow name={t(MUSCLE_NAME[muscle])} pct={pct} bar={pct / regions[0].pct * 100} />
+          return readOnly ? <div key={muscle} className="mrow" data-region={muscle}>{share}</div>
+            : <button type="button" key={muscle} className="mrow" data-region={muscle}
+                onClick={() => nav('/muscles?m=' + encodeURIComponent(muscle), { state: { from: '/stats' } })}>
+                {share}
+                <Icon name="chevronRight" className="chev" />
+              </button>
+        })}</div>
       </div>
     </div>}
     {kinds.length > 0 && <div className="card">

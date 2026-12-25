@@ -1,3 +1,5 @@
+import { studentViewOpen } from './student-view-open.js'
+
 const MAX_ALIASES = 20
 const MAX_LENGTH = 80
 let overrides = {}
@@ -12,6 +14,9 @@ export function normalizeAliases(value) {
 
 // Register every adopted/restored state, including an empty map when switching profiles.
 export const registerExerciseAliases = map => { overrides = map && typeof map === 'object' && !Array.isArray(map) ? map : {} }
-export const aliasSnapshot = () => overrides
-export const exerciseAliases = (ex, map = overrides) => normalizeAliases(
+// None while a trainer reads a student's page: the names are the trainer's own. The same object each
+// time, since the search caches by it.
+const NONE = {}
+export const aliasSnapshot = () => (studentViewOpen() ? NONE : overrides)
+export const exerciseAliases = (ex, map = aliasSnapshot()) => normalizeAliases(
   map && Object.hasOwn(map, ex?.id) ? map[ex.id] : ex?.aliases)

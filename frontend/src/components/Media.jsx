@@ -21,7 +21,7 @@ export default function Media(p) {
 // future workouts (issue #12). Settings can also turn workout media off entirely
 // (gifSize 'off') — then nothing renders here and the exercise card closes up, exactly like
 // an exercise without media. Any other/legacy value behaves as 'full'.
-function BuiltinMedia({ ex, id, compact, minimizable }) {
+function BuiltinMedia({ ex, id, compact, minimizable, view }) {
   const [playing, setPlaying] = useState(true)
   // 'gif' → the animation failed, the still is showing; 'all' → the still failed too. Media is
   // fetched from wherever the build points (a mount, a CDN): a dropped connection, an expired
@@ -30,7 +30,7 @@ function BuiltinMedia({ ex, id, compact, minimizable }) {
   // both, and a tap tries again — no text, so nothing new to translate.
   const [failed, setFailed] = useState(null)
   const gifSize = useStore(s => s.S.gifSize)
-  const body = useStore(s => figureOf(s.S))
+  const body = useStore(s => figureOf(view ? view.S : s.S))
   const update = useStore(s => s.update)
   // In the store apps the animation may come from a downloaded pack at the chosen quality
   // (Settings → Animation quality, components/Animations.jsx): the sources are the best file

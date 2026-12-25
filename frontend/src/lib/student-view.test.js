@@ -90,6 +90,14 @@ describe('studentView', () => {
       shares: { photos: true }, linkedAt: 5, versions: [{ v: 1 }],
     })
   })
+
+  it('keeps the default where the document holds null or another type', () => {
+    const lists = { workouts: null, routines: null, bodyweight: 'x', customEx: {}, week: [], dayPlan: 3, exWeights: null, measurements: false }
+    expect(studentView('s1', answer({ ...lists, unit: null, weekStart: '0', wdec: null, volumeWarmups: null })).S).toEqual({ ...DEF, active: null })
+    // Null is a value of its own where the default is null, and a key without a default passes.
+    const free = { targetW: 70, queue: null, effort: 'rir', scheduleMode: null, oneRmFormula: 'brzycki', showRir: false }
+    expect(studentView('s1', answer(free)).S).toMatchObject(free)
+  })
 })
 
 describe('the student’s own exercise ids', () => {
@@ -140,7 +148,7 @@ describe('the student’s own exercise ids', () => {
     const { S } = studentView('s1', answer(odd))
     expect(S.customEx).toEqual([null, { n: 'no id' }, { id: G('__proto__'), n: 'x' }])
     expect(S.workouts).toEqual([null, { entries: [null, { sets: [] }, { id: G('7'), target: null }] }])
-    expect([S.routines, S.exWeights, S.dbLoad]).toEqual([[null, { id: 'r' }], null, { [G('__proto__')]: 'each' }])
+    expect([S.routines, S.exWeights, S.dbLoad]).toEqual([[null, { id: 'r' }], {}, { [G('__proto__')]: 'each' }])
     expect(studentView('s1', answer(undefined)).S).toEqual({ ...DEF, active: null })
   })
 

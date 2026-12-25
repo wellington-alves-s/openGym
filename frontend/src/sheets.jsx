@@ -751,10 +751,10 @@ function HevyImportSheet({ close }) {
 }
 
 /* ============================ target weight ============================ */
-export function bwDeltaColor(delta, currentW) {
+export function bwDeltaColor(delta, currentW, targetW = S().targetW) {
   if (!delta) return 'var(--label-2)'
-  if (!S().targetW) return 'var(--label)'
-  const up = S().targetW > currentW
+  if (!targetW) return 'var(--label)'
+  const up = targetW > currentW
   return (delta > 0) === up ? 'var(--acc)' : 'var(--red)'
 }
 function GoalSheet({ close }) {
@@ -1084,8 +1084,11 @@ const trainedBy = ex => { const weights = muscleWeightsOf(ex); return slug => we
 // One sheet, components/ExerciseSheet.jsx; `tab` is 'stats', 'howto' or 'history'. Details open on
 // the statistics once there is something to show there, and on the instructions until then.
 // `opts.overConfig`: opened over the exercise's settings, so it offers nothing that would drop them.
-export const exerciseDetailSheet = (ex, tab = exerciseHistory(S(), ex.id).total > 0 ? 'stats' : 'howto', opts = {}) =>
-  ui().openSheet(close => <ExerciseSheet ex={ex} tab={tab} overConfig={!!opts.overConfig} close={close} />)
+// `opts.view` (lib/student-view.js): the exercise is read from a student's data, read only.
+export const exerciseDetailSheet = (ex, tab, { overConfig, view } = {}) => {
+  const first = tab ?? (exerciseHistory(view ? view.S : S(), ex.id).total > 0 ? 'stats' : 'howto')
+  return ui().openSheet(close => <ExerciseSheet ex={ex} tab={first} overConfig={!!overConfig} view={view} close={close} />)
+}
 export const exerciseHistorySheet = (exId, tab = 'history', opts) => exerciseDetailSheet(exOr(exId), tab, opts)
 
 /* ============================ add to routine ============================ */
@@ -2648,7 +2651,7 @@ function WorkoutRecord({ w, view }) {
   // curve it sits on, which is the question a past workout raises most often.
   const entryRow = (e, i) => {
     const ex = EXIDX[e.id]
-    return <div key={i} className="row wd-ex" style={{ alignItems: 'flex-start' }} {...tappable(() => view ? exerciseHistorySheet(e.id, 'history', { view }) : exerciseHistorySheet(e.id))}>
+    return <div key={i} className="row wd-ex" style={{ alignItems: 'flex-start' }} {...tappable(() => exerciseHistorySheet(e.id, 'history', { view }))}>
       {ex && <Thumb ex={ex} view={view} />}
       <div className="grow"><div className={`tt ${exerciseNameClass(ex)}`} style={{ fontWeight: 600 }}>{!ex && !e.n && view ? t('Unknown exercise') : entryName(e)} {Array.isArray(w.prs) && w.prs.includes(e.id) && <span className="pr"><Icon name="trophy" />PR</span>}</div>
         <div className="ss">{(e.sets || []).filter(hasCompletedWork).map(s => setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)).join('  ·  ') || t('no sets')}</div>

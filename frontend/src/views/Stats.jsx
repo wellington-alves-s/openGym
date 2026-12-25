@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore } from '../store/useStore.js'
 import { EXIDX, matchExercise } from '../lib/exercises.js'
 import { lastBW, streakWeeks, effortOf, workoutDay, workoutAt, lifetimeVolume } from '../lib/history.js'
 import { fmtNum, fmtDate, fmtDateRange, fmtVol, todayISO, isoOf, weekKey, weekStartOf, exerciseNameText } from '../lib/format.js'
@@ -24,6 +23,7 @@ import { anchorsByWorkout, resolveSetRir } from '../lib/recovery.js'
 import { Button, Row, Segmented, SelectRow } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { isWarmupRow } from '../lib/workout-model.js'
+import { useViewS } from '../lib/student-view.js'
 
 // Which muscles the training in a window actually hit — and, the point of the card,
 // which ones it keeps missing. Shading is relative within the window (lib/muscles.js).
@@ -133,7 +133,10 @@ function fatigueLabel(value) {
   return t(state === 'ready' ? 'Ready' : state === 'recovering' ? 'Recovering' : 'Fatigued')
 }
 
-function MuscleBalance({ S }) {
+const openStats = (id, view) => (view ? exerciseHistorySheet(id, 'stats', { view }) : exerciseHistorySheet(id, 'stats'))
+
+// `student` is the screen's own `view` prop (lib/student-view.js): this card has a `view` already.
+function MuscleBalance({ S, student }) {
   const nav = useNavigate()
   const [view, setView] = useState('balance')
   const [win, setWin] = useState(7)
@@ -157,7 +160,7 @@ function MuscleBalance({ S }) {
   const toggleSel = m => setSel(s => (s === m ? null : m))
   // The exercises for a muscle (#553): the untrained chips, and an untrained muscle tapped on the map.
   const openMuscle = m => nav('/muscles?m=' + encodeURIComponent(m), { state: { from: '/stats' } })
-  const findExercises = m => <button type="button" className="mchip miss mfind" data-find-exercises={m}
+  const findExercises = m => !student && <button type="button" className="mchip miss mfind" data-find-exercises={m}
     aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t('Exercises')}<Icon name="chevronRight" /></button>
   // Selected-muscle detail for the Fatigue view: the same display value that
   // shades the map, as a percentage, plus when it drops back through the bands.
@@ -176,7 +179,7 @@ function MuscleBalance({ S }) {
   // into "where did the stimulus go" — a muscle can lead on sets and still never be trained
   // hard. Offered only when the window holds ratings at all, since with none the hard map
   // would just be empty and read as "you trained nothing".
-  const rated = inWin.some(w => w.entries.some(e => e.sets.some(s => s.done && isHardSet(s))))
+  const rated = inWin.some(w => (w.entries || []).some(e => (e.sets || []).some(s => s.done && isHardSet(s))))
   const on = !weekly && hard && rated
   const load = loadOfWorkouts(inWin, on ? isHardSet : null)
   const planned = weekly && weekOffset === 0 ? loadOfWeeklyPlan(S) : {}
@@ -200,7 +203,7 @@ function MuscleBalance({ S }) {
     const fill = target > 0 ? Math.round(Math.min(completed / target, 1) * 100) : completed > 0 ? 100 : 0
     const completedSets = t('{0} sets', fmtNum(completed))
     const plannedSets = t('{0} sets', fmtNum(target))
-    const find = sel === muscle && !completed
+    const find = !student && sel === muscle && !completed
     return <div className={find ? 'mrow has-find' : 'mrow'} data-muscle-volume={muscle} key={muscle}>
       <span className="nm">{sel === muscle ? <b>{t(MUSCLE_NAME[muscle])}</b> : t(MUSCLE_NAME[muscle])}</span>
       <span className="bar"><i style={{ width: fill + '%' }} /></span>
@@ -215,8 +218,9 @@ function MuscleBalance({ S }) {
     {missed.length > 0 && <>
       <h4 className="sec" style={{ marginTop: 12 }}>{on ? t('No hard sets in this period') : t('Not trained in this period')}</h4>
       {/* A tap opens the exercises for that muscle (#553). */}
-      <div className="mchips">{missed.map(m => <button type="button" key={m} className="mchip miss" data-muscle={m}
-        aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t(MUSCLE_NAME[m])}</button>)}</div>
+      <div className="mchips">{missed.map(m => (student ? <span key={m} className="mchip miss" data-muscle={m}>{t(MUSCLE_NAME[m])}</span>
+        : <button type="button" key={m} className="mchip miss" data-muscle={m}
+            aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t(MUSCLE_NAME[m])}</button>))}</div>
     </>}
     {!missed.length && worked.length > 0 &&
       <div className="muted small" style={{ marginTop: 10 }}>{on
@@ -231,7 +235,7 @@ function MuscleBalance({ S }) {
     </Button>
   </>
   const completedRows = <>
-    {sel && <div className={load[sel] > 0 ? 'mrow' : 'mrow has-find'} data-muscle-volume={sel} style={{ borderTop: 'var(--hair) solid var(--sep)', marginTop: 4, paddingTop: 10 }}>
+    {sel && <div className={load[sel] > 0 || student ? 'mrow' : 'mrow has-find'} data-muscle-volume={sel} style={{ borderTop: 'var(--hair) solid var(--sep)', marginTop: 4, paddingTop: 10 }}>
       <span className="nm"><b>{t(MUSCLE_NAME[sel])}</b></span>
       <span className="v">{load[sel] > 0 ? t('{0} sets', sets(sel)) : on ? t('no hard sets') : t('not trained')}</span>
       {!(load[sel] > 0) && findExercises(sel)}
@@ -295,10 +299,10 @@ function MuscleBalance({ S }) {
         {/* A row quotes the exercise's estimated 1RM, so a tap opens the exercise history
             sheet — the curve behind that number plus the last sessions set by set. */}
         {muscleExercises.length ? muscleExercises.map(row => (
-          <div key={row.id} className="mrow" style={{ minHeight: 48, alignItems: 'stretch', cursor: 'pointer' }} {...tappable(() => exerciseHistorySheet(row.id, 'stats'))}>
+          <div key={row.id} className="mrow" style={{ minHeight: 48, alignItems: 'stretch', cursor: 'pointer' }} {...tappable(() => openStats(row.id, student))}>
             <span className="nm" style={{ whiteSpace: 'normal', lineHeight: 1.35, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                <span className={EXIDX[row.id] ? exerciseNameClass(EXIDX[row.id]) : undefined}>{row.name}</span>
+                <span className={EXIDX[row.id] ? exerciseNameClass(EXIDX[row.id]) : undefined}>{student && row.name === row.id ? t('Unknown exercise') : row.name}</span>
                 {row.primary === sel
                   ? <span className="dim" style={{ fontSize: 11, marginInlineStart: 6 }}>{t('primary')}</span>
                   : <span className="dim" style={{ fontSize: 11, marginInlineStart: 6 }}>{t('secondary')}</span>}
@@ -338,7 +342,7 @@ function MuscleBalance({ S }) {
 // Every number carries how much of the training it speaks for: rating is optional and off by
 // default, so a partly rated history is the normal case, and an average without its
 // denominator would quietly speak for sets that were never rated.
-function EffortCard({ S }) {
+function EffortCard({ S, view }) {
   const [win, setWin] = useState(90)
   const kind = displayScale(S)
   const hd = scaleName(kind)
@@ -395,7 +399,7 @@ function EffortCard({ S }) {
       <div className="small dim" style={{ marginTop: 8 }}>{estimated
         ? t('{0} rated · {1} estimated of {2} sets', sum.rated, sum.est, sum.done)
         : t('{0} of {1} finished sets rated', sum.rated, sum.done)}</div>
-      {effortOf(S) === 'none' && <div className="small" style={{ color: 'var(--yellow)', marginTop: 4 }}>
+      {!view && effortOf(S) === 'none' && <div className="small" style={{ color: 'var(--yellow)', marginTop: 4 }}>
         {t('Effort per set is off. Turn it on in Settings → Workout to keep rating.')}
       </div>}
       {pts.length > 1 && <>
@@ -419,7 +423,7 @@ function EffortCard({ S }) {
 // of a running rotation (lib/muscles.js loadOfWeeklyPlan). It used to sit on Plan; it is analysis,
 // so it lives here now, next to Muscle balance, and Plan links to it (/stats?focus=weekly-volume).
 const PLAN_VOLUME_ROWS = 5
-export function WeeklyPlanVolume({ S }) {
+export function WeeklyPlanVolume({ S, view }) {
   const [all, setAll] = useState(false)
   const load = loadOfWeeklyPlan(S)
   const muscles = rankOf(load).worked
@@ -427,7 +431,7 @@ export function WeeklyPlanVolume({ S }) {
   const max = muscles.length ? load[muscles[0]] : 0
   return <div className="card" id="weekly-volume" data-weekly-muscle-volume>
     <h2 style={{ marginBottom: 2 }}>{t('Weekly muscle volume')}</h2>
-    <div className="muted small" style={{ marginBottom: 10 }}>{t('Planned sets per week, from your plan.')}</div>
+    <div className="muted small" style={{ marginBottom: 10 }}>{view ? t('Planned') : t('Planned sets per week, from your plan.')}</div>
     {muscles.length ? shown.map(muscle => <div className="mrow" key={muscle}>
       <span className="nm">{t(MUSCLE_NAME[muscle])}</span>
       <span className="bar"><i style={{ width: Math.round(load[muscle] / max * 100) + '%' }} /></span>
@@ -443,17 +447,17 @@ export function WeeklyPlanVolume({ S }) {
 
 // The exercises trained last, and a search over every trained one. Both open the exercise sheet.
 const RECENT_ROWS = 5
-function RecentExercises({ S }) {
+function RecentExercises({ S, view }) {
   const lang = useLang()
   // Reads the history, so keyed on the fields it depends on and not on S.
   const trained = useMemo(() => recentExercises(S, Infinity),
     [S.workouts, S.dbLoad, S.unit, S.speedUnit, S.customEx, lang])
   const nameOf = x => (EXIDX[x.id] ? exerciseNameText(EXIDX[x.id]) : x.name)
   const valueOf = x => (x.mx ? fmtNum(x.mx) + ' ' + x.unit : null)
-  const open = id => exerciseHistorySheet(id, 'stats')
+  const open = id => openStats(id, view)
   const matcherOf = id => {
     if (EXIDX[id]) return EXIDX[id]
-    const entry = S.workouts.flatMap(w => w.entries).find(e => e?.id === id)
+    const entry = S.workouts.flatMap(w => w.entries || []).find(e => e?.id === id)
     const snapshot = entry?.muscleSnapshot || {}
     const listOf = value => Array.isArray(value) ? value : value == null || value === '' ? [] : [value]
     const firstAvailable = (...values) => values.map(listOf).find(list => list.length) || []
@@ -485,19 +489,20 @@ function RecentExercises({ S }) {
           match: (option, query) => matchExercise(matcherOf(option.value), query),
         }} />
     </div> : <div className="muted small">{t('No data yet')}</div>}
-    <SeasonDeco spot="stats-web" />
+    {!view && <SeasonDeco spot="stats-web" />}
   </div>
 }
 
 // The Activities tab: period totals, muscle and effort analysis, the exercises trained last.
-export default function Stats() {
+// With a `view` (lib/student-view.js) they are a student's, read by the trainer.
+export default function Stats({ view }) {
   const nav = useNavigate()
-  const S = useStore(s => s.S)
+  const S = useViewS(view)
   // Plan's "Weekly muscle volume" row lands here (/stats?focus=weekly-volume). The router is a
   // HashRouter, so the query sits in the hash; the scroll waits a frame for the page's own
   // scroll-to-top on navigation to have happened first.
   useEffect(() => {
-    if (!/[?&]focus=weekly-volume\b/.test(window.location.hash || '')) return
+    if (view || !/[?&]focus=weekly-volume\b/.test(window.location.hash || '')) return
     const frame = window.requestAnimationFrame(() => document.getElementById('weekly-volume')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
     return () => window.cancelAnimationFrame(frame)
   }, [])
@@ -509,24 +514,24 @@ export default function Stats() {
   const lifetime = lifetimeVolume(S)
   const effortCard = hasEffort(S) || hasEstimableEffort(S)
   return <>
-    <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Activities')}</h1><div className="sub">{t('Progress & history')}</div></div>
+    {!view && <><div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Activities')}</h1><div className="sub">{t('Progress & history')}</div></div>
       <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button></div>
-    <ActivityTabs />
-    <ActivityOverview S={S} />
+    <ActivityTabs /></>}
+    <ActivityOverview S={S} readOnly={!!view} />
 
     <div className="tiles">
       <div className="tile"><div className="l"><Icon name="dumbbell" />{t('Workouts')}</div><div className="v">{workouts.length}</div></div>
       <div className="tile"><div className="l"><Icon name="calendar" />{t('This month')}</div><div className="v">{monthW}</div></div>
       <div className="tile"><div className="l"><Icon name="flame" />{t('Week streak')}</div><div className="v">{streakWeeks(S)}</div></div>
-      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, (lastBW(S) || {}).w || 0) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + fmtNum(bwDelta30) + ' ' + S.unit}</div></div>
+      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, (lastBW(S) || {}).w || 0, S.targetW) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + fmtNum(bwDelta30) + ' ' + S.unit}</div></div>
       {/* Everything ever lifted (Discord): imports included, warm-ups only when the profile
           counts them (#719). Full width, since a few hundred sessions make a long number. */}
-      {lifetime > 0 && <div className="tile" style={{ gridColumn: '1 / -1' }} data-lifetime-volume><SeasonDeco spot="stats-tile" /><div className="l"><Icon name="plate" />{t('Lifted in total')}</div><div className="v">{fmtVol(Math.round(lifetime), S.unit)}</div></div>}
+      {lifetime > 0 && <div className="tile" style={{ gridColumn: '1 / -1' }} data-lifetime-volume>{!view && <SeasonDeco spot="stats-tile" />}<div className="l"><Icon name="plate" />{t('Lifted in total')}</div><div className="v">{fmtVol(Math.round(lifetime), S.unit)}</div></div>}
     </div>
 
-    {(workouts.length > 0 || Object.keys(loadOfWeeklyPlan(S)).length > 0) && <MuscleBalance S={S} />}
-    {S.routines.length > 0 && <WeeklyPlanVolume S={S} />}
-    {workouts.length > 0 && <div className="card row between" style={{ alignItems: 'center', gap: 12 }}>
+    {(workouts.length > 0 || Object.keys(loadOfWeeklyPlan(S)).length > 0) && <MuscleBalance S={S} student={view} />}
+    {S.routines.length > 0 && <WeeklyPlanVolume S={S} view={view} />}
+    {!view && workouts.length > 0 && <div className="card row between" style={{ alignItems: 'center', gap: 12 }}>
       <SeasonDeco spot="stats-peek" />
       <div style={{ minWidth: 0 }}><h2 style={{ margin: 0 }}>{t('Structural balance')}</h2>
         <div className="muted small" style={{ marginTop: 4 }}>{t('See which lift is holding back the rest.')}</div></div>
@@ -534,9 +539,9 @@ export default function Stats() {
     </div>}
     {/* Side by side on a computer; alone, one narrow column rather than the whole width. */}
     <div className={effortCard ? 'cols' : 'narrow'}>
-      {effortCard && <EffortCard S={S} />}
+      {effortCard && <EffortCard S={S} view={view} />}
 
-      <RecentExercises S={S} />
+      <RecentExercises S={S} view={view} />
     </div>
   </>
 }

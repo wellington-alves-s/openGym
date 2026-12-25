@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from 'react'
-import { useStore } from '../store/useStore.js'
 import { exOr, isAssisted, isCardio } from '../lib/exercises.js'
 import { exerciseCharts, exerciseRecords } from '../lib/exercise-progress.js'
 import { estimate1RM, best1RM, REP_CAP, formulaOf, FORMULA_NAMES } from '../lib/onerm.js'
@@ -8,6 +7,7 @@ import { scaleName } from '../lib/effort.js'
 import { speedLabel, speedUnitOf } from '../lib/speed.js'
 import { fmtDateRange, fmtNum, fmtVol } from '../lib/format.js'
 import { t, useLang } from '../lib/i18n.js'
+import { useViewS } from '../lib/student-view.js'
 import Icon from './Icon.jsx'
 import LineChart from './LineChart.jsx'
 import Stepper from './Stepper.jsx'
@@ -18,8 +18,8 @@ const dayText = d => fmtDateRange(d, d, true)
 
 // Estimated 1RM for one exercise (issue #18): what the log already implies, plus a calculator
 // for a set you have not done — so the number is reachable before there is any history.
-function OneRM({ ex }) {
-  const st = useStore(s => s.S)
+function OneRM({ ex, view }) {
+  const st = useViewS(view)
   const best = best1RM(st, ex.id)
   const [w, setW] = useState(best ? best.w : (st.exWeights[ex.id] || {}).w || 20)
   const [r, setR] = useState(best ? best.r : 5)
@@ -27,7 +27,7 @@ function OneRM({ ex }) {
   return <>
     <h4 className="sec">{t('Estimated 1RM')}</h4>
     {best && <div className="small" style={{ marginBottom: 8 }}>
-      {t('From your log:')} <b className="accent">{fmtNum(best.est)} {st.unit}</b>
+      {view ? t('Best:') : t('From your log:')} <b className="accent">{fmtNum(best.est)} {st.unit}</b>
       <span className="dim"> · {t('{0} × {1} on {2}', fmtNum(best.w) + ' ' + st.unit, best.r, dayText(best.d))}</span>
     </div>}
     <div className="row cfgrow" style={{ marginBottom: 10 }}>
@@ -86,9 +86,10 @@ function PersonalRecords({ records, assisted, valueText }) {
   </>
 }
 
-/** The Statistics tab of the exercise sheet: one chart at a time, the all-time records, the calculator. */
-export default function ExerciseStats({ exId }) {
-  const S = useStore(s => s.S)
+/** The Statistics tab of the exercise sheet: one chart at a time, the all-time records, the calculator.
+ *  `view` (lib/student-view.js): a student's numbers. */
+export default function ExerciseStats({ exId, view }) {
+  const S = useViewS(view)
   const lang = useLang()
   const ex = exOr(exId)
   const [picked, setPicked] = useState(null)
@@ -114,7 +115,7 @@ export default function ExerciseStats({ exId }) {
     return { points: cut((on === 'bodyweight' ? rel.points : charts[on]) || []) }
   }, [charts, on, from])
 
-  const calculator = !isCardio(ex) && charts.mode !== 'cardio' && !isAssisted(ex) && <OneRM ex={ex} />
+  const calculator = !isCardio(ex) && charts.mode !== 'cardio' && !isAssisted(ex) && <OneRM ex={ex} view={view} />
   if (!keys.length) return <>
     <div className="empty small">{charts.total ? t('No data yet') : t('No sessions logged yet')}</div>
     {calculator}

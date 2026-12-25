@@ -34,9 +34,15 @@ function withGuestIds(data) {
   return out
 }
 
+// A null or another type where the app's default is a list, a map or a value leaves the default: the
+// screens rely on those. Where the default is null, or there is none, any value passes.
+const kindOf = v => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v)
+const usable = data => Object.fromEntries(Object.entries(data || {})
+  .filter(([k, v]) => DEF[k] == null || kindOf(v) === kindOf(DEF[k])))
+
 /** GET /api/trainer/students/{id}/data as a view. Nothing in it comes from the signed-in store. */
 export const studentView = (sid, { data, shares, linkedAt, versions }) =>
-  ({ sid, S: { ...DEF, ...withGuestIds(data), active: null }, shares, linkedAt, versions })
+  ({ sid, S: { ...DEF, ...withGuestIds(usable(data)), active: null }, shares, linkedAt, versions })
 
 /** The state a screen shows: the view's, else the signed-in person's. */
 export const useViewS = view => useStore(s => (view ? view.S : s.S))

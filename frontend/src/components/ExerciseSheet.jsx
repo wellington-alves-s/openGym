@@ -11,6 +11,7 @@ import { isFav, toggleFav } from '../lib/favourites.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { fmtDateRange, fmtNum, fmtVol } from '../lib/format.js'
 import { t, tn, useLang, getLang, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
+import { useViewS } from '../lib/student-view.js'
 import { addToRoutineSheet, customExSheet, deleteCustomEx, logPastWorkoutSheet, BarWeightEditor, StackEditor, DbLoadPicker } from '../sheets.jsx'
 import BodyMap from './BodyMap.jsx'
 import ExerciseAliasesEditor from './ExerciseAliases.jsx'
@@ -25,9 +26,9 @@ const muscleNames = slugs => slugs.map(m => {
   return name.charAt(0).toLocaleUpperCase() + name.slice(1)
 }).join(', ')
 
-function Instructions({ ex, targets, overConfig, close }) {
+function Instructions({ ex, targets, overConfig, view, close }) {
   useLang() // the description and steps arrive in their own chunk the first time a sheet asks
-  const st = useStore(s => s.S)
+  const st = useViewS(view)
   const update = useStore(s => s.update)
   const { primary, secondary } = targets
   const steps = instrFor(ex)
@@ -42,7 +43,7 @@ function Instructions({ ex, targets, overConfig, close }) {
     {steps.length > 0 && <><h4 className="sec">{t('How to')}{getLang() !== 'en' && !instrTranslated(ex) && <span className="dim" style={{ textTransform: 'none', letterSpacing: 0 }}> · {t('instructions in English')}</span>}</h4><ol className="steps-list">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
     {/* The catalogue is community-edited (catalogue/README.md): a wrong muscle, a clumsy step or a
         missing translation is one tap from an issue that already names the exercise. */}
-    {!isCustomEx(ex) && !ex.missing && <a className="small dim exfix-link" target="_blank" rel="noopener"
+    {!view && !isCustomEx(ex) && !ex.missing && <a className="small dim exfix-link" target="_blank" rel="noopener"
       href={'https://github.com/DuarteSantos8/openGym/issues/new?template=exercise.yml&exercise=' + encodeURIComponent(ex.id + ', ' + ex.n)}>
       <Icon name="pencil" /> {t('Suggest a fix for this exercise')}</a>}
     {MUSCLES.some(m => levels[m]) && <>
@@ -53,7 +54,7 @@ function Instructions({ ex, targets, overConfig, close }) {
         {secondary.length > 0 && <div><span className="dim">{t('Secondary')}:</span> {muscleNames(secondary)}</div>}
       </div>
     </>}
-    <ExerciseAliasesEditor key={ex.id} ex={ex} />
+    {!view && <><ExerciseAliasesEditor key={ex.id} ex={ex} />
     {modeOf({ id: ex.id }) === 'reps' && <>
       <h4 className="sec">{t('Plate loading')}</h4>
       <BarWeightEditor ex={ex} extra={t('You still log the total weight. This only feeds the plate line under each set.')} />
@@ -71,18 +72,18 @@ function Instructions({ ex, targets, overConfig, close }) {
     {isCustomEx(ex) && !overConfig && <div className="row" style={{ gap: 8, marginTop: 8 }}>
       <Button icon="pencil" style={{ flex: 1 }} onClick={() => { close(); customExSheet(ex) }}>{t('Edit')}</Button>
       <Button variant="danger" icon="trash" style={{ flex: 1 }} onClick={() => deleteCustomEx(ex, close)}>{t('Delete')}</Button>
-    </div>}
+    </div>}</>}
   </>
 }
 
-function History({ exId, missing, overConfig }) {
-  const st = useStore(s => s.S)
+function History({ exId, missing, overConfig, view }) {
+  const st = useViewS(view)
   const lang = useLang()
   const [shown, setShown] = useState(HISTORY_SESSIONS)
   // Keyed on the fields it reads: the sheet re-renders on every set ticked in a workout.
   const h = useMemo(() => exerciseHistory(st, exId, { limit: shown }),
     [st.workouts, st.dbLoad, st.oneRmFormula, st.volumeWarmups, lang, exId, shown])
-  const logPast = !st.active && !missing && !overConfig &&
+  const logPast = !view && !st.active && !missing && !overConfig &&
     <Button icon="plus" style={{ marginTop: 8 }} onClick={() => logPastWorkoutSheet({ exId })}>{t('Log a past workout')}</Button>
   if (!h.total) return <><div className="empty"><div className="ico"><Icon name="history" /></div>{t('History is empty')}</div>{logPast}</>
   const unit = { weight: st.unit, reps: t('reps'), sec: 's', min: t('min') }[h.metric]
@@ -109,10 +110,11 @@ function History({ exId, missing, overConfig }) {
 }
 
 /** One exercise: its name, muscles and animation over the tabs 'stats', 'howto' and 'history'.
- *  `overConfig`: the exercise's settings wait underneath with unsaved changes (sheets.jsx ExConfig). */
-export default function ExerciseSheet({ ex: given, tab: first, overConfig, close }) {
+ *  `overConfig`: the exercise's settings wait underneath with unsaved changes (sheets.jsx ExConfig).
+ *  `view` (lib/student-view.js): a student's exercise, shown read only. */
+export default function ExerciseSheet({ ex: given, tab: first, overConfig, view, close }) {
   useLang()
-  const st = useStore(s => s.S)
+  const st = useViewS(view)
   const ex = exOr(given.id)   // on every render: an own exercise can be deleted from a sheet above
   const update = useStore(s => s.update)
   const [tab, setTab] = useState(first)
@@ -129,26 +131,26 @@ export default function ExerciseSheet({ ex: given, tab: first, overConfig, close
     useUI.getState().toast(on ? t('Added to favourites') : t('Removed from favourites'))
   }
   const panels = {
-    stats: () => <ExerciseStats key={ex.id} exId={ex.id} />,
-    howto: () => <Instructions ex={ex} targets={targets} overConfig={overConfig} close={close} />,
-    history: () => <History key={ex.id} exId={ex.id} missing={ex.missing} overConfig={overConfig} />,
+    stats: () => <ExerciseStats key={ex.id} exId={ex.id} view={view} />,
+    howto: () => <Instructions ex={ex} targets={targets} overConfig={overConfig} view={view} close={close} />,
+    history: () => <History key={ex.id} exId={ex.id} missing={ex.missing} overConfig={overConfig} view={view} />,
   }
   return <>
     <div className="row between ex-head">
       <h3 className={'exdetail-name ' + exerciseNameClass(ex)}>{logged === ex.id ? exerciseNameFor(ex) : logged}</h3>
-      <button className={'iconbtn fav-btn' + (fav ? ' on' : '')} aria-pressed={fav}
+      {!view && <button className={'iconbtn fav-btn' + (fav ? ' on' : '')} aria-pressed={fav}
         aria-label={fav ? t('Remove from favourites') : t('Add to favourites')} onClick={flipFav}>
         <Icon name={fav ? 'starFill' : 'star'} />
-      </button>
+      </button>}
     </div>
     {targets.primary.length > 0 && <div className="small ex-muscles">
       {muscleNames(targets.primary)}{targets.secondary.length > 0 && <span className="muted"> · {muscleNames(targets.secondary)}</span>}
     </div>}
-    <Media ex={ex} />
+    <Media ex={ex} view={view} />
     <Segmented className="ex-tabs" value={tab} onChange={open} options={[
       { value: 'stats', label: t('Statistics') }, { value: 'howto', label: t('Instructions') }, { value: 'history', label: t('History') },
     ]} />
     {seen.map(v => <div key={v} className="ex-panel" hidden={v !== tab}>{panels[v]()}</div>)}
-    {!ex.missing && <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex, { overConfig })}>{t('Add to my plan')}</Button></div>}
+    {!view && !ex.missing && <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex, { overConfig })}>{t('Add to my plan')}</Button></div>}
   </>
 }
