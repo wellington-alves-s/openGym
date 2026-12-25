@@ -153,6 +153,53 @@ describe('exerciseHistory', () => {
     expect(exerciseHistory({ workouts: [run] }, 'run').sessions[0]).toMatchObject({ value: 25, volume: null })
   })
 
+  it('keeps a reps session that only has topW', () => {
+    const S = { workouts: [session(0, [], { topW: 70 })] }
+    const h = exerciseHistory(S, 'bench')
+    expect(h.total).toBe(1)
+    expect(h.sessions[0]).toMatchObject({ value: 70, sets: [] })
+    expect(h.points.map(p => p.y)).toEqual([70])
+  })
+
+  it('takes the best per entry when the exercise appears twice in a workout', () => {
+    const w = session(0, [work(60, 5)])
+    w.entries.push({ id: 'bench', target: { mode: 'reps' }, sets: [], topW: 80 })
+    expect(exerciseHistory({ workouts: [w] }, 'bench').best).toBe(80)
+  })
+
+  it('marks the PR on the least help on an assisted machine', () => {
+    const at = (i, kg) => ({ ...session(i, [work(kg, 8)]), entries: [{ id: '1027', target: { mode: 'reps' }, sets: [work(kg, 8)] }] })
+    const h = exerciseHistory({ workouts: [at(0, 40), at(2, 20), at(4, 30)] }, '1027')
+    expect(h.best).toBe(20)
+    expect(h.prId).toBe('w2')
+  })
+
+  it('never gives the PR to a session without a load', () => {
+    const at = (i, kg) => ({ ...session(i, []), entries: [{ id: '1027', target: { mode: 'reps' }, sets: [work(kg, 8)] }] })
+    const h = exerciseHistory({ workouts: [at(0, 30), at(2, 0)] }, '1027')
+    expect(h.best).toBe(30)
+    expect(h.prId).toBe('w0')
+  })
+
+  it('estimates 1RM with the formula the profile picked', () => {
+    const S = { oneRmFormula: 'wathan', workouts: [session(0, [work(60, 8)])] }
+    const got = exerciseHistory(S, 'bench').sessions[0].e1rm
+    expect(got).toBe(estimate1RM(60, 8, 'wathan'))
+    expect(got).toBe(Math.max(...e1rmSeries(S, 'bench').map(p => p.y)))
+  })
+
+  it('counts reps of work sets and can return every session', () => {
+    const S = { workouts: Array.from({ length: 12 }, (_, i) => session(i, [warm(40, 8), work(60, 5), work(60, 4)])) }
+    const h = exerciseHistory(S, 'bench', { limit: Infinity })
+    expect(h.sessions).toHaveLength(12)
+    expect(h.sessions[0]).toMatchObject({ reps: 9, speed: null })
+  })
+
+  it('reads the top speed of a cardio session, and no reps', () => {
+    const run = { id: 'r', d: iso(0), start: T0, entries: [{ id: 'run', target: { mode: 'cardio' }, sets: [{ min: 20, speed: 12, done: true }, { min: 5, speed: 10, done: true }] }] }
+    expect(exerciseHistory({ workouts: [run] }, 'run').sessions[0]).toMatchObject({ speed: 12, reps: null })
+  })
+
   // The history sheet and Stats speak for the exercise, so a combined day that trains it in two
   // routines is one session with both occurrences. What the next session opens at is per routine
   // slot (#216): each routine reads its own occurrence of that day, never the other one's or the

@@ -1,6 +1,6 @@
 import { metricEntriesForExercise, metricRowsForEntry, bestWeightForEntry, completedRepsOf, modeOf, workoutAt, countsWarmups } from './history.js'
 import { completedVolumeOf, isWarmupRow } from './workout-model.js'
-import { bestSetOf } from './onerm.js'
+import { bestSetOf, formulaOf } from './onerm.js'
 import { beatsWeight } from './exercises.js'
 import { currentDbLoad, historyAs, volumeFactor, workoutAs } from './dumbbells.js'
 
@@ -9,7 +9,8 @@ import { currentDbLoad, historyAs, volumeFactor, workoutAs } from './dumbbells.j
 // result and never rescan on a re-render.
 //
 // The chart plots ONE number per session, chosen the way Stats does it:
-//   reps   — the heaviest completed work set (metric 'weight'); an exercise never loaded
+//   reps   — the heaviest completed work set, or the least help on an assistance machine, with a
+//            legacy record's topW when the rows carry no load (metric 'weight'); an exercise never loaded
 //            (pull-ups, push-ups) plots its best rep count instead (metric 'reps'), because
 //            that is the thing improving
 //   time   — the longest completed hold, in seconds (metric 'sec')
@@ -44,10 +45,18 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     const sameMode = entries.filter(item => item.mode === mode)
     const rows = sameMode.flatMap(item => item.rows)
     const en = { ...sameMode.at(-1).entry, sets: rows }
+    // Load and 1RM are read per occurrence: merged into one entry, a topW-only record would be
+    // lost behind the other's rows. On an assistance machine the least help wins.
+    const load = sameMode.reduce((b, { entry }) => {
+      const v = bestWeightForEntry(entry)
+      return beatsWeight(exId, v, b) ? v : b
+    }, 0)
+    const ests = mode === 'reps' ? sameMode.map(({ entry }) => bestSetOf(entry, formulaOf(S))?.est).filter(v => v != null) : []
+    const e1rm = ests.length ? Math.max(...ests) : null
     // Its done warm-ups, only ever added to the session's volume and only when the profile
     // counts them (#719): the sets, the best and the curve stay work sets.
     const warm = countsWarmups(S) ? sameMode.flatMap(item => (item.entry.sets || []).filter(isWarmupRow)) : []
-    if (rows.length) logged.push({ w, en, mode, rows, warm })
+    logged.push({ w, en, mode, rows, warm, load, e1rm })
   })
   logged.sort((a, b) => workoutAt(a.w) - workoutAt(b.w))
 
@@ -55,35 +64,34 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
   if (!logged.length) return empty
 
   const mode = logged[logged.length - 1].mode
-  const repsOnly = mode === 'reps' && !logged.some(l => l.mode === 'reps' && bestWeightForEntry(l.en) > 0)
+  const repsOnly = mode === 'reps' && !logged.some(l => l.mode === 'reps' && l.load > 0)
   const metric = mode === 'cardio' ? 'min' : mode === 'time' ? 'sec' : repsOnly ? 'reps' : 'weight'
-  const valueOf = ({ en, rows }) => {
+  const valueOf = ({ rows, load }) => {
     if (metric === 'min') return rows.reduce((a, s) => a + (Number(s.min) || 0), 0)
     if (metric === 'sec') return Math.max(0, ...rows.map(s => Number(s.sec) || 0))
     if (metric === 'reps') return Math.max(0, ...rows.map(completedRepsOf))
-    return bestWeightForEntry(en)
+    return load
   }
 
   let best = 0, prId = null
   const sessions = [], points = [], e1rmPoints = []
-  logged.forEach(({ w, en, mode: m, rows, warm }) => {
-    const same = m === mode
-    const value = same ? valueOf({ en, rows }) : null
-    const e1rm = m === 'reps' ? (bestSetOf(en)?.est ?? null) : null
+  logged.forEach(l => {
+    const { w, en, mode: m, rows, warm, e1rm } = l
+    const value = m === mode ? valueOf(l) : null
     const t = workoutAt(w)
     // "PR" goes on the session that first reached the all-time best, not on every session
-    // that later matched it — one marker says where the record was set.
-    if (value != null && value > best) { best = value; prId = w.id }
-    if (value != null && value > 0) points.push({ t, d: w.d, y: value, e1rm })
+    // that later matched it — one marker says where the record was set. A value of 0 (a
+    // bodyweight session with no weight logged) is not a PR of anything.
+    if (value > 0 && (metric === 'weight' ? beatsWeight(exId, value, best) : value > best)) { best = value; prId = w.id }
+    if (value > 0) points.push({ t, d: w.d, y: value, e1rm })
     if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })
     sessions.push({
       id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, e1rm,
       volume: m === 'reps' ? entryVolume(warm.length ? [...warm, ...rows] : rows, en) : null,
+      reps: m === 'reps' ? rows.reduce((n, s) => n + completedRepsOf(s), 0) : null,
+      speed: m === 'cardio' ? Math.max(0, ...rows.map(s => Number(s.speed) || 0)) || null : null,
     })
   })
-  // The "first reached" rule only holds for records above zero: a bodyweight session with
-  // no weight logged is not a PR of anything.
-  if (best <= 0) prId = null
 
   return {
     mode, metric, best, prId, total: sessions.length,
