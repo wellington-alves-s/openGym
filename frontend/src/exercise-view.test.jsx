@@ -35,7 +35,10 @@ const toggle = host => host.querySelector('button[aria-label="Cards"]')
 // The button belongs to the search row, next to the field — never in a header (see the next test).
 const besideSearch = btn => btn.parentElement.classList.contains('search-row') && !!btn.parentElement.querySelector('.search input')
 const isCards = host => host.querySelector('.list').classList.contains('ex-grid')
-const pickMuscle = host => act(() => host.querySelector('.chip[aria-pressed]').click())
+async function pickMuscle(host) {
+  await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector('.bm-name')).not.toBeNull() })   // the outlines load on first render
+  act(() => host.querySelector('.bm-name').click())
+}
 const setView = v => useStore.setState(s => ({ S: { ...s.S, exerciseView: v } }))
 
 beforeEach(() => {
@@ -73,7 +76,7 @@ describe('exercise list or cards', () => {
     expect(first.classList.contains('ex-new')).toBe(true)
   })
 
-  it('picker: follows the same setting and switches it beside its own search, by muscle too', () => {
+  it('picker: follows the same setting and switches it beside its own search, by muscle too', async () => {
     exercisePicker(vi.fn())
     const host = renderTop()
     expect(isCards(host)).toBe(true)
@@ -82,7 +85,7 @@ describe('exercise list or cards', () => {
     expect(view()).toBe('list')
     expect(isCards(host)).toBe(false)
     act(() => [...host.querySelectorAll('button')].find(b => b.textContent === 'By muscle').click())
-    pickMuscle(host)
+    await pickMuscle(host)
     expect(isCards(host)).toBe(false)
     expect(besideSearch(toggle(host))).toBe(true)
     expect(toggle(host).getAttribute('aria-pressed')).toBe('false')
@@ -90,10 +93,10 @@ describe('exercise list or cards', () => {
     expect(isCards(host)).toBe(true)
   })
 
-  it('Muscles page: the results follow the setting, with the button beside their search', () => {
+  it('Muscles page: the results follow the setting, with the button beside their search', async () => {
     setView('cards')
     const host = render(<Muscles />)
-    pickMuscle(host)
+    await pickMuscle(host)
     expect(isCards(host)).toBe(true)
     expect(besideSearch(toggle(host))).toBe(true)
     expect(toggle(host).closest('.hdr')).toBeNull()

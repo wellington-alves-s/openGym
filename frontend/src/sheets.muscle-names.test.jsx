@@ -111,11 +111,13 @@ describe('muscle names in the rows and tags (QA C9)', () => {
     expect(tags).toEqual(['Cardio', 'Herz-Kreislauf', 'Körpergewicht'])
   })
 
-  it('Muscles explorer row names the target the same way', () => {
+  it('Muscles explorer row names the target the same way', async () => {
     seed(custom())
     const host = render(<MuscleExplorer onDetail={vi.fn()} onPlan={vi.fn()} />)
-    const chip = [...host.querySelectorAll('.chip[aria-pressed]')].find(e => e.textContent.startsWith('Glutes'))
-    act(() => chip.click())
+    const named = text => [...host.querySelectorAll('button')].find(b => b.textContent === text)
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector('.bm-name')).not.toBeNull() })   // the outlines load on first render
+    act(() => named('Rotate').click())
+    act(() => named('Glutes').click())
     act(() => type(host.querySelector('.search input'), 'QA Custom'))
     expect(rowFor(host, 'QA Custom Thrust').querySelector('.ss').textContent).toBe('Primary target · Glutes · barbell')
   })

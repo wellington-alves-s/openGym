@@ -15,6 +15,6 @@ export default function LibraryHome() {
       <Button size="sm" variant="tinted" icon="list" onClick={() => setList(true)}>{t('List')}</Button>
       <div className="sub lib-count">{t('Choose a muscle to see exercises that train it.')}</div>
     </div>
-    <MuscleExplorer labeled onDetail={exerciseDetailSheet} onPlan={addToRoutineSheet} />
+    <MuscleExplorer onDetail={exerciseDetailSheet} onPlan={addToRoutineSheet} />
   </>
 }

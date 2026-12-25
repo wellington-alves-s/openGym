@@ -83,12 +83,18 @@ describe('exercise picker, catalogue only', () => {
     expect(hasCustom(host)).toBe(false)
   })
 
-  it('the By muscle view leaves it out', () => {
+  it('the By muscle view leaves it out', async () => {
     exercisePicker(vi.fn(), { catalogueOnly: true })
     const host = renderTop()
     act(() => [...host.querySelectorAll('button')].find(b => b.textContent.includes('By muscle')).click())
-    act(() => chip(host, 'Lats & upper back').click())
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector('.bm-name')).not.toBeNull() })   // the outlines load on first render
+    const named = text => [...host.querySelectorAll('button')].find(b => b.textContent === text)
+    act(() => named('Rotate').click())
+    act(() => named('Lats & upper back').click())
     expect(hasCustom(host)).toBe(false)
     expect(host.querySelectorAll('.list .item').length).toBeGreaterThan(0)
+    act(() => named('Clear selection').click())
+    type(host.querySelector('.search input'), 'zorblax')
+    expect(names(host)).toEqual([])
   })
 })

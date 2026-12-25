@@ -129,7 +129,7 @@ describe('LibraryHome search and cardio', () => {
 
   it('opens on the side the muscle is drawn on, and scrolls to the list only after a tap', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
-    const host = await mount(<MuscleExplorer labeled initial="gluteal" onDetail={() => {}} />)
+    const host = await mount(<MuscleExplorer initial="gluteal" onDetail={() => {}} />)
     expect(nameBtn(host, 'Glutes')).toBeDefined()
     expect(scroll).not.toHaveBeenCalled()
     act(() => btn(host, 'Rotate').click())

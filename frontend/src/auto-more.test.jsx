@@ -12,6 +12,7 @@ import { exercisePicker } from './sheets.jsx'
 import Library from './views/Library.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import { BODYPARTS, EXDB } from './lib/exercises.js'
+import { musclesOf } from './lib/muscles.js'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
 
@@ -72,12 +73,12 @@ describe('lists load their next page as you scroll', () => {
     expect(rows(host)).toBe(100)
   })
 
-  it('muscle explorer: the results of a muscle load on too', () => {
+  it('muscle explorer: the results of a muscle load on too', async () => {
     const host = render(<MuscleExplorer onDetail={vi.fn()} onPlan={vi.fn()} />)
-    // the muscle with the most exercises, so there is a second page to load
-    const chips = [...host.querySelectorAll('.chip[aria-pressed]')]
-    const biggest = chips.reduce((a, b) => (+b.querySelector('.dim').textContent > +a.querySelector('.dim').textContent ? b : a))
-    act(() => biggest.click())
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector('.bm-name')).not.toBeNull() })   // the outlines load on first render
+    // a muscle with more than one page of exercises
+    expect(EXDB.filter(e => musclesOf(e).biceps).length).toBeGreaterThan(40)
+    act(() => [...host.querySelectorAll('.bm-name')].find(b => b.textContent === 'Biceps').click())
     const before = host.querySelectorAll('.list > .item').length
     expect(before).toBe(40)
     comeIntoView()
