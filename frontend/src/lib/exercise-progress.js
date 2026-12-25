@@ -43,7 +43,7 @@ function readSessions(S, exId) {
   const points = valueOf => sessions.map(s => ({ t: s.t, d: s.d, y: valueOf(s), sets: s.sets })).filter(p => p.y > 0)
   const speedUnit = speedUnitOf(S)
   return {
-    mode, metric, points,
+    mode, metric, points, total: all.length,
     // On an assistance machine volume would reward taking more help.
     volume: metric === 'weight' && !isAssisted(exId) ? points(s => s.volume) : [],
     // Only reps-mode training produces an estimate, so cardio and timed work have no points.
@@ -104,10 +104,11 @@ function bodyweightChart(S, exId, relBasis) {
 /**
  * Every chart of one exercise, over its whole history (the period is cut by whoever draws it).
  * `keys` are the ones with data, in the order they are offered; `initial` the one to open on.
+ * `total` counts every session logged, `scale` is what effort is read in ('rir' or 'rpe').
  * `relBasis` is what the body weight chart measures the lift by: 'e1rm' or 'top'.
  */
 export function exerciseCharts(S, exId, { relBasis = 'e1rm' } = {}) {
-  const { mode, metric, points, volume, e1rm, top, min } = readSessions(S, exId)
+  const { mode, metric, total, points, volume, e1rm, top, min } = readSessions(S, exId)
   const isReps = mode === 'reps'
   const workouts = isReps ? historyAs(S, exId, currentDbLoad(S, exId))?.workouts : []
   // Effort on this exercise, per session. It rides on the top-set curve as well as having a
@@ -140,7 +141,7 @@ export function exerciseCharts(S, exId, { relBasis = 'e1rm' } = {}) {
     bodyweight: isReps ? bodyweightChart(S, exId, relBasis) : null,
   }
   const keys = KEYS.filter(k => Array.isArray(charts[k]) ? charts[k].length : charts[k])
-  return { mode, metric, keys, initial: keys.includes('min') ? 'min' : keys[0] ?? null, loadLabel: metric === 'weight', ...charts }
+  return { mode, metric, total, scale: kind, keys, initial: keys.includes('min') ? 'min' : keys[0] ?? null, loadLabel: metric === 'weight', ...charts }
 }
 
 /** The all-time records of one exercise, each with the first day it was reached. */
