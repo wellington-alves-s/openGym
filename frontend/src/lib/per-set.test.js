@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { perSetSessions, perSetLines, dropOffSet, PER_SET_MAX } from './per-set.js'
 
-// Issue #145: Stats → Exercise progress, one line per set number, so you can see which set
+// Issue #145: the exercise sheet's Statistics, one line per set number, so you can see which set
 // you drop off on. A set's number is its place among that session's working sets.
 const LIFT = '0025'
 const done = (w, r, extra = {}) => ({ w, r, done: true, ...extra })

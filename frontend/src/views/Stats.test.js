@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { bestWeightForEntry, metricModeForEntry, metricRowsForEntry } from '../lib/history.js'
 
 const source = readFileSync(new URL('./Stats.jsx', import.meta.url), 'utf8')
-const uiSource = readFileSync(new URL('../components/ui.jsx', import.meta.url), 'utf8')
 const cssSource = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
 
 describe('Stats mixed-entry metric contract', () => {
@@ -25,21 +24,7 @@ describe('Stats mixed-entry metric contract', () => {
     expect(source).not.toContain('onExercise')
   })
 
-  it('uses the shared metric mode and occurrence helpers rather than entryMode as a chart gate', () => {
-    expect(source).toContain('metricModeForEntry')
-    expect(source).toContain('metricEntriesForExercise')
-    expect(source).toContain('completedRepsOf')
-    expect(source).toContain('bestWeightForEntry')
-    expect(source).not.toContain('const loggedMode = entryMode(en)')
-    expect(source).not.toContain('(en.topW || 0)')
-  })
-
-  it('stacks the Stats exercise selector value without changing shared SelectRow defaults', () => {
-    expect(source).toContain("onChange={setExId} stackedValue")
-    expect(uiSource).toContain('sheetTitle, stackedValue = false')
-    expect(uiSource).toContain("className={stackedValue ? 'lrow-stack-value' : ''}")
-    expect(cssSource).toContain('.lrow.lrow-stack-value .lrow-m{grid-column:1;grid-row:1}')
-    expect(cssSource).toContain('.lrow.lrow-stack-value .lrow-v{grid-column:1;grid-row:2;width:100%;max-width:none;text-align:start}')
+  it('cuts a long value in a settings row instead of pushing the title away', () => {
     expect(cssSource).toContain('flex:0 1 auto;max-width:55%;min-width:0;')
     expect(cssSource).toContain('overflow:hidden;text-overflow:ellipsis;white-space:nowrap')
   })

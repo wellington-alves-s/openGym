@@ -91,7 +91,7 @@ describe('Stats — weekly muscle volume from the plan', () => {
     expect(card()).toBeNull()
   })
 
-  // Alone, the progress chart was as wide as a computer window (~1080px) and drawn to match.
+  // Alone, the card would be as wide as a computer window (~1080px).
   it('keeps Exercise progress in a column, beside Effort when there is one', () => {
     const cardOf = title => [...host.querySelectorAll('.card h2')].find(h => h.textContent.startsWith(title))?.closest('.card')
     const sets = [{ w: 100, r: 5, done: true }]

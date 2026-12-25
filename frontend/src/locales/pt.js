@@ -3164,4 +3164,5 @@ export default {
   'Primary': 'Principais',
   'Secondary': 'Secundários',
   'No instructions for this exercise.': 'Não há instruções para este exercício.',
+  'Search exercises': 'Pesquisar exercícios',
 }

@@ -153,12 +153,13 @@ describe('exercise ids this build does not know', () => {
     expectKept(useStore.getState().S)
   })
 
-  it('Stats draws it, and its exercise picker leaves out the id it has no name for', () => {
+  it('Stats draws it, and its exercise list leaves out the id it has no name for', () => {
     seed()
     const host = render(<Stats />)
-    // Exercise progress opens on the known lift: an id with no name to show is left out of
-    // the picker (Stats.jsx exHist), not charted as a bare number.
-    expect(host.textContent).toContain('Barbell Full Squat · 100 kg')
+    // An id with no name to show is left out of the list (recentExercises), not shown as a number.
+    const card = [...host.querySelectorAll('.card')].find(el => el.querySelector('h2')?.textContent === 'Exercise progress')
+    expect([...card.querySelectorAll('.lrow-t')].map(el => el.textContent)).toEqual(['Barbell Full Squat', 'Search exercises'])
+    expect(card.querySelector('.lrow-v').textContent).toBe('100 kg')
     expectKept(useStore.getState().S)
   })
 

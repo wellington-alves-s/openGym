@@ -2248,6 +2248,7 @@ export const PT_BR_OVERRIDES = {
   'Primary': 'Principais',
   'Secondary': 'Secundários',
   'No instructions for this exercise.': 'Não há instruções para este exercício.',
+  'Search exercises': 'Buscar exercícios',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

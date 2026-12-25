@@ -7,7 +7,7 @@
 //    logged per bell); sets are ticked work sets, a per-side set counting once per side, like the
 //    share card (lib/workout-card.js);
 //  - muscles are loadOfWorkouts, the Muscle balance card's effective sets;
-//  - the 1RM trend is e1rmSeries, the Exercise progress card's "Est. 1RM";
+//  - the 1RM trend is e1rmSeries, the exercise sheet's "Est. 1RM" chart;
 //  - new bests are the ones each workout recorded when it was finished (w.prs).
 // Nothing here writes to the state.
 import { sessionVolume, workoutDuration, workoutDay, workoutAt, doneUnits, streakWeeks } from './history.js'

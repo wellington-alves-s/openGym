@@ -1,4 +1,4 @@
-/* Per-set progress (issue #145): Stats → Exercise progress drawn as one line per set number, so
+/* Per-set progress (issue #145): the exercise sheet's "Per set" chart, drawn as one line per set number, so
  * the set you drop off on shows up — which is often not the last one.
  *
  * A set's number is its place among the session's working sets of this exercise, in reps mode:
