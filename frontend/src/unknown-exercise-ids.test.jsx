@@ -145,9 +145,11 @@ describe('exercise ids this build does not know', () => {
     workoutDetailSheet(useStore.getState().S.workouts[0])
     expect(mountTopSheet().textContent).toContain(UNK)   // a past record names it by its id
     exerciseHistorySheet(UNK)
-    mountTopSheet()
-    exerciseDetailSheet(exOr(UNK))
-    mountTopSheet()
+    expect(mountTopSheet().querySelectorAll('.ex-panel .list .item').length).toBeGreaterThan(0)
+    for (const tab of ['stats', 'howto']) {
+      exerciseDetailSheet(exOr(UNK), tab)
+      mountTopSheet()
+    }
     expectKept(useStore.getState().S)
   })
 

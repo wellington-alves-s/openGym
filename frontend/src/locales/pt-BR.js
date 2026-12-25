@@ -2241,6 +2241,13 @@ export const PT_BR_OVERRIDES = {
   'Top speed': 'Maior velocidade',
   'The fastest speed you logged.': 'A velocidade mais alta que você registrou.',
   'Minutes per workout': 'Minutos por treino',
+  'Statistics': 'Estatísticas',
+  'Instructions': 'Instruções',
+  'History is empty': 'Histórico vazio',
+  'Target muscles': 'Músculos alvo',
+  'Primary': 'Principais',
+  'Secondary': 'Secundários',
+  'No instructions for this exercise.': 'Não há instruções para este exercício.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

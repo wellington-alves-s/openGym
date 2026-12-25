@@ -232,7 +232,7 @@ export default function FocusView({
       { icon: 'plus', label: t('Add set'), onClick: addRow(onAddSet) },
       { icon: 'sunrise', label: t('Add warm-up set'), onClick: addRow(onAddWarmup) },
       { icon: 'pencil', label: entry.note ? t('Edit note') : t('Add note'), onClick: () => exerciseNoteSheet(entryIdx) },
-      { icon: 'info', label: t('Details'), onClick: () => exerciseDetailSheet(exOr(entry.id)) },
+      { icon: 'info', label: t('Details'), onClick: () => exerciseDetailSheet(exOr(entry.id), 'howto') },
       { icon: 'history', label: t('History'), onClick: () => exerciseHistorySheet(entry.id) },
       { icon: 'chartLine', label: t('Progression settings'), onClick: onProgressionSettings },
       onNoProg && { icon: 'pause', label: t('Don’t count for progression'), sub: t('This exercise, this session only'), on: entry.noProg === true, onClick: () => onNoProg(entry.noProg !== true) },
@@ -271,7 +271,7 @@ export default function FocusView({
       </div>}
       <header className="focus-card-header">
         <h2>{exerciseNameFor(ex)}</h2>
-        <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex)}><Icon name="info" /></button>
+        <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex, 'howto')}><Icon name="info" /></button>
         {isWarmupRow(set) && <span className="focus-warmup" aria-label={t('Warm-up')}>🔥</span>}
         {isFailureSet(set) && <span className="focus-failure" role="img" aria-label={t('Taken to failure')}>{t('F')}</span>}
         <button className="iconbtn" aria-label={t('More')} onClick={openExerciseMenu}><Icon name="more" /></button>

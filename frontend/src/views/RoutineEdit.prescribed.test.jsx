@@ -81,6 +81,7 @@ describe('a prescribed routine in the editor', () => {
     expect(sheets.exConfigSheet).not.toHaveBeenCalled()
     expect(sheets.exerciseDetailSheet).toHaveBeenCalledTimes(1)
     expect(sheets.exerciseDetailSheet.mock.calls[0][0].id).toBe('0025')
+    expect(sheets.exerciseDetailSheet.mock.calls[0][1]).toBe('howto')
   })
 
   it('does not swipe an exercise away', () => {

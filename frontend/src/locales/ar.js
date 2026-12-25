@@ -3212,4 +3212,11 @@ export default {
   'Top speed': 'Top speed',
   'The fastest speed you logged.': 'The fastest speed you logged.',
   'Minutes per workout': 'Minutes per workout',
+  'Statistics': 'Statistics',
+  'Instructions': 'Instructions',
+  'History is empty': 'History is empty',
+  'Target muscles': 'Target muscles',
+  'Primary': 'Primary',
+  'Secondary': 'Secondary',
+  'No instructions for this exercise.': 'No instructions for this exercise.',
 }

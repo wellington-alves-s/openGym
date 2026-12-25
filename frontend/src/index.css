@@ -1595,6 +1595,16 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   background:var(--bg-el);
 }
 :root[data-theme="light"] .picker-search{background:var(--bg)}
+/* The exercise sheet (components/ExerciseSheet.jsx): the name and star stay at the top, "Add to
+   my plan" at the bottom (.fs-apply). Both reach into the sheet's own padding, so nothing scrolls
+   past behind them, and a focused control stops clear of both. */
+.ex-head{position:sticky;top:-8px;z-index:2;gap:8px;align-items:flex-start;padding:12px 0 8px;margin-top:-8px;background:var(--bg-el)}
+.ex-head h3{margin-bottom:0}
+.ex-muscles{margin-bottom:10px}
+.ex-tabs{margin-bottom:12px}
+.ex-panel :is(button,input,a){scroll-margin:64px 0 80px}
+.fs-apply.ex-plan{z-index:1;bottom:calc(-20px - var(--sab));margin-bottom:calc(-20px - var(--sab));padding-bottom:calc(20px + var(--sab))}
+:root[data-theme="light"] :is(.ex-head,.ex-plan){background:var(--bg)}
 .center{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   width:min(84vw,300px);background:var(--bg-el);border-radius:var(--r-lg);padding:20px;

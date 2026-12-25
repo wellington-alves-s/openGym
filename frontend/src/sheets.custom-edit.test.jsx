@@ -85,8 +85,10 @@ describe('a custom exercise stored without the flag', () => {
       routines: [{ id: 'r1', name: 'A', ex: [{ id: 'cx1', sets: 3, reps: 8, w: 40 }, { id: '0027', sets: 3, reps: 8, w: 40 }] }],
       workouts: [{ d: '2026-09-01', entries: [{ id: 'cx1', sets: [{ r: 8, w: 40, done: true }] }] }],
     })
-    exerciseDetailSheet(ex)
-    click(renderTop(), 'button', 'Delete')
+    exerciseDetailSheet(ex)   // it has a session, so it opens on Statistics
+    const sheet = renderTop()
+    click(sheet, 'button', 'Instructions')
+    click(sheet, 'button', 'Delete')
     click(renderTop(), 'button', 'Delete')   // the confirmation
     expect(S().customEx).toEqual([])
     expect(S().routines[0].ex.map(e => e.id)).toEqual(['0027'])

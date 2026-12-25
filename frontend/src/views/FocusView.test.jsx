@@ -55,6 +55,18 @@ afterEach(() => {
 })
 
 describe('Focus workout view', () => {
+  it('opens the instructions from the info button, even with sessions logged', () => {
+    const sets = [{ w: 95, r: 5, done: true }]
+    mount({ id: SQUAT, target: { sets: 1, reps: 5, weight: 95 }, sets: [{ w: 95, r: 5, done: false }] },
+      { workouts: [{ id: 'w1', d: '2026-09-20', start: 1, end: 2, entries: [{ id: SQUAT, target: { mode: 'reps' }, sets }] }] })
+    act(() => container.querySelector('button[aria-label="Details"]').click())
+    const host = document.createElement('div')
+    const top = createRoot(host)
+    act(() => top.render(useUI.getState().sheets.at(-1).render(() => {})))
+    expect(host.querySelector('.ex-tabs .on').textContent).toBe('Instructions')
+    act(() => top.unmount())
+  })
+
   it('omits a plan that repeats the prescription and keeps plate guidance in the badge row', () => {
     mount({
       id: SQUAT,

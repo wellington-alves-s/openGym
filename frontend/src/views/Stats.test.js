@@ -20,8 +20,8 @@ describe('Stats mixed-entry metric contract', () => {
   it('renders one clickable muscle exercise list rather than a duplicate non-clickable copy', () => {
     expect((source.match(/muscleExercises\.length \? muscleExercises\.map\(row =>/g) || []).length).toBe(1)
     // The handler must be one that exists: the previous `onExercise` was never defined and
-    // every tap threw (QA C13), so the row opens the exercise history sheet instead.
-    expect(source).toContain('{...tappable(() => exerciseHistorySheet(row.id))}')
+    // every tap threw (QA C13), so the row opens the exercise sheet on its statistics instead.
+    expect(source).toContain('{...tappable(() => exerciseHistorySheet(row.id, \'stats\'))}')
     expect(source).not.toContain('onExercise')
   })
 

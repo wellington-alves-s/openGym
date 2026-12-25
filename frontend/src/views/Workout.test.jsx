@@ -9,7 +9,7 @@ import { buildCombinedEntries } from '../lib/session-merge.js'
 import { buildCompletedWorkout } from '../lib/finish-workout.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { discardedFor } from '../lib/watch-sync.js'
-import { finishWorkout, finishWorkoutSheet } from '../sheets.jsx'
+import { exerciseDetailSheet, finishWorkout, finishWorkoutSheet } from '../sheets.jsx'
 
 // A menu's actions in order, whether it came as one list or in groups (menuSheet `sections`).
 const menuItemsOf = menu => (menu.sections ? menu.sections.flatMap(g => g.items || []) : menu.items || []).filter(Boolean)
@@ -2931,6 +2931,14 @@ describe('workout controls: the more menu and the set menu', () => {
     expect(history.icon).toBe('history')
     history.onClick()
     expect(mocks.exerciseHistorySheet).toHaveBeenCalledWith('plain-row')
+  })
+
+  it('opens the instructions from "How to do it"', async () => {
+    await mount([exercise('plain-row', [false])])
+    await act(async () => { container.querySelector('button[aria-label="More"]').dispatchEvent(new dom.Event('click', { bubbles: true })) })
+    item('How to do it').onClick()
+    expect(exerciseDetailSheet).toHaveBeenCalledTimes(1)
+    expect(exerciseDetailSheet).toHaveBeenCalledWith(expect.objectContaining({ id: 'plain-row' }), 'howto')
   })
 
   // #532: the rest after a timed exercise's last set runs out, and the next exercise comes up.
