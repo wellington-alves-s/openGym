@@ -289,7 +289,7 @@ export async function startLiveActivitySync ({ useStore, useUI }) {
     tm = null
     // An empty, not yet restored copy would end the activity of a workout that is still running.
     if (!storeReady()) return
-    if (studentViewOpen()) return   // names and numbers would be the student's; the close sends
+    if (studentViewOpen()) return   // weights would be rounded as the student's are; the close sends
     try {
       const live = buildLiveActivity(useStore.getState().S, useUI.getState().timer)
       const json = live ? JSON.stringify(live) : ''

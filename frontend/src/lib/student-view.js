@@ -4,14 +4,39 @@
 // exercise index, weight decimals, where a photo comes from); openStudentView points those at the
 // student and its close() points them back.
 import { DEF, useStore } from '../store/useStore.js'
-import { registerGuestCustom } from './exercises.js'
+import { isCatalogueId, registerGuestCustom } from './exercises.js'
 import { setWeightDecimals } from './format.js'
 import { setStudentViewOpen } from './student-view-open.js'
 import { studentMediaPath } from './trainer-api.js'
 
+// The student's own exercises get ids no catalogue or signed-in exercise has, here and wherever the
+// data refers to one, so the index can hold both people's at once: the trainer's sync and watch go
+// on reading their own. An id of neither (an exercise since deleted) is renamed too, or it could
+// show one of the trainer's.
+function withGuestIds(data) {
+  const own = new Set((data?.customEx || []).map(e => String(e?.id)))
+  const guest = id => (typeof id !== 'string' && typeof id !== 'number') || (isCatalogueId(String(id)) && !own.has(String(id)))
+    ? id : 'guest:' + id
+  const list = (v, fn) => (Array.isArray(v) ? v.map(x => (x && typeof x === 'object' ? fn(x) : x)) : v)
+  const ref = x => (x && x.id != null ? { ...x, id: guest(x.id) } : x)
+  const out = { ...data }
+  const put = (k, fn) => { if (out[k]) out[k] = fn(out[k]) }
+  put('customEx', v => list(v, ref))
+  put('routines', v => list(v, r => (r.ex ? { ...r, ex: list(r.ex, ref) } : r)))
+  put('workouts', v => list(v, w => ({
+    ...w,
+    ...(Array.isArray(w.prs) ? { prs: w.prs.map(guest) } : {}),
+    ...(w.entries ? { entries: list(w.entries, e => ({
+      ...ref(e), ...(e.target ? { target: ref(e.target) } : {}), ...(e.planned ? { planned: ref(e.planned) } : {}),
+    })) } : {}),
+  })))
+  for (const k of ['exWeights', 'dbLoad', 'loadKind']) put(k, v => Object.fromEntries(Object.entries(v).map(([id, x]) => [guest(id), x])))
+  return out
+}
+
 /** GET /api/trainer/students/{id}/data as a view. Nothing in it comes from the signed-in store. */
 export const studentView = (sid, { data, shares, linkedAt, versions }) =>
-  ({ sid, S: { ...DEF, ...data, active: null }, shares, linkedAt, versions })
+  ({ sid, S: { ...DEF, ...withGuestIds(data), active: null }, shares, linkedAt, versions })
 
 /** The state a screen shows: the view's, else the signed-in person's. */
 export const useViewS = view => useStore(s => (view ? view.S : s.S))

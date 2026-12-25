@@ -9,6 +9,9 @@ vi.mock('./api.js', async load => ({ ...(await load()), apiBlob: (...a) => net.a
 import { DEF, useStore } from '../store/useStore.js'
 import { EXIDX, isCustomEx, registerCustom, registerGuestCustom } from './exercises.js'
 import { EXALIAS } from './exercises-data.js'
+import { bestSetFor } from './exercise-history.js'
+import { exerciseNameFor } from './i18n-core.js'
+import { loadOf } from './muscles.js'
 import { setWeightDecimals, weightDecimals } from './format.js'
 import { createMediaStore, memoryBackend, _setMediaStore } from './media-store.js'
 import { jpeg, png } from './media-samples.test-util.js'
@@ -89,6 +92,82 @@ describe('studentView', () => {
   })
 })
 
+describe('the student’s own exercise ids', () => {
+  // c1 is also an exercise of the trainer's, 0025 also one of the catalogue; `gone` was deleted by
+  // the student, and the trainer has an exercise of that id.
+  const ex = [
+    { id: 'c1', n: 'their row', custom: true, bp: 'back', muscleWeights: { lats: 1 } },
+    { id: '0025', n: 'their press', custom: true, bp: 'chest', muscleWeights: { triceps: 1 } },
+  ]
+  const entry = (id, w) => ({ id, n: 'name ' + id, sets: [{ w, r: 5, done: true }], target: { id, mode: 'reps' }, planned: { id, sets: 1 } })
+  const data = () => ({
+    customEx: structuredClone(ex),
+    workouts: [
+      { id: 'c1', d: '2026-10-01', routineIds: ['c1'], prs: ['c1', '0025', '0043'], entries: [entry('c1', 40), entry('0025', 50), entry('0043', 60), entry('gone', 5)] },
+      { id: 'w2', d: '2026-10-02', prs: null, entries: null },
+    ],
+    routines: [{ id: 'c1', name: 'A', ex: [{ id: 'c1' }, { id: '0025' }, { id: '0043' }] }],
+    week: { 1: 'c1' },
+    exWeights: { c1: { w: 40 }, '0025': { w: 50 }, '0043': { w: 60 } },
+    dbLoad: { c1: 'each' }, loadKind: { '0025': { kind: 'single' } },
+  })
+  const G = id => 'guest:' + id
+
+  it('get a name of their own wherever they are referred to; everything else stays', () => {
+    const given = data()
+    const { S } = studentView('s1', answer(given))
+    expect(given).toEqual(data())
+    expect(S.customEx.map(e => e.id)).toEqual([G('c1'), G('0025')])
+    const [w, empty] = S.workouts
+    const ids = [G('c1'), G('0025'), '0043', G('gone')]
+    expect(w.entries.map(e => e.id)).toEqual(ids)
+    expect(w.entries.map(e => e.target.id)).toEqual(ids)
+    expect(w.entries.map(e => e.planned.id)).toEqual(ids)
+    expect(w.prs).toEqual(ids.slice(0, 3))
+    expect(empty).toEqual(data().workouts[1])
+    expect(S.routines[0].ex.map(e => e.id)).toEqual(ids.slice(0, 3))
+    expect([S.exWeights, S.dbLoad, S.loadKind]).toEqual([
+      { [G('c1')]: { w: 40 }, [G('0025')]: { w: 50 }, '0043': { w: 60 } }, { [G('c1')]: 'each' }, { [G('0025')]: { kind: 'single' } }])
+    // Workout and routine ids are no exercises, whatever they are called.
+    expect([w.id, w.routineIds, S.routines[0].id, S.week]).toEqual(['c1', ['c1'], 'c1', { 1: 'c1' }])
+  })
+
+  it('stands up to odd shapes, and leaves out nothing it does not know', () => {
+    const odd = {
+      customEx: [null, { n: 'no id' }, JSON.parse('{"id":"__proto__","n":"x"}')], workouts: [null, { entries: [null, { sets: [] }, { id: 7, target: null }] }],
+      routines: [null, { id: 'r' }], exWeights: null, dbLoad: JSON.parse('{"__proto__":"each"}'),
+    }
+    const { S } = studentView('s1', answer(odd))
+    expect(S.customEx).toEqual([null, { n: 'no id' }, { id: G('__proto__'), n: 'x' }])
+    expect(S.workouts).toEqual([null, { entries: [null, { sets: [] }, { id: G('7'), target: null }] }])
+    expect([S.routines, S.exWeights, S.dbLoad]).toEqual([[null, { id: 'r' }], null, { [G('__proto__')]: 'each' }])
+    expect(studentView('s1', answer(undefined)).S).toEqual({ ...DEF, active: null })
+  })
+
+  it('leave the trainer’s and the catalogue’s alone while the page is open, a later sync included', () => {
+    const catalogue = EXIDX['0025']
+    const gone = { id: 'gone', n: 'trainer only', custom: true }
+    registerCustom([own, gone])
+    const v = studentView('s1', answer(data()))
+    open(v)
+    registerCustom([own, gone])
+    expect([EXIDX.c1, EXIDX['0025'], EXIDX.gone]).toEqual([own, catalogue, gone])
+    expect(v.S.workouts[0].entries.map(e => EXIDX[e.id]?.n)).toEqual(['their row', 'their press', EXIDX['0043'].n, undefined])
+  })
+
+  it('change nothing in names, muscles or best sets', () => {
+    const read = (S, id) => [exerciseNameFor(EXIDX[id]), loadOf([{ id, sets: 3 }]), bestSetFor(S, id, 'reps')?.set, S.exWeights[id]]
+    const asStudent = data()
+    registerCustom(asStudent.customEx)
+    const before = ['c1', '0025', '0043'].map(id => read(asStudent, id))
+    registerCustom([own])
+    const v = studentView('s1', answer(data()))
+    open(v)
+    expect(before[0][2]).toMatchObject({ w: 40, r: 5 })
+    expect([G('c1'), G('0025'), '0043'].map(id => read(v.S, id))).toEqual(before)
+  })
+})
+
 describe('openStudentView', () => {
   const view = (sid, data) => studentView(sid, answer(data))
 
@@ -96,11 +175,13 @@ describe('openStudentView', () => {
     registerCustom([own])
     const close = open(view('s 1', { wdec: 2, customEx: [theirs] }))
     expect(studentViewOpen()).toBe(true)
-    expect(EXIDX.c1).toBe(theirs)
+    expect(EXIDX['guest:c1'].n).toBe('theirs')
+    expect(EXIDX.c1).toBe(own)
     expect(weightDecimals()).toBe(2)
     expect(remoteMediaPath('ab')).toBe('/api/trainer/students/s%201/media/ab')
     close()
     expect(studentViewOpen()).toBe(false)
+    expect(EXIDX['guest:c1']).toBeUndefined()
     expect(EXIDX.c1).toBe(own)
     expect(weightDecimals()).toBe(1)
     expect(remoteMediaPath('ab')).toBeNull()
@@ -118,15 +199,15 @@ describe('openStudentView', () => {
     const closeA = open(a)
     const closeB = open(view('b', { wdec: 2, customEx: [{ id: 'gb', n: 'b' }] }))
     closeA()
-    expect(EXIDX.ga).toBeUndefined()
-    expect(EXIDX.gb.n).toBe('b')
+    expect(EXIDX['guest:ga']).toBeUndefined()
+    expect(EXIDX['guest:gb'].n).toBe('b')
     expect(weightDecimals()).toBe(2)
     expect(remoteMediaPath('h')).toContain('/students/b/')
     const first = open(a)
     closeB()
     open(a)
     first()
-    expect(EXIDX.ga.n).toBe('a')
+    expect(EXIDX['guest:ga'].n).toBe('a')
     expect(remoteMediaPath('h')).toContain('/students/a/')
   })
 })

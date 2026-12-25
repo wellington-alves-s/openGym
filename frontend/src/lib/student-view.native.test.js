@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// A trainer reading a student: the exercise index and the weight decimals are the student's then,
-// and what the phone writes outside the app (Apple Health, widgets, watch, Lock Screen) is built
+// A trainer reading a student: the weight decimals are the student's then and the exercise
+// index holds theirs too, and what the phone writes outside the app (Apple Health, widgets, watch, Lock Screen) is built
 // with both from the trainer's own log. All of it waits for the student's page to close.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -123,12 +123,12 @@ it('a pass under way as the page opens writes no further one until it closes', a
   expect(JSON.stringify(h.health)).not.toMatch(/student lift/i)
 })
 
-it('a workout that turns up meanwhile opens the watch app without a type read from the student’s index', async () => {
+it('a workout that turns up meanwhile opens the watch app with the type the trainer’s own exercise has', async () => {
   open()
   sent = []
   change({ active: { ...useStore.getState().S.active, id: 'a2', start: Date.now() } })
   await flush()
-  expect(sent).toEqual([['open', '{}']])
+  expect(sent).toEqual([['open', '{"type":"strength_training"}']])
 })
 
 it('switching to another student holds on', async () => {

@@ -108,6 +108,10 @@ export function registerCustom(list) { ownCustom = withId(list); indexCustom() }
 /** Another person's custom exercises, until the next call; [] leaves only the own ones. */
 export function registerGuestCustom(list) { guestCustom = withId(list); indexCustom() }
 
+/** Whether an id is the catalogue's (a drawing's id included), whatever is registered on top of it. */
+export const isCatalogueId = id => CATALOGUE_IDS.has(id) || Object.hasOwn(EXALIAS, id)
+const CATALOGUE_IDS = new Set(CATALOGUE.map(e => e.id))
+
 // A built-in catalogue entry itself (never a copy, a snapshot or a custom one). Those objects never
 // change while the app runs, so what is derived from them alone can be remembered (muscles.js).
 export const isBuiltinEx = ex => BUILTIN.has(ex)

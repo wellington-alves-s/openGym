@@ -524,7 +524,7 @@ export async function startWatchSync ({ useStore, useUI }) {
     tm = null
     // Not before the store has its copy: an empty one would tell the watch its workout is over.
     if (!linked || !storeReady()) return
-    // Names and numbers would be the student's; the close sends. What the watch sent still applies.
+    // Weights would be rounded as the student's are; the close sends. What the watch sent still applies.
     if (studentViewOpen()) return
     try {
       const S = useStore.getState().S
@@ -565,7 +565,7 @@ export async function startWatchSync ({ useStore, useUI }) {
     if (s.S === prev.S) return
     schedule()
     // A workout started on the phone: the watch app opens with it (HealthKit's startWatchApp).
-    if (linked && shouldOpenOnWatch(prev.S?.active, s.S?.active)) Promise.resolve().then(() => p.WatchBridge.openOnWatch({ type: (!studentViewOpen() && plannedType(s.S.active.entries)) || undefined })).catch(() => {})
+    if (linked && shouldOpenOnWatch(prev.S?.active, s.S?.active)) Promise.resolve().then(() => p.WatchBridge.openOnWatch({ type: plannedType(s.S.active.entries) || undefined })).catch(() => {})
   })
   // The rest as the watch needs it changes when it starts, stops or is paused, not every second.
   const restOf = t => (t ? `${t.endsAt}|${!!t.paused}|${!!t.ready}` : '')

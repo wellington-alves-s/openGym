@@ -144,7 +144,7 @@ export async function startWidgetSync ({ useStore }) {
   let last = null, tm = null
   const write = async () => {
     tm = null
-    if (studentViewOpen()) return   // names and numbers would be the student's; the close writes
+    if (studentViewOpen()) return   // weights would be rounded as the student's are; the close writes
     try {
       const json = JSON.stringify(buildWidgetSnapshot(useStore.getState().S))
       if (json === last) return

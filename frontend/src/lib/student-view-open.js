@@ -1,7 +1,8 @@
 // Whether a student's page is open (lib/student-view.js). On its own, without the store, because
-// the store imports some of the modules that ask. While it is open the exercise index and the
-// weight decimals are the student's, so whatever writes the trainer's log outside the app (Apple
-// Health, the widgets, the watch, the Lock Screen) asks as it builds, and catches up on close.
+// the store imports some of the modules that ask. While it is open the weight decimals are the
+// student's and the exercise index holds theirs too, so whatever writes the trainer's log outside
+// the app (Apple Health, the widgets, the watch, the Lock Screen) asks as it builds, and catches up
+// on close.
 let open = false
 const listeners = new Set()
 

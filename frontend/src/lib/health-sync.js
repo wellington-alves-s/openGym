@@ -113,7 +113,7 @@ export function syncHealth(S) {
 
 async function syncOnce(S, h) {
   const p = await plugin()
-  // A student's page is open: their names for exercises, not this log's. Its close syncs.
+  // Nothing goes out while a student's page is open (lib/student-view-open.js). Its close syncs.
   if (!p || studentViewOpen()) return h
   const plan = planSync(healthRecords(S, { nameOf, speedUnit: speedUnitOf(S) }), h.written, goneIds(S))
   const nothing = !plan.sessions.length && !plan.weights.length && !plan.remove.sessions.length && !plan.remove.weights.length
