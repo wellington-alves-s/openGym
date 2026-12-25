@@ -2262,6 +2262,10 @@ export const PT_BR_OVERRIDES = {
   'Start the next hold on its own': 'Iniciar sozinho a próxima sustentação',
   'Do the set': 'Faça a série',
   'When the rest ends. Never ticks a set of reps.': 'Quando o descanso termina. Nunca marca uma série de repetições.',
+  'Time split': 'Divisão do tempo',
+  'Preparation': 'Preparação',
+  'Execution': 'Execução',
+  'Exercises done': 'Exercícios executados',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

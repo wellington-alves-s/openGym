@@ -3176,4 +3176,8 @@ export default {
   'Start the next hold on its own': 'Iniciar sozinho a próxima sustentação',
   'Do the set': 'Faz a série',
   'When the rest ends. Never ticks a set of reps.': 'Quando o descanso acaba. Nunca marca uma série de repetições.',
+  'Time split': 'Divisão do tempo',
+  'Preparation': 'Preparação',
+  'Execution': 'Execução',
+  'Exercises done': 'Exercícios executados',
 }

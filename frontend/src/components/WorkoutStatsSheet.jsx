@@ -7,7 +7,7 @@ import { numbersOf } from '../lib/activity.js'
 import { profileBodyweightKg } from '../lib/recovery.js'
 import { liveRecord, progressOf, weightKgFor, caloriesOf, trainedFatigue, historyWithout } from '../lib/workout-figures.js'
 import Elapsed from './Elapsed.jsx'
-import { FatigueBars } from './WorkoutFigures.jsx'
+import { FatigueBars, CaloriesTile } from './WorkoutFigures.jsx'
 
 // Time and calories: the only part of the sheet that re-renders each second.
 function Clock({ record, start, kg }) {
@@ -18,11 +18,7 @@ function Clock({ record, start, kg }) {
   }, [])
   return <div className="tiles">
     <div className="tile" data-figure="time"><div className="l">{t('Workout time')}</div><div className="v"><Elapsed start={start} /></div></div>
-    <div className="tile" data-figure="calories"><div className="l">{t('Calories (estimated)')}</div>
-      {kg > 0
-        ? <div className="v"><bdi dir="ltr">≈ {fmtNum(caloriesOf(record, { durationMs: Date.now() - start, kg }) ?? 0)} kcal</bdi></div>
-        : <div className="small muted">{t('Log your body weight to see calories.')}</div>}
-    </div>
+    <CaloriesTile kg={kg} kcal={caloriesOf(record, { durationMs: Date.now() - start, kg })} />
   </div>
 }
 

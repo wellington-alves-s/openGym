@@ -1883,6 +1883,8 @@ button.mchip{border:none;font:inherit;font-size:12px;cursor:pointer}
 .tiles.fin .tile{grid-column:span 3;min-width:0}
 .tiles.fin .tile.wide{grid-column:span 4}
 .tiles.fin .tile.narrow{grid-column:span 2}
+.tiles.fin .tile.full{grid-column:1/-1}
+.tiles.fin .tile .v{font-size:1.1rem}
 
 /* --- PR badge --- */
 .pr{
@@ -1987,6 +1989,19 @@ body.no-tabbar.focus-docked #toast{bottom:calc(152px + var(--sab))}
 .wmark{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px var(--label-3)}
 .wmark.partial{box-shadow:inset 0 0 0 2px var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
 .wmark.done{box-shadow:none;background:var(--acc)}
+/* The time split: shades of the accent and greys, so no accent the user picks makes two alike. */
+.tsplit{margin-bottom:12px}
+.wd-cal{margin-bottom:12px}
+.tsplit-bar{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;margin-bottom:8px}
+.tsplit-bar i{flex-basis:0;min-width:2px}
+.tsplit ul{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:0;padding:0 4px;font-size:13px}
+.tsplit li{display:flex;align-items:center;gap:6px}
+.tsplit li i{width:9px;height:9px;border-radius:50%;flex:none}
+.tsplit li bdi{color:var(--label-2)}
+.tsplit i.prep{background:var(--label)}
+.tsplit i.exec{background:var(--acc)}
+.tsplit i.rest{background:var(--acc-soft);background:color-mix(in srgb,var(--acc) 45%,transparent)}
+.tsplit i.other{background:var(--label-3)}
 
 /* --- supersets --- */
 .ss-label{

@@ -3173,4 +3173,8 @@ export default {
   'Start the next hold on its own': 'Start the next hold on its own',
   'Do the set': 'Do the set',
   'When the rest ends. Never ticks a set of reps.': 'When the rest ends. Never ticks a set of reps.',
+  'Time split': 'Time split',
+  'Preparation': 'Preparation',
+  'Execution': 'Execution',
+  'Exercises done': 'Exercises done',
 }

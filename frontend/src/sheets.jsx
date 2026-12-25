@@ -74,6 +74,11 @@ import { stampWorkout } from './lib/sync-merge.js'
 import { hrLabel } from './lib/heart-rate.js'
 import { weeklyWeights, bodyWeightMax as bwMax } from './lib/bodyweight.js'
 import { workoutText } from './lib/workout-text.js'
+import { numbersOf } from './lib/activity.js'
+import { profileBodyweightKg } from './lib/recovery.js'
+import { progressOf, snapshotFor, weightKgFor, caloriesOf, trainedFatigue } from './lib/workout-figures.js'
+import { timeSplit } from './lib/set-timing.js'
+import { FatigueBars, CaloriesTile, TimeSplitBar } from './components/WorkoutFigures.jsx'
 import { workoutCardModel, layoutWorkoutCard, drawWorkoutCard, viewAspect, CARD_FONT } from './lib/workout-card.js'
 import { copyText } from './lib/clipboard.js'
 import { queueRemaining, pinState } from './lib/queue.js'
@@ -2588,42 +2593,51 @@ function WorkoutDurationEdit({ w, onDone, close }) {
 }
 export const workoutDurationSheet = (w, onDone) => ui().openSheet(close => <WorkoutDurationEdit w={w} onDone={onDone} close={close} />)
 
-function WorkoutDetail({ w, close }) {
-  const noteRef = useRef(null)
-  const onNoteFocus = useSheetKeyboard(noteRef)
-  const st = useStore(s => s.S)
+// The session note of a saved workout, editable where the workout is looked at: the finish
+// summary and History detail.
+function useSavedNote(w) {
+  const ref = useRef(null)
+  const onFocus = useSheetKeyboard(ref)
   const update = useStore(s => s.update)
-  // The session note is editable here rather than only at the finish sheet: what you want to
-  // record about a session is often clearer once you have looked at what you actually did.
   const [note, setNote] = useState(w.note || '')
+  const latest = useRef(note)
+  latest.current = note
+  const saved = useRef(w.note || '')
   // A note written here is an edit of the saved workout, stamped for the sync to keep it over an
   // older copy of the same workout (stampWorkout) — and only when it changed, since a stamp
   // outranks what another device wrote since.
-  const saveNote = () => update(s => {
-    const rec = s.workouts.find(x => sameWorkout(x, w))
-    if (!rec) return
-    const text = note.trim().slice(0, NOTE_MAX)
-    if (text === (rec.note || '')) return
-    if (text) rec.note = text; else delete rec.note
-    stampWorkout(rec)
-  })
-  // onBlur alone loses the note: Escape, the Android back gesture and swipe-to-dismiss all
-  // close the sheet without ever moving focus out of the textarea. Flush on unmount too. The
-  // ref is what makes that work — a cleanup closes over the note from its own render, which
-  // is the empty string this started with.
-  const latest = useRef(note)
-  latest.current = note
-  const initial = useRef(w.note || '')
-  useEffect(() => () => {
+  const saveNote = () => {
     const text = latest.current.trim().slice(0, NOTE_MAX)
-    if (text === initial.current) return
+    if (text === saved.current) return
+    saved.current = text
     update(s => {
       const rec = s.workouts.find(x => sameWorkout(x, w))
       if (!rec || text === (rec.note || '')) return   // deleted from this very sheet, or already saved
       if (text) rec.note = text; else delete rec.note
       stampWorkout(rec)
     })
-  }, [])
+  }
+  // onBlur alone loses the note: Escape, the Android back gesture and swipe-to-dismiss all
+  // close the sheet without ever moving focus out of the textarea. Flush on unmount too; the
+  // refs are what let the first render's saveNote read the note as it stands by then.
+  useEffect(() => saveNote, [])
+  const field = <>
+    <div className="small muted" style={{ margin: '4px 0 6px' }}>{t('Session note')}</div>
+    <textarea ref={ref} className="input" rows={2} maxLength={NOTE_MAX} value={note} aria-label={t('Session note')}
+      placeholder={t('How the session went as a whole.')}
+      onFocus={onFocus} onChange={e => setNote(e.target.value)} onBlur={saveNote} />
+  </>
+  return { note, saveNote, field }
+}
+
+function WorkoutDetail({ w, close }) {
+  const st = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  // The session note is editable here rather than only at the finish sheet: what you want to
+  // record about a session is often clearer once you have looked at what you actually did.
+  const { note, saveNote, field: noteField } = useSavedNote(w)
+  const kg = weightKgFor(w, st)
+  const kcal = caloriesOf(w, { durationMs: w.end - w.start, kg })
   const nameOf = e => (EXIDX[e.id] ? exerciseNameFor(EXIDX[e.id]) : (e.n || e.id))
   // Tapping an exercise opens its history (Discord 'Improvement ideas'): from one session to the
   // curve it sits on, which is the question a past workout raises most often.
@@ -2680,6 +2694,9 @@ function WorkoutDetail({ w, close }) {
   return <>
     <h3>{w.name}</h3>
     <div className="muted small" style={{ marginBottom: 12 }}>{[fmtDate(workoutDay(w) || w.d, true), ...durPart(w.end - w.start), fmtVol(sessionVolume(w, st), st.unit), ...(w.bw ? [fmtNum(w.bw) + ' ' + st.unit] : [])].join(' · ')}</div>
+    <TimeSplitBar split={timeSplit(w, w.end - w.start)} />
+    {/* An imported workout has no clock, so nothing to estimate from. */}
+    {kcal > 0 && <CaloriesTile className="wd-cal" kg={kg} kcal={kcal} />}
     {grouped ? groups.map(g => {
       const r = g.rid ? st.routines.find(x => x.id === g.rid) : null
       const items = g.items.map(i => w.entries[i])
@@ -2697,17 +2714,13 @@ function WorkoutDetail({ w, close }) {
     }) : entryRows(groups[0]?.units || [])}
     {/* Progress photos and form-check videos: added and removed right here, on the saved record. */}
     <WorkoutMediaSection w={w} />
-    <div className="small muted" style={{ margin: '4px 0 6px' }}>{t('Session note')}</div>
-    <textarea ref={noteRef} className="input" rows={2} maxLength={NOTE_MAX} value={note}
-      placeholder={t('How the session went as a whole.')}
-      onFocus={onNoteFocus} onChange={e => setNote(e.target.value)} onBlur={saveNote} />
+    {noteField}
     <div style={{ height: 14 }} />
     {st.active && <p className="small muted">{t('Finish the current workout first.')}</p>}
     {/* The editor starts from the record as it is, so a note typed here goes in first — the same
         flush the date row does, and the unmount hook then has nothing left to write over it. */}
     <Button icon="pencil" disabled={!!st.active} onClick={() => {
       saveNote()
-      initial.current = latest.current.trim().slice(0, NOTE_MAX)
       try { update(state => { editCompletedSession(state, w) }); closeThenNav(close, '/workout') }
       catch (error) { toast(t(error.message)) }
     }}>{t('Edit workout')}</Button>
@@ -2716,19 +2729,16 @@ function WorkoutDetail({ w, close }) {
         in this workout. The record itself stays as it is. */}
     <Button icon="reset" disabled={!!st.active} style={{ marginBottom: 8 }} onClick={() => {
       saveNote()
-      initial.current = latest.current.trim().slice(0, NOTE_MAX)
       repeatWorkout(w, close)
     }}>{t('Repeat today')}</Button>
     {/* The note lives in a textarea that only writes on blur, and moving the workout re-keys a
-        legacy record — so flush it first and stop the unmount hook writing it a second time. */}
+        legacy record — so flush it first; the unmount hook then has nothing left to write. */}
     <Button icon="calendar" style={{ marginBottom: 8 }} onClick={() => {
       saveNote()
-      initial.current = latest.current.trim().slice(0, NOTE_MAX)
       workoutDateSheet(w, close)
     }}>{t('Change date & time')}</Button>
     <Button icon="stopwatch" style={{ marginBottom: 8 }} onClick={() => {
       saveNote()
-      initial.current = latest.current.trim().slice(0, NOTE_MAX)
       workoutDurationSheet(w, close)
     }}>{t('Change duration')}</Button>
     <Button icon="plus" onClick={() => confirmSheet({
@@ -3454,8 +3464,42 @@ function KeepInRoutine({ additions }) {
   </div>
 }
 
-function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
+// Its own component, so typing does not re-run the summary's figures and body map.
+function SummaryNote({ w }) {
+  return <div style={{ textAlign: 'start', marginBottom: 14 }}>{useSavedNote(w).field}</div>
+}
+
+// What was done and how long each part took. `progress` is the session's (progressOf), taken
+// before the save: the saved record drops an exercise nothing was done on.
+function SummaryFigures({ st, w, progress }) {
+  // Read once, as the summary opens: the fatigue card's own numbers, now that the workout is in.
+  const [now] = useState(Date.now)
+  const fatigue = useMemo(
+    () => trainedFatigue(st.workouts, w, now, { bodyweightKg: profileBodyweightKg(st), unit: st.unit }),
+    [st.workouts, w])
+  const rows = progress.exercises
+  return <div style={{ textAlign: 'start' }}>
+    <TimeSplitBar split={timeSplit(w, w.end - w.start)} />
+    {rows.length > 0 && <>
+      <h4 className="sec">{t('Exercises done')}</h4>
+      <div style={{ marginBottom: 12 }}>{rows.map((r, i) => {
+        const ex = exOr(r.id)
+        return <div key={i} className="row between small" data-done-row style={{ padding: '3px 4px' }}>
+          <span className={exerciseNameClass(ex)} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{exerciseNameFor(ex)}</span>
+          <span className="muted" data-count dir="ltr">{r.done}/{r.total}</span>
+        </div>
+      })}</div>
+    </>}
+    {fatigue.length > 0 && <>
+      <h4 className="sec">{t('Muscle fatigue')}</h4>
+      <div style={{ marginBottom: 12 }}><FatigueBars rows={fatigue} /></div>
+    </>}
+  </div>
+}
+
+function FinishSummary({ w, progress, prs, e1prs = [], additions = [], close }) {
   const st = useStore(s => s.S)
+  const kg = weightKgFor(w, st)
   return <div style={{ textAlign: 'center', padding: '8px 0' }}>
     {/* Sticky, so the summary can be left from the top however far it has been scrolled. */}
     <div className="fin-x"><button type="button" className="iconbtn" aria-label={t('Close')} onClick={() => closeThenNav(close, '/home')}><Icon name="xmark" /></button></div>
@@ -3466,6 +3510,10 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
       <div className="tile"><div className="l">{t('Volume')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{fmtVol(sessionVolume(w, st), st.unit)}</div></div>
       <div className="tile wide"><div className="l">{t('Sets')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{setsWorkCount(setsDone(w), workSetsDone(w))}</div></div>
       <div className="tile narrow"><div className="l">{t('PRs')}</div><div className="v" style={{ fontSize: '1.1rem' }}>{prs.length || '–'}</div></div>
+      <div className="tile" data-figure="pct"><div className="l">{t('Done')}</div><div className="v">{progress.pct}%</div></div>
+      <div className="tile" data-figure="exercises"><div className="l">{t('Exercises')}</div><div className="v">{t('{0} of {1}', progress.exDone, progress.exTotal)}</div></div>
+      <div className="tile full" data-figure="reps"><div className="l">{t('Reps')}</div><div className="v">{fmtNum(numbersOf(w, st).reps)}</div></div>
+      <CaloriesTile className="full" kg={kg} kcal={caloriesOf(w, { durationMs: w.end - w.start, kg })} />
     </div>
     {(prs.length > 0 || e1prs.length > 0) && <div style={{ textAlign: 'start', marginBottom: 12 }}>
       {prs.map(id => <div key={id} className="small accent row" style={{ gap: 6, alignItems: 'flex-start' }}><Icon name="trophy" style={{ fontSize: 13, marginTop: 2, flex: 'none' }} /><span>{t('New PR:')} <span className={exerciseNameClass(EXIDX[id])}>{EXIDX[id] ? exerciseNameFor(EXIDX[id]) : id}</span></span></div>)}
@@ -3474,12 +3522,14 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
     <h4 className="sec" style={{ textAlign: 'start' }}>{t('What you just trained')}</h4>
     <BodyMap load={loadOfWorkouts([w])} body={st.body} />
     <div style={{ height: 14 }} />
+    <SummaryFigures st={st} w={w} progress={progress} />
     <LastAndNext st={st} w={w} />
     <CardioDone st={st} w={w} />
     <KeepInRoutine additions={additions} />
     {/* The moment for a progress photo or the clip of a set: the workout is already saved, so
         what is added here goes straight onto its record. */}
     <div style={{ textAlign: 'start' }}><WorkoutMediaSection w={w} hint /></div>
+    <SummaryNote w={w} />
     <Button variant="primary" onClick={() => closeThenNav(close, '/home')}>{t('Nice!')}</Button>
   </div>
 }
@@ -3540,8 +3590,10 @@ function doFinishWorkout() {
   const w = buildCompletedWorkout(A, {
     end: past ? backfillEnd(A) : sessionEnd(A),
     prs,
-    snapshotFor: e => isCustomEx(EXIDX[e.id]) ? exerciseMuscleSnapshot(EXIDX[e.id]) : null,
+    snapshotFor,
   })
+  // Read from the session: the record drops exercises with nothing done.
+  const progress = progressOf(A.entries)
   w.vol = workoutVolume(w)
   // Read before the session is gone: the summary offers these to their routines (#592).
   const additions = past ? [] : routineAdditions(A, st.routines)
@@ -3575,5 +3627,5 @@ function doFinishWorkout() {
   // into s.active, which is gone. What it held is not logged, like any set left unchecked.
   useUI.getState().stopWork()
   beep(snd(), 880, 0.15); beep(snd(), 1100, 0.15, 0.18); beep(snd(), 1320, 0.3, 0.36)
-  ui().openSheet(close => <FinishSummary w={shown} prs={prs} e1prs={e1prs} additions={additions} close={close} />, { kind: 'center', locked: true, wide: true })
+  ui().openSheet(close => <FinishSummary w={shown} progress={progress} prs={prs} e1prs={e1prs} additions={additions} close={close} />, { kind: 'center', locked: true, wide: true })
 }
