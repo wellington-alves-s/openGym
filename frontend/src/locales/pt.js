@@ -3156,4 +3156,5 @@ export default {
   'The longest you kept at it in one workout.': 'O máximo de tempo que fizeste num treino.',
   'Top speed': 'Maior velocidade',
   'The fastest speed you logged.': 'A velocidade mais alta que registaste.',
+  'Minutes per workout': 'Minutos por treino',
 }

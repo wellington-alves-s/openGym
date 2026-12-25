@@ -2240,6 +2240,7 @@ export const PT_BR_OVERRIDES = {
   'The longest you kept at it in one workout.': 'O máximo de tempo que você fez num treino.',
   'Top speed': 'Maior velocidade',
   'The fastest speed you logged.': 'A velocidade mais alta que você registrou.',
+  'Minutes per workout': 'Minutos por treino',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

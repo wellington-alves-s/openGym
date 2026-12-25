@@ -3203,4 +3203,5 @@ export default {
   'The longest you kept at it in one workout.': 'The longest you kept at it in one workout.',
   'Top speed': 'Top speed',
   'The fastest speed you logged.': 'The fastest speed you logged.',
+  'Minutes per workout': 'Minutes per workout',
 }

@@ -3,15 +3,17 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../store/useStore.js'
-import { fmtDate } from '../lib/format.js'
+import { fmtDateRange } from '../lib/format.js'
 import ExerciseStats from './ExerciseStats.jsx'
 
 const mocks = vi.hoisted(() => ({ charts: [] }))
 vi.mock('./LineChart.jsx', () => ({ default: props => { mocks.charts.push(props); return null } }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
-const BENCH = '0025', BIKE = '2138', ASSISTED = '0017'
+const BENCH = '0025', BIKE = '2138', ASSISTED = '0017', PLANK = '0133', PUSH_UP = '0662'
 const DAY = 86400000
+// A day as the tab writes it: with its year once that is not the current one.
+const day = iso => fmtDateRange(iso, iso, true)
 const TOO_SHORT = 'Fewer than two workouts in this period. Pick a longer one.'
 const isoAgo = ago => new Date(Date.now() - ago * DAY).toISOString().slice(0, 10)
 const work = (w, r, extra = {}) => ({ w, r, done: true, ...extra })
@@ -70,6 +72,7 @@ describe('ExerciseStats', () => {
     expect(texts(chips())).toEqual(['Best set', 'Minutes'])
     expect(pressed()).toEqual(['Minutes'])
     expect(ys()).toEqual([40, 20])
+    expect(host.textContent).toContain('Minutes per workout')
     expect(host.textContent).not.toContain('Estimated 1RM')
   })
 
@@ -78,7 +81,7 @@ describe('ExerciseStats', () => {
     expect(texts(host.querySelectorAll('[data-record] .nm'))).toEqual(['Best volume', 'Best est. 1RM', 'Heaviest load', 'Most reps in a set'])
     const load = record('Heaviest load')
     expect(load.textContent).toContain('100 kg')
-    expect(load.textContent).toContain(fmtDate(isoAgo(400), true))
+    expect(load.textContent).toContain(day(isoAgo(400)))
     const sentence = 'The heaviest weight you completed a work set with.'
     const details = load.querySelector('button[aria-label="Details"]')
     expect(details.getAttribute('aria-expanded')).toBe('false')
@@ -88,6 +91,44 @@ describe('ExerciseStats', () => {
     expect(host.textContent).toContain(sentence)
     click(details)
     expect(host.textContent).not.toContain(sentence)
+  })
+
+  it('gives the year of a record from another year only', () => {
+    const now = new Date(), y = now.getFullYear()
+    const on = (d, w) => ({ ...bench(0, w), id: d, d, start: Date.parse(d + 'T00:00:00Z') })
+    mount(BENCH, [on(`${y - 2}-03-04`, 100)])
+    expect(record('Heaviest load').textContent).toContain(String(y - 2))
+    act(() => useStore.setState(s => ({ S: { ...s.S, workouts: [on(`${y}-01-01`, 100)] } })))
+    expect(record('Heaviest load').textContent).not.toContain(String(y))
+  })
+
+  it('tells the Details buttons apart by the record they describe', () => {
+    mount(BENCH, longBench())
+    const described = [...host.querySelectorAll('[data-record] button[aria-label="Details"]')]
+      .map(b => document.getElementById(b.getAttribute('aria-describedby'))?.textContent)
+    expect(described).toEqual(['Best volume', 'Best est. 1RM', 'Heaviest load', 'Most reps in a set'])
+  })
+
+  it('reads a plank by its longest hold', () => {
+    const plank = (ago, ...secs) => workout(ago, [{ id: PLANK, target: { id: PLANK, mode: 'time' }, sets: secs.map(sec => ({ sec, w: 0, done: true })) }])
+    mount(PLANK, [plank(10, 45, 60), plank(3, 50)])
+    expect(texts(chips())).toEqual(['Best set'])
+    expect(ys()).toEqual([60, 50])
+    expect(lastChart().unit).toBe('s')
+    expect(texts(host.querySelectorAll('[data-record] .nm'))).toEqual(['Longest hold'])
+    expect(record('Longest hold').textContent).toContain('60 s')
+  })
+
+  it('reads a push-up that was never loaded by its reps', () => {
+    const pushUps = (ago, ...reps) => workout(ago, [entry(PUSH_UP, reps.map(r => work(0, r)), { bodyweight: true })])
+    mount(PUSH_UP, [pushUps(10, 12, 10), pushUps(3, 15)])
+    expect(texts(chips())).toEqual(['Best set', 'Reps', 'Per set'])
+    expect(ys()).toEqual([12, 15])
+    expect(lastChart().unit).toBe('reps')
+    pick('Reps')
+    expect(ys()).toEqual([22, 15])
+    expect(texts(host.querySelectorAll('[data-record] .nm'))).toEqual(['Most reps in a set'])
+    expect(record('Most reps in a set').textContent).toContain('15 reps')
   })
 
   it('asks for a longer period when fewer than two sessions are in it', () => {
@@ -139,7 +180,7 @@ describe('ExerciseStats', () => {
   it('names the set and the day the best 1RM estimate came from', () => {
     mount(BENCH, longBench())
     pick('Est. 1RM')
-    expect(host.textContent).toContain('Best estimate from 100 kg × 5 on ' + fmtDate(isoAgo(400), true))
+    expect(host.textContent).toContain('Best estimate from 100 kg × 5 on ' + day(isoAgo(400)))
   })
 
   it('keeps the best of the Max sets, which no record shows', () => {

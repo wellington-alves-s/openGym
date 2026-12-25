@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { exOr, isAssisted, isCardio } from '../lib/exercises.js'
 import { exerciseCharts, exerciseRecords } from '../lib/exercise-progress.js'
@@ -6,12 +6,15 @@ import { estimate1RM, best1RM, REP_CAP, formulaOf, FORMULA_NAMES } from '../lib/
 import { rangeOptions, rangeStart } from '../lib/ranges.js'
 import { scaleName } from '../lib/effort.js'
 import { speedLabel, speedUnitOf } from '../lib/speed.js'
-import { fmtDate, fmtNum, fmtVol } from '../lib/format.js'
+import { fmtDateRange, fmtNum, fmtVol } from '../lib/format.js'
 import { t, useLang } from '../lib/i18n.js'
 import Icon from './Icon.jsx'
 import LineChart from './LineChart.jsx'
 import Stepper from './Stepper.jsx'
 import { Segmented } from './ui.jsx'
+
+// A day of the whole history: with its year once that is not the current one.
+const dayText = d => fmtDateRange(d, d, true)
 
 // Estimated 1RM for one exercise (issue #18): what the log already implies, plus a calculator
 // for a set you have not done — so the number is reachable before there is any history.
@@ -25,7 +28,7 @@ export function OneRM({ ex }) {
     <h4 className="sec">{t('Estimated 1RM')}</h4>
     {best && <div className="small" style={{ marginBottom: 8 }}>
       {t('From your log:')} <b className="accent">{fmtNum(best.est)} {st.unit}</b>
-      <span className="dim"> · {t('{0} × {1} on {2}', fmtNum(best.w) + ' ' + st.unit, best.r, fmtDate(best.d, true))}</span>
+      <span className="dim"> · {t('{0} × {1} on {2}', fmtNum(best.w) + ' ' + st.unit, best.r, dayText(best.d))}</span>
     </div>}
     <div className="row cfgrow" style={{ marginBottom: 10 }}>
       <Stepper label={t('Weight ({0})', st.unit)} value={w} step={2.5} onChange={setW} />
@@ -66,15 +69,16 @@ const TOP_RECORD = { weight: 'load', reps: 'reps', sec: 'hold', min: 'speed' }
 
 function PersonalRecords({ records, assisted, valueText }) {
   const [open, setOpen] = useState(null)
+  const id = useId()
   return <>
     <h4 className="sec">{t('Personal records')}</h4>
     {records.map(({ kind, value, d }) => {
       const [title, sentence] = recordText(kind, assisted)
       return <div key={kind} data-record={kind}>
         <div className="row between" style={{ gap: 10, minHeight: 44 }}>
-          <span className="grow"><span className="nm">{title}</span><span className="small dim" style={{ display: 'block' }}>{fmtDate(d, true)}</span></span>
+          <span className="grow"><span className="nm" id={id + kind}>{title}</span><span className="small dim" style={{ display: 'block' }}>{dayText(d)}</span></span>
           <b className="accent">{valueText(kind, value)}</b>
-          <button className="helpbtn" aria-label={t('Details')} aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}><Icon name="info" /></button>
+          <button className="helpbtn" aria-label={t('Details')} aria-describedby={id + kind} aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}><Icon name="info" /></button>
         </div>
         {open === kind && <div className="small dim" style={{ marginBottom: 8 }}>{sentence}</div>}
       </div>
@@ -139,6 +143,7 @@ export default function ExerciseStats({ exId }) {
     reps: () => t('Total reps of your work sets, per workout'),
     sets: () => (sets.metric === 'reps' ? t('Reps in each working set, one line per set number') : t('Estimated 1RM of each working set, one line per set number')),
     max: () => t('Most reps in a Max set per workout'),
+    min: () => t('Minutes per workout'),
     effort: () => t('Average effort per workout'),
     bodyweight: () => (rel.used === 'top' ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')),
   }[on]?.()
@@ -181,7 +186,7 @@ export default function ExerciseStats({ exId }) {
       {sets.hidden > 0 && t('Only the first {0} sets are drawn.', sets.ns.length)}
     </div>}
     {bestEst && <div className="small dim" style={{ marginTop: 4 }}>
-      {t('Best estimate from {0} on {1}. An estimate, not a tested max.', fmtNum(bestEst.w) + ' ' + S.unit + ' × ' + bestEst.r, fmtDate(bestEst.d, true))}
+      {t('Best estimate from {0} on {1}. An estimate, not a tested max.', fmtNum(bestEst.w) + ' ' + S.unit + ' × ' + bestEst.r, dayText(bestEst.d))}
     </div>}
     {on === 'top' && keys.includes('effort') && <div className="small dim" style={{ marginTop: 4 }}>
       {t('A fuller dot means less left in the tank. The same weight at a lower {0} is progress the line alone doesn’t show.', hd)}
