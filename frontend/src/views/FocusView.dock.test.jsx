@@ -211,6 +211,30 @@ describe('holds in the Focus panel', () => {
     expect(document.querySelector('[aria-label="Start set"]').disabled).toBe(true)
   })
 
+  it('logs a hold during the rest with one tap when an earlier one was skipped', () => {
+    mount([hold(3)])
+    tap('Skip set')
+    tap('Complete set')
+    expect(useUI.getState().timer).toBeTruthy()
+    expect(dot()).toBe('Set 3')
+    expect(main().disabled).toBe(false)
+    later(1000)
+    click(main())
+    expect(doneOf()).toEqual([false, true, true])
+  })
+
+  it('a double tap on Skip starts no hold', () => {
+    mount([hold(2)])
+    act(() => useUI.getState().startRest(60, 0))
+    click(dock().querySelector('#timer .skip'))
+    const start = () => dock().querySelector('.focus-dock-line [aria-label="Start set"]')
+    click(start())
+    expect(useUI.getState().work).toBeNull()
+    later(1000)
+    click(start())
+    expect(useUI.getState().work).toBeTruthy()
+  })
+
   it('moves to the other side of a per-side hold, on every pair', () => {
     mount([sidedHold()])
     const seen = []

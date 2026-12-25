@@ -8,10 +8,15 @@ import { TimerBar } from './RestTimer.jsx'
 import { Button } from './ui.jsx'
 import Elapsed from './Elapsed.jsx'
 
-// Start, Complete and Complete set take turns in one place, some of it by a countdown running out.
-// A tap this soon after a change was meant for the button before: it would end the hold it just
-// began, or log the next one.
+// Start, Complete and Complete set take turns in one place, and so do Skip, Cancel and Start on the
+// line above, some of it by a countdown running out. A tap this soon after a change was meant for
+// the button before: it would end the hold it just began, log the next one, or start one unseen.
 const SETTLE_MS = 700
+const useSettled = key => {
+  const shown = useRef({ key, at: 0 })
+  if (shown.current.key !== key) shown.current = { key, at: Date.now() }
+  return run => () => { if (Date.now() - shown.current.at >= SETTLE_MS) run() }
+}
 
 /**
  * The Focus layout's panel: the timer line, and under it the button that logs the set. In the body,
@@ -31,10 +36,9 @@ export default function FocusDock({ workAt, allDone, editing, isHold, setNo, set
   const canHold = isHold && !editing
   const action = phase === 'hold' ? 'hold'
     : allDone && !editing ? 'end'
-    : phase === 'rest' && canHold ? 'start' : 'complete'
-  const shown = useRef({ action, at: 0 })
-  if (shown.current.action !== action) shown.current = { action, at: Date.now() }
-  const settled = run => () => { if (Date.now() - shown.current.at >= SETTLE_MS) run() }
+    : phase === 'rest' && canHold && !locked ? 'start' : 'complete'
+  const settled = useSettled(action)
+  const settledLine = useSettled(phase)
 
   const start = { icon: 'play', 'aria-label': t('Start set'), disabled: done || locked, children: t('Start') }
   const button = {
@@ -49,7 +53,7 @@ export default function FocusDock({ workAt, allDone, editing, isHold, setNo, set
     {phase === 'hold' || phase === 'rest' || phase === 'prep' ? <TimerBar hideDone /> : <div className="focus-dock-line">
       {phase === 'work' && <strong className="focus-dock-clock"><Elapsed start={workAt} /></strong>}
       <span>{phase === 'end' ? t('Workout done') : phase === 'work' ? t('Do the set') : t('Set {0} of {1}', setNo, setCount)}</span>
-      {phase === 'idle' && canHold && <Button size="sm" variant="tinted" {...start} onClick={onStart} />}
+      {phase === 'idle' && canHold && <Button size="sm" variant="tinted" {...start} onClick={settledLine(onStart)} />}
     </div>}
     <div className="focus-dock-row">
       <Button className="focus-dock-prev" icon="chevronLeft" aria-label={prevLabel} disabled={!onPrev} onClick={onPrev} />
