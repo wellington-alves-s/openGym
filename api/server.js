@@ -2995,7 +2995,7 @@ const routes = {
     PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
     putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
     requireAdmin, requireOwner, isAdmin, removeAccount,
-    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => MEDIA.file(uid, hash)
+    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null)
   }) : {}),
 
   /* ---------- photos & videos ---------- */

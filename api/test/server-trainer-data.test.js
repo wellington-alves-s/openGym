@@ -22,10 +22,11 @@ const USERS = [
   student('stud0001'),
   student('stud0002', { disabled: true }),
   student('stud0003'),
+  user('coachNEW', 'Coach New', { role: 'trainer', trainerStatus: 'pending' }),
   user('gone0001', 'Gone', { role: 'student' })
 ];
 
-const PHOTO = M.jpeg(64), CLIP = M.jpeg(96), LOOSE = M.jpeg(128);
+const PHOTO = M.jpeg(64), CLIP = M.jpeg(96), LOOSE = M.jpeg(128), POSTER = M.jpeg(160), OTHER = M.jpeg(192);
 const ref = bytes => ({ kind: 'image', hash: M.sha(bytes), mime: 'image/jpeg', size: bytes.length, width: 1, height: 1, at: 1 });
 const workout = (id, ago, extra = {}) => ({ id, d: day(ago), start: NOW - ago * DAY, end: NOW - ago * DAY + 3600000, name: 'Legs', entries: [{ id: 'back_squat', sets: [{ w: 100, r: 5, done: true }] }], ...extra });
 const msg = (text, ago) => ({ toTrainer: { text, at: NOW - ago * DAY } });
@@ -36,7 +37,7 @@ const STATE = {
     workout('w-ancient', 200),
     workout('w-before', 100, msg('written before the link', 1)),
     workout('w-old-msg', 9, msg('older than a week', 8)),
-    workout('w-new', 1, { ...msg('knee felt fine', 1), note: 'SECRET NOTE', media: [ref(CLIP)] })
+    workout('w-new', 1, { ...msg('knee felt fine', 1), note: 'SECRET NOTE', media: [{ ...ref(CLIP), poster: ref(POSTER) }] })
   ],
   bodyweight: [{ d: day(1), w: 80 }],
   dayNotes: { [day(1)]: { text: 'SECRET DAY' } },
@@ -72,7 +73,8 @@ const FILES = {
   'state-stud0002.json': JSON.stringify(STATE),
   [`uploads/stud0001/${M.sha(PHOTO)}.jpg`]: PHOTO,
   [`uploads/stud0001/${M.sha(CLIP)}.jpg`]: CLIP,
-  [`uploads/stud0001/${M.sha(LOOSE)}.jpg`]: LOOSE
+  [`uploads/stud0001/${M.sha(LOOSE)}.jpg`]: LOOSE,
+  [`uploads/stud0001/${M.sha(POSTER)}.jpg`]: POSTER
 };
 const ON = { env: { TRAINER_MODE: '1' }, users: USERS, files: FILES };
 const NOT_FOUND = { error: 'not found' };
@@ -102,6 +104,14 @@ test('data and media: a stranger, a hostile id and a disabled student are 404, a
     }
   }
   for (const p of paths('stud0001')) assert.equal((await s.call(p)).status, 401, p);
+});
+
+test('a trainer waiting for approval is told so on the three routes', async t => {
+  const s = await startServer(t, ON);
+  for (const p of ['/api/trainer/students/stud0001/data', `/api/trainer/students/stud0001/media/${M.sha(PHOTO)}`, '/api/trainer/engagement']) {
+    const r = await s.call(p, { as: 'coachNEW' });
+    assert.deepEqual([r.status, r.body.code], [403, 'trainer-pending'], p);
+  }
 });
 
 test('data carries no note, says what is shared, and follows the consent of the moment', async t => {
@@ -144,7 +154,12 @@ test('a state file that cannot be read is a 500 on data and media, never an empt
 });
 
 test('media: only what the projection references, only while photos are shared', async t => {
-  const s = await startServer(t, ON);
+  // A second student of the same trainer, with a photo of their own.
+  const s = await startServer(t, { ...ON, files: {
+    ...FILES,
+    'state-stud0003.json': JSON.stringify({ unit: 'kg', dayPhotos: { [M.sha(OTHER)]: { d: day(1), m: ref(OTHER) } } }),
+    [`uploads/stud0003/${M.sha(OTHER)}.jpg`]: OTHER
+  } });
   const ok = await mediaOf(s, PHOTO);
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.bytes, PHOTO);
@@ -152,7 +167,10 @@ test('media: only what the projection references, only while photos are shared',
   assert.equal(ok.headers.get('content-type'), 'image/jpeg');
   assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
   assert.equal((await mediaOf(s, CLIP)).status, 200);
+  assert.deepEqual((await mediaOf(s, POSTER)).bytes, POSTER);
   assert.equal((await mediaOf(s, LOOSE)).status, 404);   // on disk, referenced by nothing
+  assert.equal((await mediaOf(s, OTHER, 'stud0003')).status, 200);
+  assert.equal((await mediaOf(s, OTHER)).status, 404);   // the other student's file
   assert.doesNotMatch(audit(s), /student\.data/);
 
   // Consent given to the older text: progress photos go, workout media does not.
@@ -167,6 +185,12 @@ test('media: only what the projection references, only while photos are shared',
   await consent(s, { photos: false });
   assert.equal((await mediaOf(s, PHOTO)).status, 404);
   assert.equal((await mediaOf(s, CLIP)).status, 404);
+});
+
+test('media: with MEDIA_UPLOADS=0 a stored file is as missing for the trainer as for its owner', async t => {
+  const s = await startServer(t, { ...ON, env: { ...ON.env, MEDIA_UPLOADS: '0' } });
+  const r = await s.call(`/api/trainer/students/stud0001/media/${M.sha(PHOTO)}`, { as: 'coachAAA' });
+  assert.deepEqual([r.status, r.body], [404, NOT_FOUND]);
 });
 
 test('GET /api/me of a linked student carries since', async t => {
@@ -226,6 +250,13 @@ test('consent keeps the version of the text accepted, and reads 0 before any', a
   assert.equal(await read(), 2);
   await consent(s, { text: 1.5 });
   assert.equal(await read(), 2);
+  for (const text of [0, -1]) {
+    await consent(s, { text });
+    assert.equal(await read(), 2, `text ${text}`);
+  }
+  // A number from the future accepts no future text.
+  await consent(s, { text: 999 });
+  assert.equal(await read(), 2);
 });
 
 test('a join stores the version of the text when the body sends it, by password or passkey', async t => {
@@ -233,7 +264,7 @@ test('a join stores the version of the text when the body sends it, by password 
   const code = async name => (await s.call('/api/trainer/students', { method: 'POST', as: 'coachAAA', body: { name } })).body.code;
   const stored = id => s.db().users.find(u => u.id === id).consent.text;
 
-  const pw = await s.call(`/api/join/${await code('Rita')}/password`, { method: 'POST', body: { password: 'correct horse battery staple', consent: { measures: true, text: 2 } } });
+  const pw = await s.call(`/api/join/${await code('Rita')}/password`, { method: 'POST', body: { password: 'correct horse battery staple', consent: { measures: true, text: 999 } } });
   assert.equal(pw.status, 200);
   assert.equal(stored(pw.body.user.id), 2);
 

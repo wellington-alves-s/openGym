@@ -3343,6 +3343,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ------------------------------------------------------------------ trainer mode
+  # Every route below exists only on an instance started with TRAINER_MODE=1.
   /api/trainer/students/{id}/data:
     parameters:
       - name: id
@@ -3512,7 +3513,6 @@ paths:
               example: { error: "waiting for approval", code: "trainer-pending" }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
-  # Every route below exists only on an instance started with TRAINER_MODE=1.
   /api/trainer/students:
     get:
       tags: [trainer]
@@ -5014,7 +5014,7 @@ components:
         measures: { type: boolean, description: Body measurements. }
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
-        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number is ignored. From 2 on, sex, birth date, height and the media of workouts and exercises go too.' }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too.' }
 
     StudentConsent:
       type: object

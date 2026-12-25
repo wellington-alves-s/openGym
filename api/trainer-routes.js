@@ -13,7 +13,7 @@ import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detac
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile } from './trainer-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
-import { sharesOf, projectState, projectionHashes, trainingDigest, messagesOf } from './student-projection.js';
+import { CONSENT_TEXT, sharesOf, projectState, projectionHashes, trainingDigest, messagesOf } from './student-projection.js';
 
 const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)(\/invite|\/unlink|\/data|\/media\/([0-9a-f]{64})|\/rx(?:\/draft|\/publish|\/restore|\/versions\/(\d{1,9}))?)?$/;
 const MODEL_PATH = /^\/api\/trainer\/models\/([^/]+)$/;
@@ -80,8 +80,9 @@ const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone ||
 const SHARES = ['workouts', 'measures', 'photos', 'diet'];
 // Only a real `true` is a yes: anything else, a missing consent included, is a no.
 const consentOf = c => ({ measures: c?.measures === true, photos: c?.photos === true, diet: c?.diet === true });
-// The version of the consent text that was accepted: a whole number, else not there.
-const textOf = v => (Number.isInteger(v) ? { text: v } : {});
+// The version of the consent text that was accepted: from 1 on, never past the current one (which
+// would accept every future text). Anything else was not sent.
+const textOf = v => (Number.isInteger(v) && v >= 1 ? { text: Math.min(v, CONSENT_TEXT) } : {});
 
 const DAY = 86400000;
 const TRAINED_DAYS = 90, MESSAGE_DAYS = 7;
