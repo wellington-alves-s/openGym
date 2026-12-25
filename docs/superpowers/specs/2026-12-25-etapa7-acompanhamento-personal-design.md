@@ -73,7 +73,7 @@ Dieta não tem dado nesta etapa. A resposta diz quais autorizações estão liga
 O recado só sai para treinos a partir da data do vínculo, para um personal não ler o que foi escrito em
 treinos anteriores a ele.
 
-**Painel de administrador (a confirmar).** Hoje ele entrega a qualquer administrador os treinos, com as
+**Painel de administrador.** Hoje ele entrega a qualquer administrador os treinos, com as
 notas, e o peso de qualquer conta, e o personal costuma ser o dono do servidor. Para conta de aluno,
 vinculada ou não, nem a lista (`GET /api/admin/users`) nem o detalhe (`GET /api/admin/user`) enviam dado de
 treino ou de peso: quantidade de treinos, último treino, treino em andamento, treinos, peso e rotinas. O
@@ -216,7 +216,7 @@ A tela de convite e "Meu personal" passam a dizer:
 - Medidas inclui sexo, nascimento e altura;
 - Fotos inclui fotos e vídeos dos treinos.
 
-**Quem já tinha consentido (a confirmar).** Os interruptores ligados antes deste texto valeram para algo
+**Quem já tinha consentido.** Os interruptores ligados antes deste texto valeram para algo
 mais estreito. O consentimento passa a guardar a versão do texto aceito. Enquanto o aluno não confirmar o
 texto novo (um cartão em "Meu personal"), sexo, nascimento, altura e a mídia de treinos e de exercícios
 não saem; medidas e fotos de progresso seguem o interruptor. Convite aceito com o texto novo já conta como
