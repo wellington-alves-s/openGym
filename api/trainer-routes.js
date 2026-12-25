@@ -10,14 +10,15 @@
  * all get the same 404. */
 import crypto from 'node:crypto';
 import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detachStudentsOf } from './trainer-access.js';
-import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile } from './trainer-store.js';
+import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile, readNotes, writeNotes } from './trainer-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
 import { CONSENT_TEXT, sharesOf, projectState, projectionHashes, trainingDigest, messagesOf } from './student-projection.js';
 
-const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)(\/invite|\/unlink|\/data|\/media\/([0-9a-f]{64})|\/rx(?:\/draft|\/publish|\/restore|\/versions\/(\d{1,9}))?)?$/;
+const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)(\/invite|\/unlink|\/data|\/notes|\/media\/([0-9a-f]{64})|\/rx(?:\/draft|\/publish|\/restore|\/versions\/(\d{1,9}))?)?$/;
 const MODEL_PATH = /^\/api\/trainer\/models\/([^/]+)$/;
 const MAX_MODELS = 100;
+const MAX_NOTES = 4000;
 const JOIN_PATH = /^\/api\/join\/([^/]+)(\/password|\/options|\/verify)?$/;
 
 // The route key for a per-student path, or null. Sets req.studentId to the segment as sent.
@@ -74,7 +75,7 @@ export function detachTrainer(ctx, trainerId) {
 }
 
 const NOT_FOUND = { error: 'not found' };   // the dispatcher's own, so a refusal looks like no route
-const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone || null, created: r.created, linkedAt: r.linkedAt || null });
+const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone || null, created: r.created, linkedAt: r.linkedAt || null, inactive: r.inactive === true });
 
 // What a trainer lets a student share; workouts always, the rest by the student's consent.
 const SHARES = ['workouts', 'measures', 'photos', 'diet'];
@@ -346,6 +347,53 @@ export function trainerRoutes({
       json(res, 200, { ok: true });
     },
 
+    /* ---------- the trainer's own bookkeeping: any record, joined or not ---------- */
+    'PUT /api/trainer/students/{id}': async (req, res) => {
+      const body = await readBody(req);
+      const g = trainerAndStudent(req, res); if (!g) return;
+      const { phone, inactive } = body;
+      if (phone !== undefined && typeof phone !== 'string') return json(res, 400, { error: 'phone must be text', code: 'bad-phone' });
+      if (inactive !== undefined && typeof inactive !== 'boolean') return json(res, 400, { error: 'inactive must be true or false', code: 'bad-inactive' });
+      const next = { ...g.rec };
+      if (phone !== undefined) next.phone = phone.trim().slice(0, 30);
+      if (inactive !== undefined) next.inactive = inactive;
+      json(res, 200, { student: view(writeStudent(DATA, g.trainer.id, next)) });
+    },
+
+    // Private to the trainer: no student, admin or export route reads these.
+    'GET /api/trainer/students/{id}/notes': async (req, res) => {
+      const g = trainerAndStudent(req, res); if (!g) return;
+      const { text: notes, _rev } = readNotes(DATA, g.trainer.id, g.rec.id);
+      json(res, 200, { text: notes, _rev });
+    },
+
+    'PUT /api/trainer/students/{id}/notes': async (req, res) => {
+      const body = await readBody(req);
+      const g = trainerAndStudent(req, res); if (!g) return;
+      if (!Number.isInteger(body._rev)) return json(res, 400, { error: '_rev must be a whole number', code: 'bad-rev' });
+      if (typeof body.text !== 'string') return json(res, 400, { error: 'text must be text', code: 'bad-notes' });
+      const cur = readNotes(DATA, g.trainer.id, g.rec.id);
+      if (body._rev !== cur._rev) return json(res, 409, { error: 'the notes changed elsewhere', code: 'conflict', notes: { text: cur.text, _rev: cur._rev } });
+      const { text: notes, _rev } = writeNotes(DATA, g.trainer.id, g.rec.id, body.text.slice(0, MAX_NOTES));
+      json(res, 200, { text: notes, _rev });
+    },
+
+    // The number the trainer publishes to their students; `phone`, from sign-up, is never sent to one.
+    'GET /api/trainer/me': async (req, res) => {
+      const trainer = trainerGuard(req, res); if (!trainer) return;
+      json(res, 200, { whatsapp: trainer.whatsapp || null });
+    },
+
+    'PUT /api/trainer/me': async (req, res) => {
+      const body = await readBody(req);
+      const trainer = trainerGuard(req, res); if (!trainer) return;
+      if (typeof body.whatsapp !== 'string') return json(res, 400, { error: 'whatsapp must be text', code: 'bad-phone' });
+      const whatsapp = body.whatsapp.trim().slice(0, 30);
+      if (whatsapp) trainer.whatsapp = whatsapp; else delete trainer.whatsapp;
+      saveDb();
+      json(res, 200, { whatsapp: whatsapp || null });
+    },
+
     /* ---------- the prescription ----------
        Answers carry rxView, never the version bundles: the stored document can reach several MB. */
     'GET /api/trainer/students/{id}/rx': async (req, res) => {
@@ -480,7 +528,7 @@ export function trainerRoutes({
       const trainer = db.users.find(u => u.id === me.trainerId);
       const ok = isApprovedTrainer(trainer);
       json(res, 200, {
-        trainer: ok ? { name: trainer.name } : null,
+        trainer: ok ? { name: trainer.name, ...(trainer.whatsapp ? { whatsapp: trainer.whatsapp } : {}) } : null,
         since: ok ? readStudent(DATA, trainer.id, me.id)?.linkedAt || null : null,
         consent: { ...consentOf(me.consent), text: me.consent?.text || 0, at: me.consent?.at || null }
       });
@@ -557,7 +605,7 @@ export function trainerRoutes({
       if (body.on && isStudent(u)) return json(res, 400, { error: 'a student cannot be a trainer', code: 'student' });
       if (!body.on && u.role !== 'trainer') return json(res, 400, { error: 'this account is not a trainer', code: 'not-trainer' });
       if (body.on) { u.role = 'trainer'; u.trainerStatus = 'approved'; }
-      else { delete u.role; delete u.trainerStatus; delete u.phone; detachTrainer(ctx, u.id); }
+      else { delete u.role; delete u.trainerStatus; delete u.phone; delete u.whatsapp; detachTrainer(ctx, u.id); }
       saveDb();
       audit(req, 'trainer.mode', { user: owner, target: u, msg: body.on ? 'on' : 'off' });
       json(res, 200, { ok: true, id: u.id, role: u.role || null });

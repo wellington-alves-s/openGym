@@ -11,6 +11,20 @@ export const createStudent = ({ name, phone, email }) => send('POST', '/api/trai
 export const newInvite = async id => (await send('POST', `/api/trainer/students/${seg(id)}/invite`)).code
 export const removeStudent = id => send('DELETE', `/api/trainer/students/${seg(id)}`)
 export const unlinkStudent = id => send('POST', `/api/trainer/students/${seg(id)}/unlink`)
+export const updateStudent = (id, patch) => send('PUT', `/api/trainer/students/${seg(id)}`, patch)   // { phone?, inactive? } → { student }
+
+// Following a student: what they share, read only, and who is training.
+export const getStudentData = id => api(`/api/trainer/students/${seg(id)}/data`)   // → { data, shares, linkedAt, versions }
+export const studentMediaPath = (id, hash) => `/api/trainer/students/${seg(id)}/media/${seg(hash)}`
+export const getEngagement = () => api('/api/trainer/engagement')   // → { students }
+
+// The trainer's private notes on a student. A stale _rev rejects with 409 and `data.notes`.
+export const getNotes = id => api(`/api/trainer/students/${seg(id)}/notes`)   // → { text, _rev }
+export const saveNotes = (id, text, rev) => send('PUT', `/api/trainer/students/${seg(id)}/notes`, { text, _rev: rev })   // → { text, _rev }
+
+// The WhatsApp number the trainer's students are given.
+export const getTrainerProfile = () => api('/api/trainer/me')   // → { whatsapp }
+export const saveTrainerProfile = patch => send('PUT', '/api/trainer/me', patch)   // → { whatsapp }
 
 // A student's prescribed plan: a draft program and its published versions. Each change carries the
 // _rev it last saw; a stale one rejects with status 409 and the current plan on `data.rx`.

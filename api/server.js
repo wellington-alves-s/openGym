@@ -18,7 +18,7 @@ import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
 import { isApprovedTrainer, isStudent, purgeStalePendingTrainers } from './trainer-access.js';
-import { removeTrainerDir, readStudent } from './trainer-store.js';
+import { removeTrainerDir, removeNotesEverywhere, readStudent } from './trainer-store.js';
 import { startCadence } from './coach/cadence.js';
 import { startWarmup } from './coach/warmup.js';
 import { dayReminderPush, nudgePush, restTimerPush, testPush } from './push-messages.js';
@@ -1475,6 +1475,8 @@ function removeAccount(u) {
     try { unlinkStudent({ db, DATA, saveDb }, u.trainerId, u.id); }
     catch (e) { console.error('trainer: could not mark the record of a deleted student unlinked:', e.code || e.message); }
   }
+  // What trainers wrote about them goes too, whether still linked or long unlinked.
+  try { removeNotesEverywhere(DATA, u.id); } catch (e) { console.error('trainer: could not remove the notes on', u.id, e.message); }
   // A deleted trainer takes their records (names, phones, e-mails they typed) with them.
   if (u.role === 'trainer') {
     detachTrainer({ db, DATA, saveDb }, u.id);

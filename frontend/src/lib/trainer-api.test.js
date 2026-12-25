@@ -49,6 +49,36 @@ describe('trainer side', () => {
   })
 })
 
+describe('following a student', () => {
+  it('reads the data copy, the engagement and the notes, and names a media path', async () => {
+    await t.getStudentData('a/b')
+    expect(lastCall()[0]).toBe('/api/trainer/students/a%2Fb/data')
+    await t.getEngagement()
+    expect(lastCall()[0]).toBe('/api/trainer/engagement')
+    await t.getNotes('s1')
+    expect(lastCall()[0]).toBe('/api/trainer/students/s1/notes')
+    expect(t.studentMediaPath('a/b', 'ff00')).toBe('/api/trainer/students/a%2Fb/media/ff00')
+  })
+
+  it('saves the notes, the student and the trainer profile', async () => {
+    await t.saveNotes('s1', 'bad knee', 2)
+    expect(lastCall()[0]).toBe('/api/trainer/students/s1/notes')
+    expect(lastCall()[1].method).toBe('PUT')
+    expect(sent()).toEqual({ text: 'bad knee', _rev: 2 })
+    await t.updateStudent('s1', { inactive: true })
+    expect(lastCall()[0]).toBe('/api/trainer/students/s1')
+    expect(lastCall()[1].method).toBe('PUT')
+    expect(sent()).toEqual({ inactive: true })
+    await t.getTrainerProfile()
+    expect(lastCall()[0]).toBe('/api/trainer/me')
+    expect(lastCall()[1]?.method || 'GET').toBe('GET')
+    await t.saveTrainerProfile({ whatsapp: '123' })
+    expect(lastCall()[0]).toBe('/api/trainer/me')
+    expect(lastCall()[1].method).toBe('PUT')
+    expect(sent()).toEqual({ whatsapp: '123' })
+  })
+})
+
 describe('joining as a student', () => {
   it('asks what an invite is for', async () => {
     api.mockResolvedValueOnce({ trainerName: 'Di', studentName: 'Bo', shares: ['workouts'] })

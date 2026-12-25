@@ -40,7 +40,7 @@ test('a trainer adds a student and sees it listed; the code is in the answer onl
   const list = await s.call('/api/trainer/students', { as: 'coachAAA' });
   assert.equal(list.status, 200);
   assert.deepEqual(list.body.students.map(x => [x.id, x.name, x.status]), [[st.id, 'Rita', 'invited']]);
-  assert.deepEqual(Object.keys(list.body.students[0]).sort(), ['created', 'id', 'linkedAt', 'name', 'phone', 'status']);
+  assert.deepEqual(Object.keys(list.body.students[0]).sort(), ['created', 'id', 'inactive', 'linkedAt', 'name', 'phone', 'status']);
 
   // The other trainer sees none of it.
   assert.deepEqual((await s.call('/api/trainer/students', { as: 'coachBBB' })).body, { students: [] });

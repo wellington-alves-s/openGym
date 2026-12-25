@@ -3518,6 +3518,57 @@ paths:
               example: { error: "waiting for approval", code: "trainer-pending" }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/trainer/me:
+    get:
+      tags: [trainer]
+      operationId: trainerProfile
+      summary: 'Trainer: the WhatsApp number my students are given'
+      description: |
+        `null` until one is saved. The phone given at sign-up is a different field and no
+        student ever sees it. Approved trainers only.
+      responses:
+        '200':
+          description: The number.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainerProfile' }
+              example: { whatsapp: "+55 11 91234-5678" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    put:
+      tags: [trainer]
+      operationId: trainerProfileSave
+      summary: 'Trainer: set the WhatsApp number my students are given'
+      description: |
+        Trimmed and cut to 30 characters; an empty string removes it. Linked students see
+        it in `GET /api/student/trainer`. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [whatsapp]
+              properties:
+                whatsapp: { type: string }
+            example: { whatsapp: "+55 11 91234-5678" }
+      responses:
+        '200':
+          description: What is now on record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainerProfile' }
+        '400':
+          description: '`bad-phone`: `whatsapp` is missing or not a string.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "whatsapp must be text", code: "bad-phone" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/trainer/students:
     get:
       tags: [trainer]
@@ -3596,6 +3647,42 @@ paths:
         required: true
         description: The student id from `GET /api/trainer/students`.
         schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerStudentUpdate
+      summary: 'Trainer: change a student''s phone or mark them inactive'
+      description: |
+        Changes the trainer's own record only, whatever its status; a field left out stays
+        as it is. `inactive` is the trainer's bookkeeping: the link, the plan and what the
+        trainer can read do not change, and the student is not told. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string, description: 'Trimmed and cut to 30 characters; empty removes it.' }
+                inactive: { type: boolean }
+            example: { phone: "+55 11 91234-5678", inactive: false }
+      responses:
+        '200':
+          description: The record as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/TrainerStudent' }
+        '400':
+          description: '`bad-phone`: `phone` is not a string. `bad-inactive`: `inactive` is not a boolean.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "inactive must be true or false", code: "bad-inactive" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
     delete:
       tags: [trainer]
       operationId: trainerStudentRemove
@@ -3618,6 +3705,70 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: "unlink this student instead", code: "use-unlink" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/notes:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: trainerStudentNotes
+      summary: 'Trainer: read my private notes on a student'
+      description: |
+        Free text only this trainer sees: no student route, export or admin route returns
+        it. It stays after the link ends and goes when the student's account is deleted.
+        Approved trainers only.
+      responses:
+        '200':
+          description: The text, empty with `_rev` 0 when there is none.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainerNotes' }
+              example: { text: "Bad left knee.", _rev: 3 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    put:
+      tags: [trainer]
+      operationId: trainerStudentNotesSave
+      summary: 'Trainer: save my private notes on a student'
+      description: |
+        `_rev` is the one last read, so two tabs cannot write over each other. The text is
+        cut to 4000 characters. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrainerNotes' }
+      responses:
+        '200':
+          description: The text as saved and its new `_rev`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainerNotes' }
+        '400':
+          description: '`bad-rev`: `_rev` is not a whole number. `bad-notes`: `text` is not a string.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "_rev must be a whole number", code: "bad-rev" }
+        '409':
+          description: '`conflict`: the notes changed since `_rev`; the current ones are in `notes`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string }
+                  notes: { $ref: '#/components/schemas/TrainerNotes' }
+              example: { error: "the notes changed elsewhere", code: "conflict", notes: { text: "Bad left knee.", _rev: 3 } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TrainerPending' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
@@ -4363,6 +4514,7 @@ paths:
                       - type: object
                         properties:
                           name: { type: string }
+                          whatsapp: { type: string, description: 'Only when the trainer saved one (`PUT /api/trainer/me`).' }
                       - type: 'null'
                   since: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch.' }
                   consent: { $ref: '#/components/schemas/StudentConsent' }
@@ -4595,7 +4747,7 @@ paths:
       description: >-
         Owner only (403 for any other admin). On: the account, the owner's own included,
         becomes an approved trainer (a pending one is approved). Off: the role goes and
-        so does the phone number, and the trainer's students lose the link, as when a
+        so do the phone and WhatsApp numbers, and the trainer's students lose the link, as when a
         trainer is deleted; their accounts and data stay. Exists only with
         `TRAINER_MODE=1`.
       requestBody:
@@ -5009,6 +5161,19 @@ components:
         phone: { oneOf: [{ type: string }, { type: 'null' }] }
         created: { type: integer, description: Ms since epoch. }
         linkedAt: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch; `null` before.' }
+        inactive: { type: boolean, description: The trainer set this student aside. }
+
+    TrainerProfile:
+      type: object
+      properties:
+        whatsapp: { oneOf: [{ type: string }, { type: 'null' }] }
+
+    TrainerNotes:
+      type: object
+      required: [text, _rev]
+      properties:
+        text: { type: string, maxLength: 4000 }
+        _rev: { type: integer, description: 0 while nothing has been saved. }
 
     StudentConsentInput:
       type: object

@@ -94,9 +94,40 @@ export function writeProfile(dir, trainerId, profile) {
   return profile;
 }
 
+// The trainer's private notes on a student, `<dir>/trainers/<trainerId>/notes/<studentId>.json`.
+const notesFile = (dir, trainerId, studentId) => path.join(dir, 'trainers', trainerId, 'notes', studentId + '.json');
+
+// Empty when there is none. Any other failure throws, as for the profile: read as empty, the next
+// save would write over the notes.
+export function readNotes(dir, trainerId, studentId) {
+  const none = { text: '', updated: null, _rev: 0 };
+  if (!validId(trainerId) || !validId(studentId)) return none;
+  try { return JSON.parse(fs.readFileSync(notesFile(dir, trainerId, studentId), 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return none; throw e; }
+}
+
+export function writeNotes(dir, trainerId, studentId, text) {
+  if (!validId(trainerId) || !validId(studentId)) throw new Error('bad-id');
+  const next = { text, updated: Date.now(), _rev: readNotes(dir, trainerId, studentId)._rev + 1 };
+  const file = notesFile(dir, trainerId, studentId);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  atomicWrite(file, JSON.stringify(next), 0o600);
+  return next;
+}
+
+// What every trainer wrote about one student, for when that account is deleted.
+export function removeNotesEverywhere(dir, studentId) {
+  if (!validId(studentId)) return;
+  let trainers;
+  try { trainers = fs.readdirSync(path.join(dir, 'trainers')); }
+  catch (e) { if (e.code === 'ENOENT') return; throw e; }
+  for (const t of trainers) if (validId(t)) fs.rmSync(notesFile(dir, t, studentId), { force: true });
+}
+
 export function removeStudent(dir, trainerId, studentId) {
   if (!validId(trainerId) || !validId(studentId)) return false;
   removeRx(dir, trainerId, studentId);
+  fs.rmSync(notesFile(dir, trainerId, studentId), { force: true });
   try { fs.unlinkSync(path.join(studentsDir(dir, trainerId), studentId + '.json')); return true; }
   catch { return false; }
 }
