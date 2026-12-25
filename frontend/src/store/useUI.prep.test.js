@@ -176,6 +176,12 @@ describe('when a rest began', () => {
     localStorage.setItem(REST_KEY, JSON.stringify({ endsAt, total: 90, forIdx: 1, paused: false, left: 50 }))
     restoreRest()
     expect(ui().timer.startedAt).toBe(endsAt - 90_000)
+
+    // held from the Android notification, which sends no end: now, not 1969
+    useUI.setState({ timer: null })
+    localStorage.setItem(REST_KEY, JSON.stringify({ endsAt: 0, total: 90, forIdx: 1, paused: true, left: 33 }))
+    restoreRest()
+    expect(ui().timer).toMatchObject({ left: 33, paused: true, startedAt: Date.now() })
   })
 
   it('backdateRest moves it and leaves the countdown as it is, kept across a reload', () => {

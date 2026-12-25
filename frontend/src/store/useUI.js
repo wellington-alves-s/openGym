@@ -525,8 +525,8 @@ export function restoreRest(now = Date.now()) {
   const total = Math.round(Number(saved.total))
   const known = useStore.getState().S?.active && total > 0
   const ok = known && (saved.paused ? saved.left > 0 : saved.endsAt > now)
-  // No `startedAt`: saved by an older version.
-  const base = { total, startedAt: saved.startedAt ?? saved.endsAt - total * 1000, forIdx: saved.forIdx ?? undefined, ...(saved.forSet != null ? { forSet: saved.forSet } : {}), ...kindOf(saved.kind) }
+  // No `startedAt`: saved by an older version. A rest held from the Android notification has no end (0).
+  const base = { total, startedAt: saved.startedAt ?? (saved.endsAt > 0 ? saved.endsAt - total * 1000 : now), forIdx: saved.forIdx ?? undefined, ...(saved.forSet != null ? { forSet: saved.forSet } : {}), ...kindOf(saved.kind) }
   if (!ok) {
     if (known && !saved.paused && saved.endsAt > 0) useUI.setState({ restOver: overOf(base, saved.endsAt) })
     try { ss.removeItem(REST_KEY) } catch { /* nothing to drop */ }
