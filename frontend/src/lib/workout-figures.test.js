@@ -110,6 +110,13 @@ describe('liveRecord and trainedFatigue', () => {
     expect(rec.entries[1].muscleSnapshot).toBeUndefined()
     registerCustom([])
   })
+
+  it('keeps the stored snapshot of an exercise the catalogue no longer knows, as the editor saves it', () => {
+    const muscleSnapshot = { bp: 'chest', tg: 'pectorals' }
+    const rec = liveRecord(session([lifted({ id: 'c-deleted', muscleSnapshot })]), NOW)
+    expect(rec.entries[0].muscleSnapshot).toEqual(muscleSnapshot)
+    expect(trainedFatigue([rec], rec, NOW, opts).map(f => f.muscle)).toContain('chest')
+  })
 })
 
 describe('historyWithout', () => {

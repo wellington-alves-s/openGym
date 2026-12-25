@@ -11,11 +11,12 @@ import { keyOf } from './session-edit.js'
 const STRENGTH_MET = 3.5
 const CARDIO_MET = 5.5
 
+/** An entry's muscles to store: the custom exercise's, else the ones it already carries (a saved
+ * workout being edited, whose custom exercise may be deleted by now). */
+export const snapshotFor = e => isCustomEx(EXIDX[e.id]) ? exerciseMuscleSnapshot(EXIDX[e.id]) : e.muscleSnapshot || null
+
 /** The running session as the record finishing it at `now` would save. */
-export const liveRecord = (A, now) => buildCompletedWorkout(A, {
-  end: now,
-  snapshotFor: e => isCustomEx(EXIDX[e.id]) ? exerciseMuscleSnapshot(EXIDX[e.id]) : null,
-})
+export const liveRecord = (A, now) => buildCompletedWorkout(A, { end: now, snapshotFor })
 
 /** Set units as the workout header counts them: a per-side set is two. */
 export function progressOf(entries) {
