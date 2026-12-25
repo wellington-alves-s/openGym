@@ -93,7 +93,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   return <>
     {/* In a sheet the field stays on top and stands on the keyboard (.picker-search, index.css). */}
     {onPick ? <div className="picker-search">{searchRow}</div> : searchRow}
-    {profile && <div className="small dim row" style={{ margin: '-4px 2px 10px', gap: 6, alignItems: 'center' }}>
+    {profile && <div className="small dim row" style={{ margin: (onPick ? '0' : '-4px') + ' 2px 10px', gap: 6, alignItems: 'center' }}>
       <Icon name="kettlebell" style={{ fontSize: 13 }} />
       {showAll ? t('Showing all equipment') : t('Showing what you have in "{0}"', profile.name)}
       <button className="chip nocap" style={{ marginInlineStart: 'auto', padding: '3px 10px', fontSize: 12 }} onClick={() => { setShowAll(v => !v); setEq([]); setShown(40) }}>

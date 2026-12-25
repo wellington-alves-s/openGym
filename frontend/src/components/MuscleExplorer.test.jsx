@@ -71,6 +71,15 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
 
+describe('MuscleExplorer equipment row', () => {
+  it('stays clear of the search that sticks to the top of the picker', async () => {
+    mocks.S = { ...mocks.S, equipProfiles: [{ id: 'g', name: 'Home', equipment: ['dumbbell'] }], activeEquipId: 'g', equipFilterOn: true }
+    const top = host => parseFloat(btn(host, 'Show all equipment').parentElement.style.marginTop)
+    expect(top(await render({ onPick: () => {} }))).toBeGreaterThanOrEqual(0)
+    expect(top(await render())).toBe(-4)
+  })
+})
+
 describe('MuscleExplorer body-part chips keep the equipment filter', () => {
   // Biceps has dumbbell exercises under both "lower arms" and "upper arms" in the catalog, the
   // same shape as issue #71's original repro (lower arms/upper arms + dumbbell).
