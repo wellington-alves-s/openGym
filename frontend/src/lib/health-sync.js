@@ -24,6 +24,7 @@ import { healthRecords, planSync, writtenIds, goneIds } from './health-connect.j
 import { exerciseNameFor } from './i18n-core.js'
 import { EXIDX } from './exercises.js'
 import { speedUnitOf } from './speed.js'
+import { studentViewOpen, onStudentViewClose } from './student-view-open.js'
 
 export const HEALTH_FILE = 'opengym-health.json'
 const OFF = { on: false, written: {}, at: 0, error: null, readHr: false, readWeight: false, wHistory: false, wCursor: 0, seen: {}, hrTried: {}, readError: null }
@@ -112,7 +113,8 @@ export function syncHealth(S) {
 
 async function syncOnce(S, h) {
   const p = await plugin()
-  if (!p) return h
+  // A student's page is open: their names for exercises, not this log's. Its close syncs.
+  if (!p || studentViewOpen()) return h
   const plan = planSync(healthRecords(S, { nameOf, speedUnit: speedUnitOf(S) }), h.written, goneIds(S))
   const nothing = !plan.sessions.length && !plan.weights.length && !plan.remove.sessions.length && !plan.remove.weights.length
   if (nothing) {
@@ -199,6 +201,7 @@ export function initHealthSync(getState, apply = null) {
   if (!MOBILE || started) return
   started = true
   applyRef = apply
+  onStudentViewClose(() => { syncHealth(getState()).catch(() => {}) })
   import('@capacitor/app').then(({ App }) => {
     App.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) return

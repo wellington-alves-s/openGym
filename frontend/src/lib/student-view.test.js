@@ -14,7 +14,8 @@ import { createMediaStore, memoryBackend, _setMediaStore } from './media-store.j
 import { jpeg, png } from './media-samples.test-util.js'
 import { sha256Hex } from './sha256.js'
 import { useMediaUrl } from '../components/CustomMedia.jsx'
-import { openStudentView, remoteMediaPath, studentView, studentViewOpen, useViewS } from './student-view.js'
+import { openStudentView, remoteMediaPath, studentView, useViewS } from './student-view.js'
+import { studentViewOpen } from './student-view-open.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -203,6 +204,15 @@ describe('in a component', () => {
     await mount(createElement(Probe, { file: f, auto: false }))
     expect(got).toMatchObject({ url: 'blob:r/1', status: 'ready' })
     expect(revoked).toEqual([])
+    expect(net.apiBlob).toHaveBeenCalledTimes(1)
+  })
+
+  it('a config that arrives late does not start a download over', async () => {
+    useStore.setState({ config: null })
+    open(studentView('a', answer()))
+    await mount(createElement(Probe, { file: { hash, mime: 'image/jpeg' } }))
+    await act(async () => useStore.setState({ config: { media: {} } })); await settle()
+    expect(got).toMatchObject({ url: 'blob:r/1', status: 'ready' })
     expect(net.apiBlob).toHaveBeenCalledTimes(1)
   })
 

@@ -54,6 +54,8 @@ export function useMediaUrl(file, { auto = true } = {}) {
   // student's file that is showing, so there the first answer holds.
   const [firstAuto] = useState(auto)
   const unasked = remote ? firstAuto : auto
+  // The student's route needs nothing of this device's own config, which may only arrive later.
+  const mayAsk = !!remote || canFetch
   const [state, setState] = useState({ url: null, status: hash ? 'loading' : 'none' })
   const [asked, setAsked] = useState(0)
   const [rev, setRev] = useState(0)
@@ -82,7 +84,7 @@ export function useMediaUrl(file, { auto = true } = {}) {
       const here = await mediaStore.url(hash).catch(() => null)
       if (here) return show(here)
       if (!alive) return
-      if (!remote && !canFetch) return setState({ url: null, status: 'missing' })
+      if (!mayAsk) return setState({ url: null, status: 'missing' })
       if (!unasked && !asked) return setState({ url: null, status: 'idle' })
       if (!remote && !asked && !mayFetch(hash)) return setState({ url: null, status: 'missing' })
       setState(s => (s.status === 'loading' ? s : { url: null, status: 'loading' }))
@@ -102,7 +104,7 @@ export function useMediaUrl(file, { auto = true } = {}) {
     })()
     return () => { alive = false; if (held) mediaStore.release(hash); if (memoryUrl) URL.revokeObjectURL(memoryUrl) }
     // `file` is described by its hash; the rest of it cannot change without the hash changing.
-  }, [hash, unasked, asked, canFetch, rev, remote])
+  }, [hash, unasked, asked, mayAsk, rev, remote])
   // A tap while a student's file is on its way would start its download over.
   const load = () => { if (!(remote && state.status === 'loading')) setAsked(n => n + 1) }
   return { ...state, load }

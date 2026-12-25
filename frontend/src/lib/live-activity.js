@@ -24,6 +24,7 @@ import { MOBILE, nativePlatform } from './mobile.js'
 import { EXIDX } from './exercises.js'
 import { t } from './i18n.js'
 import { exerciseNameText } from './format.js'
+import { studentViewOpen, onStudentViewClose } from './student-view-open.js'
 import { setLabel, supersetUnits } from './history.js'
 import { isWarmupRow } from './workout-model.js'
 import { nextUnfinishedUnit, restSecFor } from './supersetFlow.js'
@@ -288,6 +289,7 @@ export async function startLiveActivitySync ({ useStore, useUI }) {
     tm = null
     // An empty, not yet restored copy would end the activity of a workout that is still running.
     if (!storeReady()) return
+    if (studentViewOpen()) return   // names and numbers would be the student's; the close sends
     try {
       const live = buildLiveActivity(useStore.getState().S, useUI.getState().timer)
       const json = live ? JSON.stringify(live) : ''
@@ -313,10 +315,11 @@ export async function startLiveActivitySync ({ useStore, useUI }) {
   const sub = await p.LiveActivity.addListener('liveActivityEvent', () => { drainLiveEvents() }).catch(() => null)
   const onVisible = () => { if (document.visibilityState === 'visible') { drainLiveEvents(); schedule() } }
   document.addEventListener('visibilitychange', onVisible)
+  const offView = onStudentViewClose(schedule)
   // At launch: a workout that ended while the app was gone takes its activity with it.
   if (supported) send()
   drainLiveEvents()
-  return () => { offStore(); offUI(); sub?.remove?.(); document.removeEventListener('visibilitychange', onVisible); clearTimeout(tm) }
+  return () => { offStore(); offUI(); offView(); sub?.remove?.(); document.removeEventListener('visibilitychange', onVisible); clearTimeout(tm) }
 }
 
 // Test seams.

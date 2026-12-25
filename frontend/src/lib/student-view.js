@@ -6,6 +6,7 @@
 import { DEF, useStore } from '../store/useStore.js'
 import { registerGuestCustom } from './exercises.js'
 import { setWeightDecimals } from './format.js'
+import { setStudentViewOpen } from './student-view-open.js'
 import { studentMediaPath } from './trainer-api.js'
 
 /** GET /api/trainer/students/{id}/data as a view. Nothing in it comes from the signed-in store. */
@@ -25,6 +26,7 @@ let current = null
  */
 export function openStudentView(view) {
   const mine = current = { sid: view.sid }
+  setStudentViewOpen(true)
   registerGuestCustom(view.S.customEx)
   setWeightDecimals(view.S.wdec)
   return () => {
@@ -32,10 +34,9 @@ export function openStudentView(view) {
     current = null
     registerGuestCustom([])
     setWeightDecimals(useStore.getState().S.wdec)
+    setStudentViewOpen(false)
   }
 }
-
-export const studentViewOpen = () => current !== null
 
 /** Where a file comes from while a view is open, whoever it turns out to belong to; else null. */
 export const remoteMediaPath = hash => (current ? studentMediaPath(current.sid, hash) : null)

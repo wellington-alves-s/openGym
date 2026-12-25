@@ -18,6 +18,7 @@ import { queueOf, weekTally } from './queue.js'
 import { todayISO, isoOf, fmtNum, weekStartOf, startOfWeek, exerciseNameText } from './format.js'
 import { accentPair, accentValue } from './accent.js'
 import { speedUnitOf } from './speed.js'
+import { studentViewOpen, onStudentViewClose } from './student-view-open.js'
 
 export const WIDGET_SNAPSHOT_VERSION = 1
 // Today and the week after it: enough for "next workout" to still be right a few days on.
@@ -143,6 +144,7 @@ export async function startWidgetSync ({ useStore }) {
   let last = null, tm = null
   const write = async () => {
     tm = null
+    if (studentViewOpen()) return   // names and numbers would be the student's; the close writes
     try {
       const json = JSON.stringify(buildWidgetSnapshot(useStore.getState().S))
       if (json === last) return
@@ -154,8 +156,9 @@ export async function startWidgetSync ({ useStore }) {
   const off = useStore.subscribe((s, prev) => { if (s.S !== prev.S) schedule() })
   const onVisible = () => { if (document.visibilityState === 'visible') schedule() }
   document.addEventListener('visibilitychange', onVisible)
+  const offView = onStudentViewClose(schedule)
   write()
-  return () => { off(); clearTimeout(tm); document.removeEventListener('visibilitychange', onVisible) }
+  return () => { off(); offView(); clearTimeout(tm); document.removeEventListener('visibilitychange', onVisible) }
 }
 
 // Test seams.
