@@ -113,10 +113,10 @@ function PlateBadge({ S, entry, set }) {
 }
 
 export default function FocusView({
-  entryIdx, unit, onToggle, onToggleSide, onField, onMutateSet, onStartTimed,
+  entryIdx, unit, onToggle, onToggleSide, onField, onMutateSet, onBegin,
   onAddSet, onAddWarmup, onRemoveSetAt, onProgressionSettings, onSwap, onRemoveExercise,
   onNoProg, busy, onSelectEntry, onAdvanceUnit, onPairPrev, onPairNext, onUnpair, pointerEpoch,
-  progressRef, unitIdx, unitCount, onGoTo, editing,
+  progressRef, unitIdx, unitCount, onGoTo, editing, backfill, shownSetRef,
 }) {
   const S = useStore(state => state.S)
   const speedUnit = speedUnitOf(S)
@@ -228,7 +228,8 @@ export default function FocusView({
   // For the ticks that do not start here: the watch, the Lock Screen, a key, the end of a hold.
   useLayoutEffect(() => {
     progressRef.current = idx => (unit.includes(idx) ? onProgress : undefined)
-    return () => { progressRef.current = null }
+    shownSetRef.current = { idx: entryIdx, i: setIdx }
+    return () => { progressRef.current = null; shownSetRef.current = null }
   })
 
   const complete = () => {
@@ -402,9 +403,10 @@ export default function FocusView({
       <Icon name="chevronRight" />
     </button>}
 
-    <FocusDock editing={editing} allDone={allDone}
-      isHold={mode === 'time'} entryIdx={entryIdx} setNo={setIdx + 1} setCount={entry.sets.length} done={!!set.done} locked={locked}
+    <FocusDock editing={editing} allDone={allDone} workAt={mode === 'reps' ? S.active.timing?.workAt : undefined}
+      isHold={mode === 'time'} canStart={!editing && (mode === 'time' || (mode === 'reps' && !backfill))}
+      entryIdx={entryIdx} setNo={setIdx + 1} setCount={entry.sets.length} done={!!set.done} locked={locked}
       onPrev={onPrev || undefined} prevLabel={unit.length > 1 ? t('Previous superset set') : t('Previous set')}
-      onStart={() => onStartTimed(setIdx)} onComplete={complete} />
+      onStart={() => onBegin(setIdx)} onComplete={complete} />
   </div>
 }

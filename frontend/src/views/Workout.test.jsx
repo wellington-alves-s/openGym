@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => {
   }
   state.stopRest = vi.fn(() => { state.timer = null })
   state.skipRest = vi.fn(() => { state.timer = null })
+  state.endRest = vi.fn(() => { state.timer = null })
   state.stopWork = vi.fn(() => { state.work = null })
   state.storeSnapshot = () => ({
     S: state.S,
@@ -67,6 +68,7 @@ const mocks = vi.hoisted(() => {
     shiftRestOwner: vi.fn(),
     addRest: state.addRest,
     skipRest: state.skipRest,
+    endRest: state.endRest,
     backdateRest: state.backdateRest,
     startWork: state.startWork,
     finishWorkEarly: vi.fn(),
@@ -3737,7 +3739,7 @@ describe('the Lock Screen\'s Done (Live Activity)', () => {
     expect(mocks.S.active.entries.flatMap(e => e.sets).some(s => s.done)).toBe(false)
     mocks.timer = { left: 60, total: 90, endsAt: Date.now() + 60000 }
     expect(mocks.live.timer()).toBe(mocks.timer)
-    await act(async () => { mocks.live.restSkip() })
-    expect(mocks.skipRest).toHaveBeenCalledTimes(1)
+    await act(async () => { mocks.live.restSkip(1234) })
+    expect(mocks.endRest).toHaveBeenCalledWith(1234)   // when it was tapped
     expect(mocks.timer).toBeNull()
   })})

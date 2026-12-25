@@ -219,7 +219,7 @@ export function applyLiveEvents (events, getState) {
       if (to != null) handlers.next?.(to)
     } else if (ev.type === 'restSkip' && ours) {
       if (!handlers) break
-      if (restSkipApplies(handlers.timer?.(), num(ev.at))) handlers.restSkip?.()
+      if (restSkipApplies(handlers.timer?.(), num(ev.at))) handlers.restSkip?.(num(ev.at))
     }
     // Applied, or meaningless now (another workout, a set that is gone or already ticked).
     applied.push(ev.id)

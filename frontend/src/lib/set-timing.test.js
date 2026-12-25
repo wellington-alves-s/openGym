@@ -29,6 +29,10 @@ describe('tickTimes', () => {
     expect(tickTimes({ timing: { workAt: 1000 }, timer: null, now: 302000, mode: 'reps' })).toEqual({})
     expect(tickTimes({ timing: { workAt: 1000 }, timer: null, now: 301000, mode: 'reps' })).toEqual({ tWork: 300 })
   })
+  it('leaves out of a tick heard of late what a countdown ran after it', () => {
+    expect(tickTimes({ timing: { restMs: 90000, over: { at: 100000 } }, timer: null, now: 70000, mode: 'reps' })).toEqual({ tRest: 60 })
+    expect(tickTimes({ timing: { restMs: 90000, prepMs: 5000, workAt: 105000 }, timer: null, now: 70000, mode: 'reps' })).toEqual({ tRest: 60 })
+  })
   it('drops a late tick without eating banked time', () => {
     expect(tickTimes({ timing: null, timer: { startedAt: 5000 }, now: 1000, mode: 'reps' })).toEqual({})
     expect(tickTimes({ timing: { restMs: 30000 }, timer: { startedAt: 5000 }, now: 1000, mode: 'reps' })).toEqual({ tRest: 30 })

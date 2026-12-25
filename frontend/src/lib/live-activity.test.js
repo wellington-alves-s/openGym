@@ -169,7 +169,7 @@ describe('Next exercise and Skip rest', () => {
     unbind = L.bindLiveActions({
       setDone: (idx, i) => { calls.push(['setDone', idx, i]); state.active.entries[idx].sets[i].done = true },
       next: idx => { calls.push(['next', idx]); state.active.cur = idx },
-      restSkip: () => { calls.push(['restSkip']); timer = null },
+      restSkip: at => { calls.push(['restSkip', at]); timer = null },
       timer: () => timer,
     })
   }
@@ -205,7 +205,7 @@ describe('Next exercise and Skip rest', () => {
     const now = 1_000_000
     timer = { endsAt: now + 60_000, total: 90, left: 60 }   // started 30 s before now
     L.applyLiveEvents([{ id: 's1', type: 'restSkip', wid: 'w1', at: now }], getState)
-    expect(calls).toEqual([['restSkip']])
+    expect(calls).toEqual([['restSkip', now]])
     timer = { endsAt: now + 90_000 + 20_000, total: 90, left: 90 }   // started 20 s after the tap
     L.applyLiveEvents([{ id: 's2', type: 'restSkip', wid: 'w1', at: now }], getState)
     L.applyLiveEvents([{ id: 's1', type: 'restSkip', wid: 'w1', at: now + 30_000 }], getState)

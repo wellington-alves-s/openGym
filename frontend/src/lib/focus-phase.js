@@ -11,6 +11,22 @@ export function focusPhase({ work, timer, allDone, editing, workAt }) {
   return workAt ? 'work' : 'idle'
 }
 
+// A countdown heard of this long after its end ran out with nobody looking: nothing starts on its own.
+export const LATE_MS = 3000
+
+/** What follows a countdown that ended (`over`: `{ kind, at }`) for the set on screen: 'prep' |
+ * 'work' | 'hold' | 'none'. A hold ticks its set when it ends, so one starts by itself only when
+ * the person is there and asked for it: `autoHold`, or `holdAsked`, the prep before that very set. */
+export function afterCountdown({ over, now, mode, prepSec, autoHold, holdAsked }) {
+  if (mode === 'cardio') return 'none'
+  const late = now - over.at > LATE_MS
+  const hold = mode === 'time'
+  if (over.kind === 'prep') return !hold ? 'work' : holdAsked && !late ? 'hold' : 'none'
+  if (hold && (!autoHold || late)) return 'none'
+  if (prepSec > 0 && !late) return 'prep'
+  return hold ? 'hold' : 'work'
+}
+
 /** The first unit after the current one with a set left, or null: unlike nextUnfinishedUnit it
  * never wraps round to an earlier one. */
 export function nextOpenUnit(entries, units, cur) {

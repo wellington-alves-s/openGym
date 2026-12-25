@@ -14,10 +14,13 @@ export function tickTimes({ timing, timer, now, mode }) {
   const prep = running?.kind === 'prep'
   // A countdown still running (a reopened rest) would overlap the lifting, so none is counted.
   const work = mode === 'reps' && !running && timing?.workAt ? since(timing.workAt, now) : 0
+  // Heard of late, the tick may come before the last countdown's end: what ran after it is not its.
+  let over = since(now, timing?.over?.at ?? timing?.workAt ?? now)
+  const banked = ms => { const cut = Math.min(ms || 0, over); over -= cut; return (ms || 0) - cut }
   const ms = {
-    tPrep: (timing?.prepMs || 0) + (prep ? live : 0),
+    tPrep: banked(timing?.prepMs) + (prep ? live : 0),
     tWork: work > WORK_MAX_SEC * 1000 ? 0 : work,
-    tRest: (timing?.restMs || 0) + (prep ? 0 : live),
+    tRest: banked(timing?.restMs) + (prep ? 0 : live),
   }
   const out = {}
   for (const k of TIME_KEYS) {

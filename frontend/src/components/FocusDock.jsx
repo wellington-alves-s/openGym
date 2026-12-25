@@ -24,7 +24,7 @@ const useSettled = key => {
  * element inside would ride along. `data-swipe-ignore` keeps SwipeCards off it; its events still
  * bubble there, which is what clears a click left to swallow.
  */
-export default function FocusDock({ workAt, allDone, editing, isHold, entryIdx, setNo, setCount, done, locked, onPrev, prevLabel, onStart, onComplete }) {
+export default function FocusDock({ workAt, allDone, editing, isHold, canStart, entryIdx, setNo, setCount, done, locked, onPrev, prevLabel, onStart, onComplete }) {
   const phase = useUI(s => focusPhase({ work: s.work, timer: s.timer, allDone, editing, workAt }))
   // The running hold belongs to another set than the one on screen: the main button is not its Done.
   const elsewhere = useUI(s => !!s.work?.owner && (s.work.owner.idx !== entryIdx || s.work.owner.i !== setNo - 1))
@@ -56,7 +56,7 @@ export default function FocusDock({ workAt, allDone, editing, isHold, entryIdx, 
     {phase === 'hold' || phase === 'rest' || phase === 'prep' ? <TimerBar hideDone={!elsewhere} /> : <div className="focus-dock-line">
       {phase === 'work' && <strong className="focus-dock-clock"><Elapsed start={workAt} /></strong>}
       <span>{phase === 'end' ? t('Workout done') : phase === 'work' ? t('Do the set') : t('Set {0} of {1}', setNo, setCount)}</span>
-      {phase === 'idle' && canHold && <Button size="sm" variant="tinted" {...start} onClick={settledLine(onStart)} />}
+      {phase === 'idle' && canStart && <Button size="sm" variant="tinted" {...start} onClick={settledLine(onStart)} />}
     </div>}
     <div className="focus-dock-row">
       <Button className="focus-dock-prev" icon="chevronLeft" aria-label={prevLabel} disabled={!onPrev} onClick={onPrev} />

@@ -95,13 +95,14 @@ describe('the Focus panel', () => {
     expect(document.body.classList.contains('resting')).toBe(true)
   })
 
-  it('drops the Ready bar and shows which set comes', () => {
+  it('drops the Ready bar: the next set is under way', () => {
     mount([reps('0025', [false, false])], { restSec: 5 })
     tap('Complete set')
     later(6000)
     expect(useUI.getState().timer.ready).toBe(true)
     expect(document.querySelector('#timer')).toBeNull()
-    expect(dock().textContent).toContain('Set 2 of 2')
+    expect(dock().textContent).toContain('Do the set')
+    expect(dot()).toBe('Set 2')
   })
 
   it('goes back a set without unticking, and not before the first', () => {
@@ -171,7 +172,9 @@ describe('the Focus panel', () => {
     expect(document.querySelector('[aria-label="Start set"]')).toBeNull()
     tap('Complete set')
     expect(useUI.getState().timer).toBeNull()
-    expect(document.querySelector('[aria-label="Start set"]')).toBeTruthy()
+    tap('Start set')
+    expect(useUI.getState().work).toBeTruthy()
+    expect(active().timing).toBeUndefined()
   })
 
   it('shows the time of the set while one is under way', () => {
