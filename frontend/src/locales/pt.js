@@ -3182,4 +3182,6 @@ export default {
   'Exercises done': 'Exercícios executados',
   'Training and body data of a student are private.': 'Os treinos e os dados do corpo de um aluno são privados.',
   'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.': 'Tudo desaparece: treinos, pesagens, rotinas, passkeys e notificações. Não pode ser anulado, e o código de convite com que a pessoa entrou continua usado.',
+  'Message to your trainer': 'Mensagem para o teu personal trainer',
+  'How did it go? Your trainer reads this.': 'Como correu? O teu personal trainer lê isto.',
 }

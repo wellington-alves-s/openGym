@@ -2268,6 +2268,8 @@ export const PT_BR_OVERRIDES = {
   'Exercises done': 'Exercícios executados',
   'Training and body data of a student are private.': 'Os treinos e os dados do corpo de um aluno são privados.',
   'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.': 'Tudo é apagado: treinos, pesagens, rotinas, chaves de acesso e notificações. Não dá para desfazer, e o código de convite usado continua usado.',
+  'Message to your trainer': 'Recado para o personal',
+  'How did it go? Your trainer reads this.': 'Como foi? O seu personal lê este texto.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

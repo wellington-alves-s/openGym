@@ -71,6 +71,7 @@ import { workoutsOn, backfillStart, backfillEnd, completeBackfill, historyAsOf, 
 import { moveWorkout, sameWorkout, startTimeOf, durationMinOf, setWorkoutDuration, rebuildPrHistory, MAX_DURATION_MIN, endsInFuture } from './lib/workout-date.js'
 import { editCompletedSession, editLeftEmpty, editedRecord, editChangesNothing } from './lib/session-edit.js'
 import { stampWorkout } from './lib/sync-merge.js'
+import { TrainerMessageField } from './components/TrainerMessage.jsx'
 import { hrLabel } from './lib/heart-rate.js'
 import { weeklyWeights, bodyWeightMax as bwMax } from './lib/bodyweight.js'
 import { workoutText } from './lib/workout-text.js'
@@ -2718,6 +2719,7 @@ function WorkoutDetail({ w, close }) {
     }) : entryRows(groups[0]?.units || [])}
     {/* Progress photos and form-check videos: added and removed right here, on the saved record. */}
     <WorkoutMediaSection w={w} />
+    <TrainerMessageField w={w} />
     {noteField}
     <div style={{ height: 14 }} />
     {st.active && <p className="small muted">{t('Finish the current workout first.')}</p>}
@@ -3533,6 +3535,7 @@ function FinishSummary({ w, progress, prs, e1prs = [], additions = [], close }) 
     {/* The moment for a progress photo or the clip of a set: the workout is already saved, so
         what is added here goes straight onto its record. */}
     <div style={{ textAlign: 'start' }}><WorkoutMediaSection w={w} hint /></div>
+    <TrainerMessageField w={w} />
     <SummaryNote w={w} />
     <Button variant="primary" onClick={() => closeThenNav(close, '/home')}>{t('Nice!')}</Button>
   </div>

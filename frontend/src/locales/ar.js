@@ -3237,4 +3237,6 @@ export default {
   'Exercises done': 'Exercises done',
   'Training and body data of a student are private.': 'Training and body data of a student are private.',
   'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.': 'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.',
+  'Message to your trainer': 'Message to your trainer',
+  'How did it go? Your trainer reads this.': 'How did it go? Your trainer reads this.',
 }

@@ -4,6 +4,7 @@
 import { bestWeightForEntry } from './history.js'
 import { isSideSet, syncSideAggregate } from './workout-model.js'
 import { mergeWorkoutMedia, stampWorkout } from './sync-merge.js'
+import { messageOf } from './trainer-message.js'
 
 export const workoutsOn = (S, iso) => (S.workouts || []).filter(w => w.d === iso)
 
@@ -66,8 +67,9 @@ export function insertChronological(workouts, w) {
 // The history after a backfilled session is filed: the workout it replaces (if any) is gone
 // and the new one sits in date order. Returns a new array; the caller stores it.
 //
-// Replacing re-logs that day's sets, not its photos and videos or its session note: those move
-// onto the new record (the media after any it has; the note ahead of one written now), stamped
+// Replacing re-logs that day's sets, not its photos and videos, its session note or its message to
+// the trainer: those move onto the new record (the media after any it has; the note ahead of one
+// written now; the message unless one is there already), stamped
 // like any other edit of a saved workout, so the progress photo or the "felt the knee" of a day
 // logged again is not dropped with the old sets. `w` is changed in place when they do.
 export function completeBackfill(workouts, active, w, now = Date.now()) {
@@ -82,6 +84,10 @@ export function completeBackfill(workouts, active, w, now = Date.now()) {
     if (old && old !== fresh) {
       w.note = fresh && !fresh.includes(old) ? `${old}\n${fresh}` : (fresh || old)
       carried = w.note !== fresh
+    }
+    if (messageOf(replaced) && !messageOf(w)) {
+      w.toTrainer = { ...replaced.toTrainer }
+      carried = true
     }
   }
   if (carried || (Array.isArray(w.media) ? w.media.length : 0) > had) stampWorkout(w, now)
