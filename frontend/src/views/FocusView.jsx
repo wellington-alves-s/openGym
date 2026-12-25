@@ -14,6 +14,7 @@ import {
   setDropAt, setSideClusterAt, setSideDropAt, setSideField,
 } from '../lib/workout-model.js'
 import { weightIncrement, stepWeight } from '../lib/progression.js'
+import { entryProgress } from '../lib/exercise-chips.js'
 import { nextOpenUnit } from '../lib/focus-phase.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { effortPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
@@ -277,6 +278,8 @@ export default function FocusView({
 
   const entries = S.active.entries
   const next = nextOpenUnit(entries, supersetUnits(entries), entryIdx)
+  // As the chips count it: a skipped warm-up holds nothing back, unless it is the set on screen.
+  const allDone = !!set.done && entries.every(row => entryProgress(row) === 'done' || row.sets.every(item => item.done))
   const goNext = () => {
     const to = next.find(index => entries[index].sets.some(row => !row.done))
     clearPointer(to)
@@ -399,8 +402,8 @@ export default function FocusView({
       <Icon name="chevronRight" />
     </button>}
 
-    <FocusDock editing={editing} allDone={entries.every(row => row.sets.every(item => item.done))}
-      isHold={mode === 'time'} setNo={setIdx + 1} setCount={entry.sets.length} done={!!set.done} locked={locked}
+    <FocusDock editing={editing} allDone={allDone}
+      isHold={mode === 'time'} entryIdx={entryIdx} setNo={setIdx + 1} setCount={entry.sets.length} done={!!set.done} locked={locked}
       onPrev={onPrev || undefined} prevLabel={unit.length > 1 ? t('Previous superset set') : t('Previous set')}
       onStart={() => onStartTimed(setIdx)} onComplete={complete} />
   </div>

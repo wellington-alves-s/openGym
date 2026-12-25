@@ -10,9 +10,11 @@ import RestTimer from '../components/RestTimer.jsx'
 import FocusDock from '../components/FocusDock.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { exercisePicker } from '../sheets.jsx'
 import { applyEvents, _resetWatchSync } from '../lib/watch-sync.js'
 
 vi.mock('../lib/sound.js', () => ({ beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
+vi.mock('../sheets.jsx', async original => ({ ...(await original()), exercisePicker: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})), beacon: vi.fn(), appBase: () => '/' }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -134,6 +136,27 @@ describe('the Focus panel', () => {
     expect(active()).toBeNull()
   })
 
+  it('ends with a warm-up left out, which can still be logged when it is on screen', () => {
+    const e = reps('0025', [false, true])
+    e.sets[0].phase = 'warmup'
+    mount([e])
+    expect(main().textContent).toBe('Complete set')   // the warm-up is on screen
+    tap('Set 2')
+    expect(main().textContent).toBe('Finish workout')
+    expect(main().disabled).toBe(false)
+    expect(dock().textContent).toContain('Workout done')
+    tap('Set 1')
+    later(1000)
+    click(main())
+    expect(doneOf()).toEqual([true, true])
+  })
+
+  it('has no end while another exercise has a work set left', () => {
+    mount([reps('0025', [true]), reps('0043', [false])])
+    expect(main().textContent).toBe('Complete set')
+    expect(main().disabled).toBe(true)
+  })
+
   it('has no end and no Start in the editor', () => {
     mount([hold(1)], { active: { editingWorkoutId: 'w1' } })
     expect(document.querySelector('[aria-label="Start set"]')).toBeNull()
@@ -223,6 +246,77 @@ describe('holds in the Focus panel', () => {
     expect(doneOf()).toEqual([false, true, true])
   })
 
+  const quick = () => dock().querySelector('.focus-dock-quick')
+  it('logs a hold with one tap during the rest, beside Start', () => {
+    mount([hold(3)])
+    expect(quick()).toBeNull()              // the main button is Complete set already
+    tap('Complete set')
+    expect(main().getAttribute('aria-label')).toBe('Start set')
+    expect(quick().getAttribute('aria-label')).toBe('Complete set')
+    click(quick())                          // the second tap of the one that logged set 1
+    expect(doneOf()).toEqual([true, false, false])
+    later(1000)
+    click(quick())
+    expect(doneOf()).toEqual([true, true, false])
+    tap('Set 1')
+    expect(quick()).toBeNull()              // a done set
+  })
+
+  it('shows no quick button on reps or on a locked hold', () => {
+    mount([hold(3), reps('0025', [false])])
+    act(() => useUI.getState().startRest(60, 0))
+    expect(quick()).toBeTruthy()
+    tap('Next set')
+    expect(quick()).toBeNull()
+    act(() => useStore.getState().update(s => { s.active.cur = 1 }))
+    expect(quick()).toBeNull()
+  })
+
+  const lineButton = text => [...dock().querySelectorAll('#timer button')].find(b => b.textContent === text)
+  it('logs the set on screen while a hold runs on another exercise, and leaves the hold its Done', () => {
+    mount([hold(1), reps('0025', [false, false])])
+    tap('Start set')
+    expect(lineButton('Done')).toBeUndefined()
+    act(() => useStore.getState().update(s => { s.active.cur = 1 }))
+    later(5000)
+    expect(main().textContent).toBe('Complete set')
+    click(main())
+    expect(doneOf(1)).toEqual([true, false])
+    expect(doneOf(0)).toEqual([false])
+    expect(useUI.getState().work).toBeTruthy()
+    expect(useUI.getState().timer).toBeNull()
+    click(lineButton('Done'))
+    expect(active().entries[0].sets[0]).toMatchObject({ done: true, sec: 5 })
+    expect(doneOf(1)).toEqual([true, false])
+    expect(active().cur).toBe(1)
+  })
+
+  it('tells the sets of one exercise and the members of a superset apart', () => {
+    mount([hold(2, { sg: 'a' }), reps('0025', [false, false], { sg: 'a' })])
+    tap('Start set')
+    tap('Set 2')
+    expect(main().textContent).toBe('Complete set')
+    tap('Set 1')
+    expect(main().textContent).toBe('Complete')
+    tap('Next superset set')
+    expect(main().textContent).toBe('Complete set')
+  })
+
+  it('follows a hold whose exercise moved down for one added above it', () => {
+    mount([reps('0025', [false]), hold(1)], { active: { cur: 1 } })
+    tap('Start set')
+    act(() => useStore.getState().update(s => { s.active.cur = 0 }))
+    click([...container.querySelectorAll('button')].find(b => b.textContent === 'Add exercise'))
+    act(() => exercisePicker.mock.calls.at(-1)[0]({ id: '0043', n: 'squat' }, true))
+    expect(active().entries.map(e => e.id)).toEqual(['0025', '0043', '1001'])
+    act(() => useStore.getState().update(s => { s.active.cur = 2 }))
+    expect(main().textContent).toBe('Complete')
+    later(5000)
+    click(main())
+    expect(active().entries[2].sets[0]).toMatchObject({ done: true, sec: 5 })
+    expect(active().entries[1].sets.some(s => s.done)).toBe(false)
+  })
+
   it('a double tap on Skip starts no hold', () => {
     mount([hold(2)])
     act(() => useUI.getState().startRest(60, 0))
@@ -306,7 +400,6 @@ describe('Focus moves on', () => {
     expect(dot()).toBe('Set 3')
     tap('Complete set')
     expect(dot()).toBe('Set 3')
-    expect(main().disabled).toBe(true)
     expect(doneOf()).toEqual([false, true, true])
   })
 })

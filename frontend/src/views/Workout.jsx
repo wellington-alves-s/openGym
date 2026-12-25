@@ -848,6 +848,12 @@ const shiftRowRefs = (idx, from, by) => {
   const rest = useUI.getState().timer
   if (rest && rest.forIdx === idx && rest.forSet != null && rest.forSet >= from) setUI({ timer: { ...rest, forSet: rest.forSet + by } })
 }
+// An exercise was put in at `at`: a hold on a later one keeps writing to its own.
+const shiftHoldEntry = at => {
+  if (holdAt && holdAt.idx >= at) holdAt = { ...holdAt, idx: holdAt.idx + 1 }
+  const wk = useUI.getState().work
+  if (wk?.owner && wk.owner.idx >= at) setUI({ work: { ...wk, owner: { ...wk.owner, idx: wk.owner.idx + 1 } } })
+}
 /** The number a set row shows: counted per phase (warm-ups and work sets each from 1), and a
  *  timed per-side L/R pair as one set. */
 export function setNumberAt(sets, i) {
@@ -990,7 +996,12 @@ function ActiveWorkout() {
   const editing = !!A.editingWorkoutId
   // A past workout has no rest to time — the sets were done days ago. The work timer for
   // timed sets stays, since counting a hold is how its duration gets entered.
-  const startRest = (A.backfill || editing) ? () => {} : liveRest
+  // Nor does a set logged in Focus while a hold runs on another one: a rest would end that hold.
+  const startRest = (A.backfill || editing) ? () => {} : (sec, idx, opts) => {
+    const held = focusMode && useUI.getState().work?.owner
+    if (held && (held.idx !== idx || held.i !== opts?.forSet)) return
+    liveRest(sec, idx, opts)
+  }
   const units = supersetUnits(A.entries)
   const cur = Number.isInteger(A.cur)
     ? Math.min(Math.max(A.cur, 0), Math.max(0, A.entries.length - 1))
@@ -1549,6 +1560,7 @@ function ActiveWorkout() {
         s.active.entries.splice(insertAt, 0, joinSessionNoProg(s.active, { id: ex.id, ...built, ...(curRid ? { rid: curRid, addedInSession: true } : {}), ...(noProg ? { noProg: true } : {}) }))
         s.active.cur = insertAt
         useUI.getState().shiftRestOwner(insertAt, 1)
+        shiftHoldEntry(insertAt)
       })
     }
     // The "+" on a picker row reads as "add this now" — routed through the same detail
@@ -1741,11 +1753,10 @@ function ActiveWorkout() {
   // What a hold hands back to its row: on its end, its Done, or a rest displacing it. Also bound
   // again to a hold restored after a reload (useUI.bindWork, below).
   const holdDone = (owner, plan, onFocusProgress) => (elapsed, { abandoned = false, chimed = false } = {}) => {
-    const { idx } = owner
     // The row may have moved while the hold ran (a set copied or removed above it): write to
-    // where it is now. holdAt is that place (deleteActiveSet, copyActiveSet).
+    // where it is now. holdAt is that place (deleteActiveSet, copyActiveSet, addExercise).
     const mine = holdAt?.owner === owner
-    const i = mine ? holdAt.i : owner.i
+    const { idx, i } = mine ? holdAt : owner
     if (mine) holdAt = null
     // A hold a rest displaced (useUI.abandonWork: a set ticked on another row, or another
     // exercise) keeps its seconds and nothing else. It is not a finish: the row stays unticked
@@ -1760,7 +1771,7 @@ function ActiveWorkout() {
       return
     }
     mutEntry(idx, en => { en.sets[i].sec = elapsed; delete en.sets[i].planSec })
-    if (!useStore.getState().S.active.entries[idx].sets[i].done) toggle(idx, i, undefined, { quiet: chimed, onFocusProgress })
+    if (!useStore.getState().S.active.entries[idx].sets[i].done) toggleRef.current(idx, i, undefined, { quiet: chimed, onFocusProgress })   // the latest: the list may have changed since the start
   }
   // A hold that came back from a reload has no handler yet: this screen gives it its own.
   const holdDoneRef = useRef(holdDone)

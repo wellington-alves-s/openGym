@@ -75,9 +75,10 @@
 .focus-dock-line>span{min-width:0;overflow-wrap:anywhere}
 .focus-dock-line .btn{width:auto;flex:none;margin-inline-start:auto}
 .focus-dock-clock{font-size:28px;font-weight:600;line-height:1.1;color:var(--label)}
-.focus-dock-row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px}
+.focus-dock-row{display:flex;gap:8px}
+.focus-dock-main{flex:1 1 0;min-width:0}
 .focus-dock-row .btn{min-height:48px;padding-block:0}
-.focus-dock-prev{padding-inline:0}
+.focus-dock-row .focus-dock-prev,.focus-dock-row .focus-dock-quick{flex:none;width:48px;padding-inline:0}
 @media (max-width:400px){
   .focus-sides{grid-template-columns:1fr}
   .focus-extra{grid-template-columns:1fr 1fr}
