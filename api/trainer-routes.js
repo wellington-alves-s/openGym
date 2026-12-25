@@ -355,7 +355,7 @@ export function trainerRoutes({
       if (phone !== undefined && typeof phone !== 'string') return json(res, 400, { error: 'phone must be text', code: 'bad-phone' });
       if (inactive !== undefined && typeof inactive !== 'boolean') return json(res, 400, { error: 'inactive must be true or false', code: 'bad-inactive' });
       const next = { ...g.rec };
-      if (phone !== undefined) next.phone = phone.trim().slice(0, 30);
+      if (phone !== undefined) next.phone = phone.trim().slice(0, 30) || undefined;   // empty: the key goes
       if (inactive !== undefined) next.inactive = inactive;
       json(res, 200, { student: view(writeStudent(DATA, g.trainer.id, next)) });
     },

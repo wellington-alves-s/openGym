@@ -7,6 +7,7 @@ describe('whatsappLink', () => {
     expect(whatsappLink('11912345678')).toBe('https://wa.me/5511912345678')
     expect(whatsappLink('(11) 1234-5678')).toBe('https://wa.me/551112345678')
     expect(whatsappLink('+1 415 555 2671')).toBe('https://wa.me/14155552671')
+    expect(whatsappLink('(+1) 415 555 2671')).toBe('https://wa.me/14155552671')
   })
 
   it('gives nothing for what is not a number', () => {

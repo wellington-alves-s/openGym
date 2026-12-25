@@ -12,8 +12,8 @@ const USERS = [
   user('owner001', 'Owner', { admin: true, owner: true }),
   coach('coachAAA', { phone: '+55 11 90000-0000' }),
   coach('coachBBB'),
-  user('stud0001', 'Student', { role: 'student', trainerId: 'coachAAA' }),
   // Was coachBBB's before: the old record there is unlinked and holds notes too.
+  user('stud0001', 'Student', { role: 'student', trainerId: 'coachAAA' }),
   user('gone0001', 'Gone', { role: 'student' })
 ];
 const record = (t, id, status) => ({ [`trainers/${t}/students/${id}.json`]: JSON.stringify({ id, name: id, status, created: 1, _rev: 1 }) });
@@ -112,6 +112,7 @@ test('phone and inactive show in the list; bad input changes nothing', async t =
   // One field leaves the other alone; an empty phone removes it.
   assert.deepEqual((await patch(s, { inactive: false })).body.student, { ...r.body.student, inactive: false });
   assert.equal((await patch(s, { phone: '   ' })).body.student.phone, null);
+  assert.equal('phone' in JSON.parse(fs.readFileSync(path.join(s.dir, 'trainers', 'coachAAA', 'students', 'stud0001.json'), 'utf8')), false);
   assert.equal((await patch(s, { phone: '123' }, 'invited01')).status, 200);
   assert.deepEqual((await patch(s, { inactive: true }, 'stud0001', 'coachBBB')).body.student.id, 'stud0001', 'their own old record');
   assert.equal((await listed()).inactive, false, "and not this trainer's");
