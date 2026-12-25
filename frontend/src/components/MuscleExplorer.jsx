@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore.js'
 import { BODYPARTS, allExercises, equipmentOf, searchExercises, isCustomEx, isCardio } from '../lib/exercises.js'
 import { activeProfile, exAvailable } from '../lib/equipment.js'
 import { bestWeightFor } from '../lib/history.js'
+import { currentDbLoad } from '../lib/dumbbells.js'
 import { fmtNum, exCount } from '../lib/format.js'
 import { MUSCLES, MUSCLE_NAME, CARDIO, musclesOf, inMuscleOrder } from '../lib/muscles.js'
 import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
@@ -129,7 +130,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
       </div>
       <div className={'list' + (S.exerciseView === 'cards' ? ' ex-grid' : '')}>
         {exercises.slice(0, shown).map(e => {
-          const best = bestWeightFor(S, e.id)
+          const best = bestWeightFor(S, e.id, currentDbLoad(S, e.id))
           const primary = picked.some(m => weightOn(e, m) === 1)
           return <div key={e.id} className="item" {...tappable(() => choose(e))}>
             <Thumb ex={e} />

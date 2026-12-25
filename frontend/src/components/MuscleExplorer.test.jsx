@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 15000 })
 import { createRoot } from 'react-dom/client'
 import MuscleExplorer from './MuscleExplorer.jsx'
 import { useUI } from '../store/useUI.js'
-import { registerCustom } from '../lib/exercises.js'
+import { EXIDX, registerCustom } from '../lib/exercises.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -196,6 +196,16 @@ describe('MuscleExplorer in the picker', () => {
     expect(height(await render({ onDetail: vi.fn() }))).toBeCloseTo(inSheet * 1.5)
     rect.mockRestore()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('MuscleExplorer best weight', () => {
+  it('reads a dumbbell in what its weight means now, as the exercise sheet does', async () => {
+    Object.assign(mocks.S, { unit: 'kg', workouts: [{ id: 'w1', d: '2026-01-05', start: 1, entries: [{ id: '3695', target: { mode: 'reps', dbLoad: 'total' }, sets: [{ w: 40, r: 8, done: true }] }] }],
+      dbLoad: { 3695: { mode: 'each', _ts: 1 } }, favEx: ['3695'] })
+    const host = await render({ onDetail: vi.fn() })
+    act(() => type(host.querySelector('.search input'), EXIDX['3695'].n))
+    expect(host.querySelector('.item .tag.acc').textContent).toBe('20')
   })
 })
 

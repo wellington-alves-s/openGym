@@ -161,6 +161,14 @@ describe('Library header count', () => {
   })
 })
 
+describe('Library best weight', () => {
+  it('reads a dumbbell in what its weight means now, as the exercise sheet does', () => {
+    Object.assign(mocks.S, { unit: 'kg', workouts: [{ id: 'w1', d: '2026-01-05', start: 1, entries: [{ id: '3695', target: { mode: 'reps', dbLoad: 'total' }, sets: [{ w: 40, r: 8, done: true }] }] }],
+      dbLoad: { 3695: { mode: 'each', _ts: 1 } }, favEx: ['3695'] })
+    expect(render().querySelector('.item .tag.acc').textContent).toBe('20')
+  })
+})
+
 describe('Library similar exercises', () => {
   const search = (host, text) => {
     const input = host.querySelector('.search input')
