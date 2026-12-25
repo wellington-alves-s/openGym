@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>102 endpoints</span>
+    <span>105 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -2204,6 +2204,141 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="sub">Personal trainers and their students (<code>TRAINER_MODE=1</code>): the trainer's student list and invites, joining with an invite, and the student's side of the link. Every route here is a 404 while the flag is off. Someone who may not use a route gets the same 404 as for a path that does not exist, so another trainer's students cannot be told apart from students who are not there. Owner approval of trainers is under <code>admin</code>.</p>
   <div class="eps">
 
+<details class="ep" id="op-trainerStudentData">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/data</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: read a student's training and body data</span>
+  </summary>
+  <div class="ep-body">
+<p>A filtered copy of the student's document, built field by field: workouts, routines, body weight, own exercises and the settings that change the numbers, always; measurements and progress photos by the student's consent at the moment of the call; sex, birth date, height and the media of workouts and exercises only once the student accepted the current consent text. Never a note. Messages (<code>toTrainer</code>) only on workouts since the link. Approved trainers only, and only for their own joined student; anyone else's, an unknown id and a disabled account answer the same 404. Every read is audited.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The copy, what is shared, and the calendars of the published plans.<span class="r-sig">{ data: object, shares: object, linkedAt: integer | null, versions: <a href="#schema-RxCalendar">RxCalendar</a>[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>not-linked</code>: the student has not joined yet, or the link has ended.<span class="r-sig"><code>{&quot;error&quot;:&quot;this student has not joined&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>trainer-pending</code>: the trainer is waiting for approval.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">500</span>
+    <span class="p-desc">The student's document is on disk but cannot be read. Never answered as an empty one.<span class="r-sig"><code>{&quot;error&quot;:&quot;state unreadable&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerStudentMedia">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/media/{hash}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: fetch one of a student's photos or videos</span>
+  </summary>
+  <div class="ep-body">
+<p>Only a file the filtered copy of <code>GET /api/trainer/students/{id}/data</code> references, posters included, under the consent of the moment. Sent with <code>Cache-Control: no-store</code> and the same headers as <code>GET /api/media/{hash}</code>. Same access rules as <code>data</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">hash <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">SHA-256 of the file, as the media reference in the student's data names it.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The stored file.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>not-linked</code>: the student has not joined yet, or the link has ended.<span class="r-sig"><code>{&quot;error&quot;:&quot;this student has not joined&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>trainer-pending</code>: the trainer is waiting for approval.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Not the trainer's student, photos not shared, or the file is not in the copy or not on the server.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">500</span>
+    <span class="p-desc">The student's document is on disk but cannot be read.<span class="r-sig"><code>{&quot;error&quot;:&quot;state unreadable&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerEngagement">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/engagement</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: who is training and who is not</span>
+  </summary>
+  <div class="ep-body">
+<p>For every joined student the trainer can reach: the days trained in the last 90 days (and the latest one before them), the calendar of each published plan version and the messages written in the last 7 days. No loads and no exercises; the app works out the levels. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">One entry per joined student.<span class="r-sig">{ students: object[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>trainer-pending</code>: the trainer is waiting for approval.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-trainerStudents">
   <summary>
     <span class="m get">GET</span>
@@ -3283,7 +3418,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Student: choose what the trainer may see</span>
   </summary>
   <div class="ep-body">
-<p>Replaces the consent with the three answers and stamps the time. Workouts are not optional, so they are not in the body. For a student account only.</p>
+<p>Replaces the consent with the three answers and stamps the time. Workouts are not optional, so they are not in the body. <code>text</code>, when sent, records the version of the consent text accepted; a request without it keeps the stored one. For a student account only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body</p><p class="p-desc"><a href="#schema-StudentConsentInput">StudentConsentInput</a></p>
@@ -5281,6 +5416,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-type">string</span>
     <span class="p-desc"></span>
   </div>
+  <div class="prow">
+    <span class="p-name">trainer.since</span>
+    <span class="p-type">integer | null</span>
+    <span class="p-desc">When the student joined, ms since epoch.</span>
+  </div>
 </div>
   </div>
 </details>
@@ -5352,6 +5492,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-type">boolean</span>
     <span class="p-desc">Diet.</span>
   </div>
+  <div class="prow">
+    <span class="p-name">text</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Version of the consent text accepted. Anything but a whole number is ignored. From 2 on, sex, birth date, height and the media of workouts and exercises go too.</span>
+  </div>
 </div>
   </div>
 </details>
@@ -5381,9 +5526,52 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">text</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Version of the consent text accepted; 0 (or left out) before any was.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">at</span>
     <span class="p-type">string | null</span>
     <span class="p-desc">ISO timestamp of the answer; <code>null</code> if none was recorded.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-RxCalendar">
+  <summary>
+    <span class="sch-name"><code>RxCalendar</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">When one published plan version trains, without what it holds.</span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">at</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">When it was published, ms since epoch.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">start</span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc">YYYY-MM-DD the program starts, or <code>null</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">phases</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">phases[].weeks</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">phases[].days</span>
+    <span class="p-type">(integer <span class="p-hint">(0&ndash;6)</span>)[]</span>
+    <span class="p-desc">Weekdays with at least one routine.</span>
   </div>
 </div>
   </div>

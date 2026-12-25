@@ -18,7 +18,7 @@ import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
 import { isApprovedTrainer, purgeStalePendingTrainers } from './trainer-access.js';
-import { removeTrainerDir } from './trainer-store.js';
+import { removeTrainerDir, readStudent } from './trainer-store.js';
 import { startCadence } from './coach/cadence.js';
 import { startWarmup } from './coach/warmup.js';
 import { dayReminderPush, nudgePush, restTimerPush, testPush } from './push-messages.js';
@@ -1322,7 +1322,7 @@ const publicUser = u => {
   out.role = u.role;
   if (u.trainerStatus) out.trainerStatus = u.trainerStatus;
   const trainer = u.role === 'student' && db.users.find(x => x.id === u.trainerId);
-  if (isApprovedTrainer(trainer)) out.trainer = { name: trainer.name };
+  if (isApprovedTrainer(trainer)) out.trainer = { name: trainer.name, since: readStudent(DATA, trainer.id, u.id)?.linkedAt || null };
   return out;
 };
 const POLICY_ERRORS = {
@@ -2113,7 +2113,7 @@ if (MEDIA_ON) {
 // neuters it even if opened as a page, CORP keeps other sites from embedding it, and no-store
 // keeps a copy out of the HTTP cache — the app's own media store is the only client cache, and
 // an HTTP-cache copy would outlive the sign-out purge. No Range and no ETag: nothing asks.
-async function sendMediaFile(res, f, hash) {
+async function sendMediaFile(res, f, hash, extraHeaders) {
   let fd;
   try { fd = fs.openSync(f.path, 'r'); }
   catch { throw new MediaError(404, 'media-missing'); }   // swept between the lookup and here
@@ -2129,7 +2129,8 @@ async function sendMediaFile(res, f, hash) {
     'X-Robots-Tag': 'noindex',
     // The paired phone reads the length before the body to refuse an oversized answer; it is
     // CORS-safelisted already, this only spells it out for older WebViews.
-    'Access-Control-Expose-Headers': 'Content-Length'
+    'Access-Control-Expose-Headers': 'Content-Length',
+    ...(extraHeaders || {})
   });
   try { await pipeline(fs.createReadStream(null, { fd }), res); }
   catch { res.destroy(); }   // the client went away mid-download; nothing left to answer
@@ -2993,7 +2994,8 @@ const routes = {
     json, readBody, readSession, db, saveDb, audit, DATA, text,
     PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
     putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
-    requireAdmin, requireOwner, isAdmin, removeAccount
+    requireAdmin, requireOwner, isAdmin, removeAccount,
+    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => MEDIA.file(uid, hash)
   }) : {}),
 
   /* ---------- photos & videos ---------- */

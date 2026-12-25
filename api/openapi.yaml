@@ -3343,6 +3343,175 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ------------------------------------------------------------------ trainer mode
+  /api/trainer/students/{id}/data:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: trainerStudentData
+      summary: 'Trainer: read a student''s training and body data'
+      description: |
+        A filtered copy of the student's document, built field by field: workouts, routines,
+        body weight, own exercises and the settings that change the numbers, always;
+        measurements and progress photos by the student's consent at the moment of the call;
+        sex, birth date, height and the media of workouts and exercises only once the student
+        accepted the current consent text. Never a note. Messages (`toTrainer`) only on
+        workouts since the link. Approved trainers only, and only for their own joined
+        student; anyone else's, an unknown id and a disabled account answer the same 404.
+        Every read is audited.
+      responses:
+        '200':
+          description: The copy, what is shared, and the calendars of the published plans.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, description: 'The filtered document. `{}` when the student has not synced anything yet.' }
+                  shares:
+                    type: object
+                    description: What the copy was built with, to tell "not shared" from "nothing recorded".
+                    properties:
+                      measures: { type: boolean }
+                      photos: { type: boolean }
+                      extras: { type: boolean, description: The current consent text was accepted. }
+                  linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
+                  versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
+              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true }, linkedAt: 1788700000000, versions: [] }
+        '400':
+          description: '`not-linked`: the student has not joined yet, or the link has ended.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "this student has not joined", code: "not-linked" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`trainer-pending`: the trainer is waiting for approval.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "waiting for approval", code: "trainer-pending" }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+        '500':
+          description: The student's document is on disk but cannot be read. Never answered as an empty one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "state unreadable" }
+
+  /api/trainer/students/{id}/media/{hash}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: hash
+        in: path
+        required: true
+        description: SHA-256 of the file, as the media reference in the student's data names it.
+        schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+    get:
+      tags: [trainer]
+      operationId: trainerStudentMedia
+      summary: 'Trainer: fetch one of a student''s photos or videos'
+      description: |
+        Only a file the filtered copy of `GET /api/trainer/students/{id}/data` references,
+        posters included, under the consent of the moment. Sent with `Cache-Control: no-store`
+        and the same headers as `GET /api/media/{hash}`. Same access rules as `data`.
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            '*/*':
+              schema: { type: string, format: binary }
+        '400':
+          description: '`not-linked`: the student has not joined yet, or the link has ended.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "this student has not joined", code: "not-linked" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`trainer-pending`: the trainer is waiting for approval.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "waiting for approval", code: "trainer-pending" }
+        '404':
+          description: Not the trainer's student, photos not shared, or the file is not in the copy or not on the server.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "not found" }
+        '500':
+          description: The student's document is on disk but cannot be read.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "state unreadable" }
+
+  /api/trainer/engagement:
+    get:
+      tags: [trainer]
+      operationId: trainerEngagement
+      summary: 'Trainer: who is training and who is not'
+      description: |
+        For every joined student the trainer can reach: the days trained in the last 90 days
+        (and the latest one before them), the calendar of each published plan version and the
+        messages written in the last 7 days. No loads and no exercises; the app works out the
+        levels. Approved trainers only.
+      responses:
+        '200':
+          description: One entry per joined student.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  students:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
+                        unreadable: { type: boolean, description: 'Only when the student''s document cannot be read; `trained` and `messages` are then empty.' }
+                        trained:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              d: { type: string, description: YYYY-MM-DD }
+                              start: { oneOf: [{ type: integer }, { type: 'null' }] }
+                              end: { oneOf: [{ type: integer }, { type: 'null' }] }
+                        versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
+                        messages:
+                          type: array
+                          description: Newest first.
+                          items:
+                            type: object
+                            properties:
+                              workoutId: { oneOf: [{ type: string }, { type: 'null' }] }
+                              d: { type: string }
+                              start: { oneOf: [{ type: integer }, { type: 'null' }] }
+                              name: { oneOf: [{ type: string }, { type: 'null' }] }
+                              text: { type: string }
+                              at: { type: integer }
+              example: { students: [{ id: "Jc3nPq8sVw1yZb4d", linkedAt: 1788700000000, trained: [{ d: "2026-11-09", start: 1788940000000, end: 1788943600000 }], versions: [{ at: 1788700000000, start: "2026-11-09", phases: [{ weeks: 4, days: [1, 3] }] }], messages: [] }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`trainer-pending`: the trainer is waiting for approval.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "waiting for approval", code: "trainer-pending" }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   # Every route below exists only on an instance started with TRAINER_MODE=1.
   /api/trainer/students:
     get:
@@ -4192,7 +4361,7 @@ paths:
                       - type: 'null'
                   since: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch.' }
                   consent: { $ref: '#/components/schemas/StudentConsent' }
-              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, at: "2026-11-06T09:00:00.000Z" } }
+              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, text: 2, at: "2026-11-06T09:00:00.000Z" } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
@@ -4259,7 +4428,9 @@ paths:
       summary: 'Student: choose what the trainer may see'
       description: |
         Replaces the consent with the three answers and stamps the time. Workouts are
-        not optional, so they are not in the body. For a student account only.
+        not optional, so they are not in the body. `text`, when sent, records the version of
+        the consent text accepted; a request without it keeps the stored one. For a student
+        account only.
       requestBody:
         required: true
         content:
@@ -4817,6 +4988,7 @@ components:
             approved.
           properties:
             name: { type: string }
+            since: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch.' }
       example: { id: "Zk3q9XyPbA2LmN0v", name: "Ada", admin: false }
 
     TrainerStudent:
@@ -4842,6 +5014,7 @@ components:
         measures: { type: boolean, description: Body measurements. }
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number is ignored. From 2 on, sex, birth date, height and the media of workouts and exercises go too.' }
 
     StudentConsent:
       type: object
@@ -4850,7 +5023,22 @@ components:
         measures: { type: boolean }
         photos: { type: boolean }
         diet: { type: boolean }
+        text: { type: integer, description: 'Version of the consent text accepted; 0 (or left out) before any was.' }
         at: { oneOf: [{ type: string }, { type: 'null' }], description: 'ISO timestamp of the answer; `null` if none was recorded.' }
+
+    RxCalendar:
+      type: object
+      description: When one published plan version trains, without what it holds.
+      properties:
+        at: { type: integer, description: 'When it was published, ms since epoch.' }
+        start: { oneOf: [{ type: string }, { type: 'null' }], description: 'YYYY-MM-DD the program starts, or `null`.' }
+        phases:
+          type: array
+          items:
+            type: object
+            properties:
+              weeks: { type: integer }
+              days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: Weekdays with at least one routine. }
 
     # ------------------------------------------------------------------ WebAuthn
     # These mirror @simplewebauthn/server v13's JSON shapes (themselves the W3C

@@ -33,7 +33,7 @@ test('with TRAINER_MODE, me carries the role of a trainer and of a student', asy
     { id: 'coach001', name: 'Coach Carla', admin: false, role: 'trainer', trainerStatus: 'approved' });
   assert.equal((await s.call('/api/me', { as: 'wait0001' })).body.user.trainerStatus, 'pending');
   assert.deepEqual((await s.call('/api/me', { as: 'stud0001' })).body.user,
-    { id: 'stud0001', name: 'Student', admin: false, role: 'student', trainer: { name: 'Coach Carla' } });
+    { id: 'stud0001', name: 'Student', admin: false, role: 'student', trainer: { name: 'Coach Carla', since: null } });
   // A student whose trainer is gone has a role and no trainer.
   assert.deepEqual((await s.call('/api/me', { as: 'stud0002' })).body.user,
     { id: 'stud0002', name: 'Orphan', admin: false, role: 'student' });
@@ -58,6 +58,6 @@ test('a student is shown a trainer only while that trainer is approved and activ
   ];
   const s = await startServer(t, { env: { TRAINER_MODE: '1' }, users });
   const me = async as => (await s.call('/api/me', { as })).body.user;
-  assert.deepEqual((await me('sa000001')).trainer, { name: 'Coach Carla' });
+  assert.deepEqual((await me('sa000001')).trainer, { name: 'Coach Carla', since: null });
   for (const as of ['sp000001', 'sd000001', 'sr000001']) assert.equal('trainer' in await me(as), false, as);
 });

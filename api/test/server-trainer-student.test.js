@@ -39,10 +39,10 @@ test('GET /api/student/trainer answers the name, the date and the consent, and n
   seed(s);
   const r = await s.call('/api/student/trainer', { as: 'stud0001' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { trainer: { name: 'Coach Ana' }, since: 2222, consent: CONSENT });
+  assert.deepEqual(r.body, { trainer: { name: 'Coach Ana' }, since: 2222, consent: { ...CONSENT, text: 0 } });
   // A student who never consented: every share is a no.
   assert.deepEqual((await s.call('/api/student/trainer', { as: 'stud0002' })).body.consent,
-    { measures: false, photos: false, diet: false, at: null });
+    { measures: false, photos: false, diet: false, text: 0, at: null });
 });
 
 test('the student routes are for students: a roleless account and a trainer get 404, nobody 401', async t => {

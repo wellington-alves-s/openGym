@@ -13,8 +13,9 @@ import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detac
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile } from './trainer-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
+import { sharesOf, projectState, projectionHashes, trainingDigest, messagesOf } from './student-projection.js';
 
-const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)(\/invite|\/unlink|\/rx(?:\/draft|\/publish|\/restore|\/versions\/(\d{1,9}))?)?$/;
+const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)(\/invite|\/unlink|\/data|\/media\/([0-9a-f]{64})|\/rx(?:\/draft|\/publish|\/restore|\/versions\/(\d{1,9}))?)?$/;
 const MODEL_PATH = /^\/api\/trainer\/models\/([^/]+)$/;
 const MAX_MODELS = 100;
 const JOIN_PATH = /^\/api\/join\/([^/]+)(\/password|\/options|\/verify)?$/;
@@ -25,7 +26,9 @@ export function trainerStudentKey(req, pathname) {
   if (!m) return null;
   req.studentId = m[1];
   // .../rx/versions/<n>: the number goes on req.rxVersion, the key stays one for every n.
-  if (m[3] !== undefined) { req.rxVersion = +m[3]; return `${req.method} /api/trainer/students/{id}/rx/versions/{v}`; }
+  if (m[4] !== undefined) { req.rxVersion = +m[4]; return `${req.method} /api/trainer/students/{id}/rx/versions/{v}`; }
+  // .../media/<hash>: the same, the hash on req.mediaHash.
+  if (m[3] !== undefined) { req.mediaHash = m[3]; return `${req.method} /api/trainer/students/{id}/media/{hash}`; }
   return `${req.method} /api/trainer/students/{id}${m[2] || ''}`;
 }
 
@@ -77,12 +80,20 @@ const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone ||
 const SHARES = ['workouts', 'measures', 'photos', 'diet'];
 // Only a real `true` is a yes: anything else, a missing consent included, is a no.
 const consentOf = c => ({ measures: c?.measures === true, photos: c?.photos === true, diet: c?.diet === true });
+// The version of the consent text that was accepted: a whole number, else not there.
+const textOf = v => (Number.isInteger(v) ? { text: v } : {});
+
+const DAY = 86400000;
+const TRAINED_DAYS = 90, MESSAGE_DAYS = 7;
+// The UTC date of the link less 12 h: never later than the student's own date of joining.
+const linkedDayOf = at => (Number.isFinite(at) ? new Date(at - DAY / 2).toISOString().slice(0, 10) : null);
 
 export function trainerRoutes({
   json, readBody, readSession, db, saveDb, audit, DATA, text,
   PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
   putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
-  requireAdmin, requireOwner, isAdmin, removeAccount
+  requireAdmin, requireOwner, isAdmin, removeAccount,
+  readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile
 }) {
   const ctx = { db, DATA, saveDb };
   // readSession hands back the live db.users record, so the role checks see the current one.
@@ -159,6 +170,22 @@ export function trainerRoutes({
     return g;
   };
   const rxOf = g => readRx(DATA, g.trainer.id, g.rec.id) || emptyRx();
+  // The dates of every published version, and on which weekdays each of its phases trains.
+  const calendarOf = (trainerId, studentId) => (readRx(DATA, trainerId, studentId)?.versions || []).map(ver => {
+    const { start, phases } = programOf(ver);
+    return { at: ver.at, start, phases: phases.map(({ weeks, bundle }) => ({
+      weeks, days: Object.entries(bundle?.week || {}).filter(([, ids]) => ids?.length).map(([d]) => +d)
+    })) };
+  });
+  // The one way a student's document leaves: the projection, under the consent of this very call.
+  // null after the 500 for a file that cannot be read, which must never pass for an empty one.
+  // shortcut: parses the whole file for each media request; cache by mtime if galleries get slow.
+  const copyOf = (res, rec) => {
+    const state = readStateStrict(rec.id);
+    if (state === UNREADABLE) { console.error('state file unreadable for', rec.id); json(res, 500, { error: 'state unreadable' }); return null; }
+    const shares = sharesOf(db.users.find(u => u.id === rec.id)?.consent);
+    return { shares, data: projectState(state, shares, linkedDayOf(rec.linkedAt)) };
+  };
   // A change to the stored plan: `apply(rx, body)` is one of rx.js's pure functions. The guard, the
   // read, the _rev check and the write follow each other with no await, so two saves cannot both pass.
   // → { g, body, rx } with what was written, or null after the answer (a stale _rev is a 409 with the current plan).
@@ -220,7 +247,7 @@ export function trainerRoutes({
     const created = new Date().toISOString();
     const user = {
       id: inv.studentId, name, created, ...(h ? { pw: { h, set: created } } : {}),
-      role: 'student', trainerId: trainer.id, consent: { ...consentOf(consent), at: created }
+      role: 'student', trainerId: trainer.id, consent: { ...consentOf(consent), ...textOf(consent?.text), at: created }
     };
     writeStudent(DATA, trainer.id, { ...rec, status: 'active', linkedAt: Date.now() });
     burnStudentInvite(db, inv);
@@ -358,6 +385,42 @@ export function trainerRoutes({
       json(res, 200, { version: ver });
     },
 
+    /* ---------- following a student: read only ---------- */
+    'GET /api/trainer/students/{id}/data': async (req, res) => {
+      const g = rxGuard(req, res); if (!g) return;
+      const copy = copyOf(res, g.rec); if (!copy) return;
+      audit(req, 'student.data', { user: g.trainer, target: g.rec });
+      json(res, 200, { data: copy.data, shares: copy.shares, linkedAt: g.rec.linkedAt || null, versions: calendarOf(g.trainer.id, g.rec.id) });
+    },
+
+    // Only a file the student's projection names, so no consent means no file.
+    'GET /api/trainer/students/{id}/media/{hash}': async (req, res) => {
+      const g = rxGuard(req, res); if (!g) return;
+      const copy = copyOf(res, g.rec); if (!copy) return;
+      const f = projectionHashes(copy.data).has(req.mediaHash) && mediaFile(g.rec.id, req.mediaHash);
+      if (!f) return json(res, 404, NOT_FOUND);
+      await sendMediaFile(res, f, req.mediaHash, { 'Cache-Control': 'no-store' });
+    },
+
+    // Days, calendars and recent messages of every active student; the app works out the levels.
+    'GET /api/trainer/engagement': async (req, res) => {
+      const trainer = trainerGuard(req, res); if (!trainer) return;
+      const now = Date.now();
+      const since = new Date(now - TRAINED_DAYS * DAY).toISOString().slice(0, 10);
+      const active = listStudents(DATA, trainer.id).filter(r => r.status === 'active' && canAccessStudent(db, trainer, r.id));
+      json(res, 200, { students: active.map(rec => {
+        const state = readStateCached(rec.id);
+        // The cache answers null for no file and for a broken one alike.
+        const unreadable = !state && readStateStrict(rec.id) === UNREADABLE;
+        return {
+          id: rec.id, linkedAt: rec.linkedAt || null, ...(unreadable ? { unreadable: true } : {}),
+          trained: trainingDigest(state, since),
+          versions: calendarOf(trainer.id, rec.id),
+          messages: messagesOf(state, linkedDayOf(rec.linkedAt), now - MESSAGE_DAYS * DAY)
+        };
+      }) });
+    },
+
     /* ---------- models: reusable plans in the trainer's profile ---------- */
     'GET /api/trainer/models': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;
@@ -418,7 +481,7 @@ export function trainerRoutes({
       json(res, 200, {
         trainer: ok ? { name: trainer.name } : null,
         since: ok ? readStudent(DATA, trainer.id, me.id)?.linkedAt || null : null,
-        consent: { ...consentOf(me.consent), at: me.consent?.at || null }
+        consent: { ...consentOf(me.consent), text: me.consent?.text || 0, at: me.consent?.at || null }
       });
     },
 
@@ -440,7 +503,8 @@ export function trainerRoutes({
       const body = await readBody(req);
       if (SHARES.slice(1).some(k => typeof body[k] !== 'boolean')) return json(res, 400, { error: 'measures, photos and diet must each be true or false', code: 'bad-consent' });
       if (readSession(req) !== me) return json(res, 401, { error: 'not signed in' });
-      me.consent = { ...consentOf(body), at: new Date().toISOString() };
+      // An app from before the text had a version sends none: what was accepted stays.
+      me.consent = { ...consentOf(body), ...textOf(me.consent?.text), ...textOf(body.text), at: new Date().toISOString() };
       saveDb();
       json(res, 200, { consent: me.consent });
     },

@@ -51,12 +51,13 @@ test('the whole flow by password: preview, account, me, the trainer list, and th
 
   const r = await joinPw(s, code, { consent: { measures: true, photos: false, diet: true } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.user, { id, name: 'Rita', admin: false, role: 'student', trainer: { name: 'Coach Ana' } });
+  const since = JSON.parse(fs.readFileSync(path.join(s.dir, 'trainers', 'coachAAA', 'students', id + '.json'), 'utf8')).linkedAt;
+  assert.deepEqual(r.body.user, { id, name: 'Rita', admin: false, role: 'student', trainer: { name: 'Coach Ana', since } });
   assert.match(r.headers.get('set-cookie'), /gymsid=/);
 
   const me = await s.call('/api/me', { as: id });
   assert.equal(me.body.user.role, 'student');
-  assert.deepEqual(me.body.user.trainer, { name: 'Coach Ana' });
+  assert.deepEqual(me.body.user.trainer, { name: 'Coach Ana', since });
 
   const row = s.db().users.find(u => u.id === id);
   assert.equal(row.trainerId, 'coachAAA');
@@ -181,7 +182,8 @@ test('by passkey: options then verify make the account with its passkey', async 
   const { id, code } = await addStudent(s);
   const r = await joinPasskey(s, code, { name: 'Rita P', consent: { photos: true } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.user, { id, name: 'Rita P', admin: false, role: 'student', trainer: { name: 'Coach Ana' } });
+  assert.equal(typeof r.body.user.trainer.since, 'number');
+  assert.deepEqual(r.body.user, { id, name: 'Rita P', admin: false, role: 'student', trainer: { name: 'Coach Ana', since: r.body.user.trainer.since } });
   assert.match(r.headers.get('set-cookie'), /gymsid=/);
   const row = s.db().users.find(u => u.id === id);
   assert.equal(row.pw, undefined);
