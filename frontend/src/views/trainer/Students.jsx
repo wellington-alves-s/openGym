@@ -18,7 +18,11 @@ export const STATUS = {
   unlinked: () => t('Unlinked'),
 }
 const when = s => fmtDate(isoOf(new Date(s.linkedAt || s.created)), false, true)
-const say = e => useUI.getState().toast(e?.data?.error || e?.message || t('Could not save. Try again.'))
+export const say = e => useUI.getState().toast(e?.data?.error || e?.message || t('Could not save. Try again.'))
+export const askUnlink = (s, onConfirm) => confirmSheet({
+  title: t('Unlink {0}?', s.name), message: t('You will no longer see their workouts. They keep their own account and data.'),
+  confirmText: t('Unlink'), danger: true, onConfirm,
+})
 
 export default function Students() {
   const nav = useNavigate()
@@ -52,10 +56,7 @@ export default function Students() {
     title: t('Remove invite?'), message: t('{0} will not be able to use the link any more.', s.name),
     confirmText: t('Remove invite'), danger: true, onConfirm: () => run(() => removeStudent(s.id)),
   })
-  const unlink = s => confirmSheet({
-    title: t('Unlink {0}?', s.name), message: t('You will no longer see their workouts. They keep their own account and data.'),
-    confirmText: t('Unlink'), danger: true, onConfirm: () => run(() => unlinkStudent(s.id)),
-  })
+  const unlink = s => askUnlink(s, () => run(() => unlinkStudent(s.id)))
 
   return <div className="narrow">
     <div className="row between" style={{ margin: '8px 0 16px' }}>
@@ -70,8 +71,8 @@ export default function Students() {
       : !list.length ? <div className="card muted">{t('No students yet. Add your first student to send them an invite link.')}</div>
       : <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('Students')}>
         {list.map((s, i) => <li key={s.id} style={{ padding: '12px 14px', borderTop: i ? '1px solid var(--separator, rgba(128,128,128,.2))' : 'none' }}>
-          {/* A linked student's name opens their page (the plan); the buttons below keep their own taps. */}
-          <div {...(s.status === 'active' ? tappable(() => nav('/students/' + s.id)) : {})}>
+          {/* An invited or linked student's name opens their page; the buttons below keep their own taps. */}
+          <div {...(s.status !== 'unlinked' ? tappable(() => nav('/students/' + s.id)) : {})}>
             <div className="row between">
               <strong>{s.name}</strong>
               <span className="small dim">{STATUS[s.status]?.() || ''}</span>

@@ -6,6 +6,7 @@ import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
 import { setWeightDecimals } from './lib/format.js'
 import { studentViewOpen } from './lib/student-view-open.js'
+import { syncStudentSession, useOpenStudentView } from './lib/student-session.js'
 import { accentValue, applyAccent } from './lib/accent.js'
 import { seasonAccent } from './lib/seasonal.js'
 import { setLang, useLang, baseLang, t } from './lib/i18n.js'
@@ -46,7 +47,7 @@ import Join from './views/Join.jsx'
 import { joinTokenFromSearch, stripJoinFromUrl } from './lib/student-link.js'
 import TrainerPending from './views/TrainerPending.jsx'
 import Students from './views/trainer/Students.jsx'
-import StudentDetail from './views/trainer/StudentDetail.jsx'
+import StudentPage from './views/trainer/StudentPages.jsx'
 import PrescriptionWorkspace from './views/trainer/PrescriptionWorkspace.jsx'
 import PrescriptionPlan from './views/trainer/PrescriptionPlan.jsx'
 import ProgramView from './views/trainer/ProgramView.jsx'
@@ -140,6 +141,12 @@ function Shell() {
   // the figure shown (components/Animations.jsx). Nothing on the web.
   useAnimPacksBoot()
   const isGuest = useStore(s => s.isGuest())
+  // Which student a trainer has open follows the real location, never the page under a back swipe.
+  // Leaving one draws the next page before this effect puts the trainer's weight decimals and
+  // exercises back, so the shell draws again when the view goes.
+  const follows = isApprovedTrainer(user)
+  useOpenStudentView()
+  useLayoutEffect(() => { syncStudentSession(follows ? loc.pathname : '') }, [follows, user?.id, loc.pathname])
   // Prescribed routines left on an account that is no longer a student (or with TRAINER_MODE off)
   // still need the sync: its 404 is what takes them away.
   const holdsRx = useStore(s => (s.S.routines || []).some(isPrescribed))
@@ -331,7 +338,11 @@ function Shell() {
     // the lifter's first-launch steps, which are not theirs.
     <Routes location={l}>
       <Route path="/students" element={<Students />} />
-      <Route path="/students/:sid" element={<StudentDetail />} />
+      <Route path="/students/:sid" element={<StudentPage />} />
+      <Route path="/students/:sid/activity" element={<StudentPage tab="activity" Screen={Stats} />} />
+      <Route path="/students/:sid/history" element={<StudentPage tab="history" Screen={History} />} />
+      <Route path="/students/:sid/body" element={<StudentPage tab="body" Screen={Body} />} />
+      <Route path="/students/:sid/photos" element={<StudentPage tab="photos" Screen={ProgressPhotos} />} />
       {/* A student's draft program: the months, then a month's routines and the routine editor,
           on the workspace store of that month. */}
       <Route path="/students/:sid/plan" element={<PrescriptionWorkspace />}>

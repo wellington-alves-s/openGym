@@ -1,0 +1,123 @@
+// The first tab of a student's page (spec section 8): the week, the last workout, the messages, the
+// private notes, the plan and the options. An invited student has no `view`: the notes and the phone.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useUI } from '../../store/useUI.js'
+import { t, tn } from '../../lib/i18n.js'
+import { DAYN, DAYS, fmtDate, fmtNum } from '../../lib/format.js'
+import { workoutDay } from '../../lib/history.js'
+import { weekOf } from '../../lib/engagement.js'
+import { messageOf } from '../../lib/trainer-message.js'
+import { flushNotes, notesOf, openNotes, typeNotes, watchNotes } from '../../lib/student-notes.js'
+import { setStudentRecord } from '../../lib/student-session.js'
+import { unlinkStudent, updateStudent } from '../../lib/trainer-api.js'
+import { tappable } from '../../lib/use-sheet-keyboard.js'
+import { workoutDetailSheet } from '../../sheets.jsx'
+import { Button, TextArea } from '../../components/ui.jsx'
+import Icon from '../../components/Icon.jsx'
+import StudentDetail from './StudentDetail.jsx'
+import { askUnlink, say } from './Students.jsx'
+
+const NOTES_MAX = 4000   // the server's own limit (api/trainer-routes.js)
+const MARK = {
+  trained: { label: () => t('Trained'), icon: 'check', style: { background: 'var(--acc)', color: 'var(--on-acc)' } },
+  missed: { label: () => t('Missed'), icon: 'xmark', style: { background: 'var(--surface-2)', color: 'var(--red)' } },
+  planned: { label: () => t('Planned'), icon: 'dumbbell', style: { background: 'var(--surface-2)', color: 'var(--label-2)' } },
+  rest: { label: () => t('Rest'), icon: 'minus', style: { color: 'var(--label-3)' } },
+}
+
+function Week({ input, engagement: { sinceLast, perWeek } }) {
+  return <div className="card">
+    <h2>{t('Week')}</h2>
+    <div data-week style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', justifyItems: 'center', gap: 4, marginBottom: 12 }}>
+      {weekOf(input).map(({ iso, state }) => {
+        const day = new Date(iso + 'T12:00:00').getDay()
+        const { label, icon, style } = MARK[state]
+        return <div key={iso} role="img" aria-label={t(DAYN[day]) + ': ' + label()} title={label()} style={{ textAlign: 'center' }}>
+          <div className="small dim" style={{ marginBottom: 4 }}>{t(DAYS[day])}</div>
+          <span style={{ width: 32, height: 32, borderRadius: '50%', display: 'grid', placeItems: 'center', ...style }}><Icon name={icon} /></span>
+        </div>
+      })}
+    </div>
+    <div>{sinceLast === null ? t('Never trained') : sinceLast === 0 ? t('Trained today')
+      : tn('{0} day since the last workout', '{0} days since the last workout', sinceLast)}</div>
+    <div className="small muted">{t('{0} per week on average', fmtNum(perWeek))}</div>
+  </div>
+}
+
+function Messages({ view }) {
+  const list = view.S.workouts.filter(messageOf).sort((a, b) => (b.toTrainer.at || 0) - (a.toTrainer.at || 0)).slice(0, 5)
+  if (!list.length) return null
+  return <div className="card">
+    <h2>{t('Recent messages')}</h2>
+    {list.map((w, i) => <div key={w.id ?? i} className="row" style={{ padding: '8px 0' }} {...tappable(() => workoutDetailSheet(w, view))}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="tt" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{messageOf(w)}</div>
+        <div className="small dim">{fmtDate(workoutDay(w) || w.d, true)}</div>
+      </div>
+      <Icon name="chevronRight" className="chev" />
+    </div>)}
+  </div>
+}
+
+function PrivateNotes({ sid }) {
+  const n = useSyncExternalStore(watchNotes, () => notesOf(sid))
+  // The back button and a swipe take the field away without a blur.
+  useEffect(() => { openNotes(sid); return () => { flushNotes(sid) } }, [sid])
+  const problem = (text, retry) => <div role="alert" style={{ marginTop: 8 }}>
+    <div className="small muted" style={{ marginBottom: 8 }}>{text}</div>
+    <Button size="sm" icon="reset" onClick={() => retry(sid)}>{t('Try again')}</Button>
+  </div>
+  return <div className="card">
+    <h2>{t('Private notes')}</h2>
+    <div className="small muted" style={{ marginBottom: 8 }}>{t('Only you can see these.')}</div>
+    {n?.status === 'failed' ? problem(t('Could not load'), openNotes)
+      : n && n.status !== 'loading' && <TextArea rows={4} maxLength={NOTES_MAX} aria-label={t('Private notes')} value={n.text}
+        onChange={e => typeNotes(sid, e.target.value)} onBlur={() => flushNotes(sid)} />}
+    {n?.status === 'unsaved' && problem(t('Could not save. Try again.'), flushNotes)}
+  </div>
+}
+
+function Options({ student }) {
+  const nav = useNavigate()
+  const [phone, setPhone] = useState(student.phone || '')
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  const save = async patch => {
+    if (inFlight.current) return
+    inFlight.current = true; setBusy(true)
+    try {
+      const { student: next } = await updateStudent(student.id, patch)
+      setStudentRecord(next)
+      if ('phone' in patch) setPhone(next.phone || '')
+      useUI.getState().toast(t('Saved'))
+    } catch (e) { say(e) } finally { inFlight.current = false; setBusy(false) }
+  }
+  const unlink = () => askUnlink(student, async () => {
+    try { await unlinkStudent(student.id); nav('/students', { replace: true }) } catch (e) { say(e) }
+  })
+  return <div className="card">
+    <h2>{t('Options')}</h2>
+    <form className="row" noValidate onSubmit={e => { e.preventDefault(); save({ phone: phone.trim() }) }}>
+      <input className="input" style={{ flex: 1, minWidth: 0 }} type="tel" name="tel" autoComplete="off" inputMode="tel" placeholder={t('Phone (optional)')}
+        aria-label={t('Phone (optional)')} maxLength={30} value={phone} onChange={e => setPhone(e.target.value)} />
+      <Button size="sm" style={{ flex: 'none' }} type="submit" aria-disabled={busy}>{t('Save')}</Button>
+    </form>
+    <div className="small muted" style={{ marginTop: 6 }}>{t('Include the country code, e.g. +55.')}</div>
+    {student.status === 'active' && <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+      <Button size="sm" aria-disabled={busy} onClick={() => save({ inactive: !student.inactive })}>{student.inactive ? t('Reactivate') : t('Deactivate')}</Button>
+      <Button size="sm" variant="danger" onClick={unlink}>{t('Unlink')}</Button>
+    </div>}
+  </div>
+}
+
+export default function StudentSummary({ student, view, input, engagement }) {
+  if (!view) return <><StudentDetail student={student} /><Options student={student} /><PrivateNotes sid={student.id} /></>
+  return <>
+    <Week input={input} engagement={engagement} />
+    <Messages view={view} />
+    <PrivateNotes sid={student.id} />
+    <StudentDetail student={student} />
+    <Options student={student} />
+  </>
+}
