@@ -22,6 +22,7 @@ import { e1rmSeries, best1RM, formulaOf } from '../lib/onerm.js'
 import { currentDbLoad, workoutAs } from '../lib/dumbbells.js'
 import { maxRepsSeries } from '../lib/pyramid.js'
 import { weighInAt } from '../lib/bodyweight.js'
+import { rangeOptions, rangeStart } from '../lib/ranges.js'
 import { perSetSessions, perSetLines, dropOffSet } from '../lib/per-set.js'
 import { relativeSeries } from '../lib/relative-strength.js'
 import {
@@ -35,14 +36,6 @@ import { isWarmupRow } from '../lib/workout-model.js'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
-
-// The date range buttons under the weight chart (views/Body.jsx), and since issue #511 under
-// Exercise progress too.
-// In days, 0 = everything; a function because the labels follow the current language.
-export const rangeOptions = () => [{ value: 30, label: '1M' }, { value: 90, label: '3M' }, { value: 365, label: '1Y' }, { value: 0, label: t('All') }]
-// Where a range starts, in ms. Worked out once per pick rather than from each render's clock, so
-// the memoised chart arrays below keep their identity (LineChart drops its hover on a new one).
-const rangeStart = days => (days ? Date.now() - days * 86400000 : 0)
 
 // Which muscles the training in a window actually hit — and, the point of the card,
 // which ones it keeps missing. Shading is relative within the window (lib/muscles.js).

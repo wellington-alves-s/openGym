@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { EXIDX, EXDB, smOf } from './exercises.js'
+import { EXIDX, EXDB, exOr, smOf } from './exercises.js'
 import { LANGS, DERIVED_LOCALES } from './i18n-core.js'
 import {
   MUSCLE_NAME, exerciseMuscleSnapshot, hasExplicitMuscleMetadata, levelsOf, loadOf,
   loadOfWorkouts, loadOfWeeklyPlan, matchesMuscleGroups, muscleBalanceWindow, muscleGroupsOf,
-  musclesOf, muscleWeightsOf, rankOf
+  muscleTargets, musclesOf, muscleWeightsOf, rankOf
 } from './muscles.js'
 
 describe('multi-muscle exercise metadata', () => {
@@ -333,4 +333,11 @@ describe('remembered catalogue muscles', () => {
     own.tg = 'biceps'
     expect(Object.keys(musclesOf(own))).toEqual(['biceps'])
   })
+})
+
+it('splits an exercise into primary and secondary muscles, leaving out zero weight', () => {
+  expect(muscleTargets(exOr('0025'))).toEqual({ primary: ['chest'], secondary: ['deltoids', 'triceps'] })
+  expect(muscleTargets(exOr('2138')).primary).toEqual(['cardiovascular system'])
+  expect(muscleTargets({ muscleWeights: { chest: 1, biceps: 0.4, abs: 0 } })).toEqual({ primary: ['chest'], secondary: ['biceps'] })
+  expect(muscleTargets(exOr('gone'))).toEqual({ primary: [], secondary: [] })
 })
