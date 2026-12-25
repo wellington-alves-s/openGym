@@ -20,9 +20,11 @@ import { dayPhotosOf, removeDayPhoto, restoreDayPhoto, serverTakesDayPhotos, fil
 import { exifDateOfFile } from '../lib/exif-date.js'
 import { sameWorkout } from '../lib/workout-date.js'
 import { syncMedia } from '../lib/media-sync.js'
+import { useViewS } from '../lib/student-view.js'
 import { useMediaPicker } from '../components/CustomMediaField.jsx'
 import { CustomThumb, MediaView, useMediaUrl } from '../components/CustomMedia.jsx'
 import { Button } from '../components/ui.jsx'
+import NotShared from '../components/NotShared.jsx'
 import Icon from '../components/Icon.jsx'
 
 const toast = m => useUI.getState().toast(m)
@@ -55,6 +57,10 @@ export function progressPhotosOf(S) {
   return out
 }
 
+/** Whether a student's empty photo list is one held back, not one without photos. The photos of
+ *  workouts wait for a consent of their own (`extras`). */
+export const photosWithheld = ({ shares }, photos) => !photos.length && !(shares.photos && shares.extras)
+
 /** Runs an already-sorted progressPhotosOf() list into { d, items }[] groups of the same date. */
 export function groupByDate(photos) {
   const out = []
@@ -75,7 +81,8 @@ export function daysBetween(a, b) {
 // A photo full size, with a way to remove it (#558): it comes off the workout it belongs to,
 // exactly as the workout's own photo viewer takes it off (lib/workout-media.js), and the file is
 // left to the media clean-up like there. An Undo puts it back where it was.
-export function PhotoView({ p, close }) {
+// `readOnly`: a student's photo on the trainer's device, with nothing to remove.
+export function PhotoView({ p, close, readOnly = false }) {
   const [asking, setAsking] = useState(false)
   const remove = () => {
     const st = useStore.getState()
@@ -106,7 +113,8 @@ export function PhotoView({ p, close }) {
     <div className="mviewer-bar">
       <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="xmark" /></button>
       <span className="mviewer-count">{fmtDate(p.d, true, true)}</span>
-      <button type="button" className="iconbtn" aria-label={t('Remove')} onClick={() => setAsking(a => !a)}><Icon name="trash" /></button>
+      {readOnly ? <span style={{ width: 36 }} />
+        : <button type="button" className="iconbtn" aria-label={t('Remove')} onClick={() => setAsking(a => !a)}><Icon name="trash" /></button>}
     </div>
     <div className="mviewer-stage"><MediaView m={p.m} cls="exmedia viewer" /></div>
     {asking && <div className="mviewer-ask">
@@ -119,8 +127,9 @@ export function PhotoView({ p, close }) {
   </div>
 }
 
-export function openPhotoView(p) {
-  useUI.getState().openSheet(close => <PhotoView p={p} close={close} />, { kind: 'viewer' })
+/** `view` (lib/student-view.js): the photo is a student's, shown read only. */
+export function openPhotoView(p, view) {
+  useUI.getState().openSheet(close => <PhotoView p={p} close={close} readOnly={!!view} />, { kind: 'viewer' })
 }
 
 /** The before/after slider between two progress photos `a` (earlier) and `b` (later). */
@@ -224,30 +233,12 @@ export function AddPhotosSheet({ items, close, save }) {
   </>
 }
 
-export default function ProgressPhotos() {
-  const nav = useNavigate()
-  const S = useStore(s => s.S)
+// The "Add photos" button and all it needs to write; not mounted on a student's gallery. `hidden`
+// while comparing, so a pick under way keeps its state.
+function AddPhotos({ hidden }) {
   const update = useStore(s => s.update)
-  const photos = useMemo(() => progressPhotosOf(S), [S.workouts, S.dayPhotos])
-  const groups = useMemo(() => groupByDate(photos), [photos])
-  const [comparing, setComparing] = useState(false)
-  const [picked, setPicked] = useState([])   // up to 2 photo keys, in tap order
   const { pick, busy, canAdd, showAdd } = useMediaPicker()
   const fileRef = useRef(null)
-
-  const toggle = p => setPicked(cur => {
-    if (cur.includes(p.key)) return cur.filter(k => k !== p.key)
-    return cur.length >= 2 ? [cur[1], p.key] : [...cur, p.key]
-  })
-  const cancelCompare = () => { setComparing(false); setPicked([]) }
-  const runCompare = () => {
-    if (picked.length !== 2) return
-    const [ha, hb] = picked
-    const a = photos.find(p => p.key === ha)
-    const b = photos.find(p => p.key === hb)
-    cancelCompare()
-    if (a && b) openProgressCompare(a, b)
-  }
   // Several photos at once (#557), each filed under the day it was taken where its EXIF says so,
   // else under the day picked in the sheet (today unless changed); see fileProgressPhoto.
   const user = useStore(s => s.user)
@@ -270,29 +261,58 @@ export default function ProgressPhotos() {
     if (n.noRoom) toast(t('Your server keeps photos only on days with a workout. An update lets it keep them for any day.'))
   }
 
+  if (hidden || !showAdd) return null
+  return <div className="row" style={{ marginBottom: 16 }}>
+    <Button icon={busy ? 'image' : 'camera'} disabled={!canAdd || busy} onClick={() => fileRef.current?.click()}>
+      {busy ? t('Loading…') : t('Add photos')}
+    </Button>
+    <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFiles} />
+  </div>
+}
+
+// With a `view` (lib/student-view.js) it is a student's gallery, read by the trainer.
+export default function ProgressPhotos({ view }) {
+  const nav = useNavigate()
+  const S = useViewS(view)
+  const photos = useMemo(() => progressPhotosOf(S), [S.workouts, S.dayPhotos])
+  const groups = useMemo(() => groupByDate(photos), [photos])
+  const [comparing, setComparing] = useState(false)
+  const [picked, setPicked] = useState([])   // up to 2 photo keys, in tap order
+
+  const toggle = p => setPicked(cur => {
+    if (cur.includes(p.key)) return cur.filter(k => k !== p.key)
+    return cur.length >= 2 ? [cur[1], p.key] : [...cur, p.key]
+  })
+  const cancelCompare = () => { setComparing(false); setPicked([]) }
+  const runCompare = () => {
+    if (picked.length !== 2) return
+    const [ha, hb] = picked
+    const a = photos.find(p => p.key === ha)
+    const b = photos.find(p => p.key === hb)
+    cancelCompare()
+    if (a && b) openProgressCompare(a, b)
+  }
+  const home = view ? view.paths.body : '/body'
+  const withheld = !!view && photosWithheld(view, photos)
+
   return <>
-    <div className="hdr"><button className="iconbtn" data-back="/body" onClick={() => nav('/body')} aria-label={t('Body')}><Icon name="chevronLeft" /></button>
+    <div className="hdr"><button className="iconbtn" data-back={home} onClick={() => nav(home)} aria-label={t('Body')}><Icon name="chevronLeft" /></button>
       <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('Progress photos')}</h1>
-        <div className="sub">{tn('{0} photo', '{0} photos', photos.length)}</div></div>
+        {!withheld && <div className="sub">{tn('{0} photo', '{0} photos', photos.length)}</div>}</div>
       {photos.length >= 2 && (comparing
         ? <Button size="sm" variant="ghost" onClick={cancelCompare}>{t('Cancel')}</Button>
         : <Button size="sm" variant="tinted" onClick={() => setComparing(true)}>{t('Compare')}</Button>)}
     </div>
 
-    {!comparing && showAdd && <div className="row" style={{ marginBottom: 16 }}>
-      <Button icon={busy ? 'image' : 'camera'} disabled={!canAdd || busy} onClick={() => fileRef.current?.click()}>
-        {busy ? t('Loading…') : t('Add photos')}
-      </Button>
-      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFiles} />
-    </div>}
+    {!view && <AddPhotos hidden={comparing} />}
 
-    {comparing && <div className="small dim" style={{ margin: '0 0 12px' }}>
+    {comparing && !withheld && <div className="small dim" style={{ margin: '0 0 12px' }}>
       {picked.length < 2 ? t('Pick two photos to compare.') : t('Ready! Open the comparison.')}
     </div>}
 
-    {!photos.length
+    {withheld ? <div className="card"><NotShared /></div> : !photos.length
       ? <div className="empty"><div className="ico"><Icon name="image" /></div>
-          {t('No progress photos yet. Add one for today or any day before.')}
+          {view ? t('No data yet') : t('No progress photos yet. Add one for today or any day before.')}
         </div>
       : groups.map(g => (
         <div key={g.d} style={{ marginBottom: 18 }}>
@@ -304,7 +324,7 @@ export default function ProgressPhotos() {
                 <button key={p.key} type="button" data-swipe-ignore
                   className={'wmedia-item' + (selected ? ' pp-selected' : '')}
                   aria-label={fmtDate(p.d, true)}
-                  onClick={() => (comparing ? toggle(p) : openPhotoView(p))}>
+                  onClick={() => (comparing ? toggle(p) : openPhotoView(p, view))}>
                   <CustomThumb ex={{ custom: true, media: p.m }} />
                   {selected && <span className="pp-check"><Icon name="check" /></span>}
                 </button>
@@ -314,7 +334,7 @@ export default function ProgressPhotos() {
         </div>
       ))}
 
-    {comparing && picked.length === 2 && <div className="pp-cta">
+    {comparing && !withheld && picked.length === 2 && <div className="pp-cta">
       <Button variant="primary" onClick={runCompare}>{t('Compare')}</Button>
     </div>}
   </>

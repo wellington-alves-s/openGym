@@ -3185,4 +3185,5 @@ export default {
   'Message to your trainer': 'Mensagem para o teu personal trainer',
   'How did it go? Your trainer reads this.': 'Como correu? O teu personal trainer lê isto.',
   'Message from the student': 'Mensagem do aluno',
+  'The student does not share this.': 'O aluno não partilha isto.',
 }

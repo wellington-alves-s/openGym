@@ -10,6 +10,7 @@ import {
 } from '../lib/measurements.js'
 import { fmtDate, fmtNum, uid } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
+import { useViewS } from '../lib/student-view.js'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, Section, Segmented, SelectRow, Switch, TextField } from '../components/ui.jsx'
@@ -95,8 +96,11 @@ export function manageMeasurementsSheet() {
   return useUI.getState().openSheet(close => <ManageMeasurements close={close} />)
 }
 
-export default function MeasurementsTab() {
-  const S = useStore(s => s.S)
+// With a `view` (lib/student-view.js) they are a student's, read by the trainer. Nothing the trainer
+// does here writes that document into its usual shape, so a copy is put in it first.
+export default function MeasurementsTab({ view }) {
+  const raw = useViewS(view)
+  const S = useMemo(() => (view ? normalizeMeasurementsState({ ...raw }) : raw), [raw, view])
   const [range, setRange] = useState(90)
   const available = useMemo(() => {
     const out = enabledMeasurementFields(S)
@@ -107,8 +111,8 @@ export default function MeasurementsTab() {
       const key = 'other:' + custom.id
       if (latestMeasurement(S, key) && !out.some(f => f.key === key)) out.push({ key, label: custom.name, unit: custom.unit, custom: true, group: 'Other' })
     }
-    return out
-  }, [S])
+    return view ? out.filter(f => latestMeasurement(S, f.key)) : out
+  }, [S, view])
   const fallback = available.find(f => f.key === 'waist')?.key || available[0]?.key || null
   const [selected, setSelected] = useState(fallback)
   const key = available.some(f => f.key === selected) ? selected : fallback
@@ -136,7 +140,7 @@ export default function MeasurementsTab() {
           <div className="big" style={{ marginTop: 3 }}>{latest ? <>{fmtNum(latest.y)} <span className="muted" style={{ fontSize: '1rem' }}>{unit}</span></> : '–'}</div>
           {delta != null && delta !== 0 && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{delta > 0 ? '+' : ''}{withUnit(delta, unit)} {t('since previous')}</div>}
         </div>
-        <Button size="sm" icon="plus" onClick={() => bodyCheckinSheet()}>{t('Log')}</Button>
+        {!view && <Button size="sm" icon="plus" onClick={() => bodyCheckinSheet()}>{t('Log')}</Button>}
       </div>
       {available.length > 0 && <div className="sect-b measure-select"><SelectRow
         title={t('Measurement')} sheetTitle={t('Choose measurement')} value={key} onChange={setSelected}
@@ -147,14 +151,14 @@ export default function MeasurementsTab() {
       <div className="chart"><LineChart points={points} h={170} unit={unit} color="var(--teal)" /></div>
     </div>
 
-    {!available.length && <div className="card">
+    {!view && !available.length && <div className="card">
       <div className="muted small">{t('Choose the measurements you want to track, then log your first check-in.')}</div>
       <div style={{ height: 10 }} /><Button onClick={manageMeasurementsSheet}>{t('Choose measurements')}</Button>
     </div>}
 
     <div className="row between" style={{ margin: '18px 2px 10px' }}>
       <h4 className="sec" style={{ margin: 0 }}>{t('Measurement history')}</h4>
-      <Button size="sm" variant="ghost" icon="gear" onClick={manageMeasurementsSheet}>{t('Fields')}</Button>
+      {!view && <Button size="sm" variant="ghost" icon="gear" onClick={manageMeasurementsSheet}>{t('Fields')}</Button>}
     </div>
     {recent.length ? <div className="list">{recent.map(entry => {
       const count = MEASUREMENT_KEYS.filter(k => entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
@@ -162,10 +166,10 @@ export default function MeasurementsTab() {
       return <div className="card measure-history" key={entry.d}>
         <div className="row between">
           <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}</div></div>
-          <div className="row" style={{ gap: 4 }}>
+          {!view && <div className="row" style={{ gap: 4 }}>
             <button className="iconbtn" onClick={() => bodyCheckinSheet(entry.d)} aria-label={t('Edit')}><Icon name="pencil" /></button>
             <button className="iconbtn" style={{ color: 'var(--red)' }} onClick={() => remove(entry)} aria-label={t('Delete')}><Icon name="trash" /></button>
-          </div>
+          </div>}
         </div>
         {previewFields.length > 0 && <div className="measure-preview">{previewFields.map(({ field: f, value }) => <span key={f.key}>{t(f.label)} <b>{withUnit(value, fieldUnit(f, S.unit))}</b></span>)}</div>}
       </div>

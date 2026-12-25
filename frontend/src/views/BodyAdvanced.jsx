@@ -29,7 +29,9 @@ function Row({ label, value, extra }) {
   </div>
 }
 
-export default function BodyAdvanced({ S }) {
+// With a `view` (lib/student-view.js) `S` is a student's: nothing to turn on, and no line telling the
+// reader what to log.
+export default function BodyAdvanced({ S, view }) {
   const a = latestAssessment(S, todayISO())
   // Memoised: LineChart drops its hover on a new points array.
   const chart = useMemo(() => {
@@ -49,11 +51,13 @@ export default function BodyAdvanced({ S }) {
     normalizeMeasurementsState(s)
     s.measurementEnabled.push(...ADVANCED_MEASUREMENT_KEYS.filter(k => !s.measurementEnabled.includes(k)))
   })
-  const switchButton = offKeys.length > 0 && <Button size="sm" variant="tinted" onClick={turnOn}>{t('Turn on skinfolds and bones')}</Button>
+  const switchButton = !view && offKeys.length > 0 && <Button size="sm" variant="tinted" onClick={turnOn}>{t('Turn on skinfolds and bones')}</Button>
   const { jp7, jp3 } = a.fat
   const hasFat = jp7 !== null || jp3 !== null
+  const missing = view ? a.missing.filter(m => m === 'age-out-of-range') : a.missing
+  if (view && !missing.length && !hasFat && !a.ideal) return <div className="card muted small">{t('No data yet')}</div>
   // The invitation only when nothing is logged; logged skinfolds get the list of what is missing.
-  if (a.missing.includes('needs-skinfolds') && !hasFat && !a.simple && !a.ideal) return <div className="card">
+  if (!view && a.missing.includes('needs-skinfolds') && !hasFat && !a.simple && !a.ideal) return <div className="card">
     <div className="muted small" style={{ marginBottom: 10 }}>{t('Log your skinfolds to estimate your body fat and body composition.')}</div>
     {switchButton}
   </div>
@@ -82,11 +86,11 @@ export default function BodyAdvanced({ S }) {
     {a.ideal && <div className="card">
       <h2>{t('Ideal weight')}</h2>
       <div style={{ fontSize: 22, fontWeight: 700 }}>{kg(a.ideal.minKg) + ' – ' + kg(a.ideal.maxKg)}</div>
-      {last && <div className="muted small" style={{ marginTop: 4 }}>{Number(last.w) < shownBound(a.ideal.minKg) ? t('Your latest weight is below this range')
+      {!view && last && <div className="muted small" style={{ marginTop: 4 }}>{Number(last.w) < shownBound(a.ideal.minKg) ? t('Your latest weight is below this range')
         : Number(last.w) > shownBound(a.ideal.maxKg) ? t('Your latest weight is above this range') : t('Your latest weight is within this range')}</div>}
     </div>}
-    {(a.missing.length > 0 || switchButton) && <div className="card">
-      {a.missing.map(m => <div key={m} className="muted small" style={{ marginBottom: 6 }}>{MISSING[m]()}</div>)}
+    {(missing.length > 0 || switchButton) && <div className="card">
+      {missing.map(m => <div key={m} className="muted small" style={{ marginBottom: 6 }}>{MISSING[m]()}</div>)}
       {switchButton}
     </div>}
   </>

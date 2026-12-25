@@ -365,7 +365,7 @@ function BwSheet({ required, onDone, close }) {
         {recent.map(b => <WeighInRow key={b.d} b={b} unit={unit} />)}
       </div>
       {st.bodyweight.length > recent.length && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
+        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => weighInsSheet()}>{t('All weigh-ins')}</Button>
       </div>}
     </>}
   </>
@@ -381,7 +381,7 @@ export function bwSheet(opts = {}) {
 // sheet's three are the ones just typed, where taking back a typo in one tap is the point.
 // Either way the toast offers Undo (#756): the weigh-in comes back as it was, and the store
 // records it as added back (stampDeletions), so a device that synced the removal keeps it too.
-function WeighInRow({ b, unit, confirm = false }) {
+function WeighInRow({ b, unit, confirm = false, readOnly = false }) {
   const delEntry = () => {
     const kept = { ...b }
     update(s => { s.bodyweight = s.bodyweight.filter(x => x.d !== b.d) })
@@ -402,7 +402,7 @@ function WeighInRow({ b, unit, confirm = false }) {
   return <div className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
     <span className="small muted">{fmtDate(b.d, true)}</span>
     <span className="row" style={{ gap: 12 }}><b>{fmtNum(b.w)} {unit}</b>
-      <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button></span>
+      {!readOnly && <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button>}</span>
   </div>
 }
 
@@ -411,8 +411,8 @@ function WeighInRow({ b, unit, confirm = false }) {
 // moved from the week before, the numbers behind the curve on the card. The chart plots the
 // weekly means, since the swing from one morning to the next is what makes a single weigh-in
 // hard to read. The weeks start on the profile's first day of the week.
-function WeighIns() {
-  const st = useStore(s => s.S)
+function WeighIns({ view }) {
+  const st = useViewS(view)
   const ws = weekStartOf(st)
   const weeks = useMemo(() => weeklyWeights(st.bodyweight, ws), [st.bodyweight, ws])
   const points = useMemo(() => [...weeks].reverse()
@@ -420,7 +420,7 @@ function WeighIns() {
   const n = weeks.reduce((sum, w) => sum + w.n, 0)
   if (!n) return <>
     <h3>{t('Weigh-ins')}</h3>
-    <div className="empty"><div className="ico"><Icon name="scale" /></div>{t('No weigh-ins yet. Log your weight to start the curve.')}</div>
+    <div className="empty"><div className="ico"><Icon name="scale" /></div>{view ? t('No data yet') : t('No weigh-ins yet. Log your weight to start the curve.')}</div>
   </>
   return <>
     <h3 style={{ marginBottom: 2 }}>{t('Weigh-ins')}</h3>
@@ -435,18 +435,19 @@ function WeighIns() {
         <div className="row between" style={{ margin: '16px 2px 4px', gap: 8 }}>
           <span className="small" style={{ fontWeight: 600 }}>{t('Week of {0}', fmtDate(w.key))}</span>
           <span className="small row" style={{ gap: 8 }}>
-            {moved && <span className="row" style={{ gap: 2, fontWeight: 500, color: bwDeltaColor(w.delta, w.avg) }}>
+            {moved && <span className="row" style={{ gap: 2, fontWeight: 500, color: bwDeltaColor(w.delta, w.avg, st.targetW) }}>
               <Icon name={w.delta > 0 ? 'arrowUp' : 'arrowDown'} style={{ fontSize: 12 }} />{fmtNum(Math.abs(w.delta))}
             </span>}
             <span className="muted" style={{ whiteSpace: 'nowrap' }}>{t('Average {0}', fmtNum(w.avg) + ' ' + st.unit)}</span>
           </span>
         </div>
-        <div className="list" style={{ gap: 0 }}>{w.entries.map(b => <WeighInRow key={b.d} b={b} unit={st.unit} confirm />)}</div>
+        <div className="list" style={{ gap: 0 }}>{w.entries.map(b => <WeighInRow key={b.d} b={b} unit={st.unit} confirm readOnly={!!view} />)}</div>
       </div>
     })}
   </>
 }
-export const weighInsSheet = () => ui().openSheet(close => <WeighIns close={close} />)
+/** `view` (lib/student-view.js): the weigh-ins are a student's, shown read only. */
+export const weighInsSheet = view => ui().openSheet(close => <WeighIns close={close} view={view} />)
 
 /* ============================ import from another app ============================ */
 // "12 sets bring an RPE with them": the file rated its sets. The column is off by default, so

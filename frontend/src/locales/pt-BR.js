@@ -2271,6 +2271,7 @@ export const PT_BR_OVERRIDES = {
   'Message to your trainer': 'Recado para o personal',
   'How did it go? Your trainer reads this.': 'Como foi? O seu personal lê este texto.',
   'Message from the student': 'Recado do aluno',
+  'The student does not share this.': 'O aluno não compartilha isto.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

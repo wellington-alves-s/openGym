@@ -3205,4 +3205,5 @@ export default {
   'Message to your trainer': 'Message to your trainer',
   'How did it go? Your trainer reads this.': 'How did it go? Your trainer reads this.',
   'Message from the student': 'Message from the student',
+  'The student does not share this.': 'The student does not share this.',
 }

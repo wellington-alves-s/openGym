@@ -23,15 +23,20 @@ const STATUS = {
 
 export const rateText = (rate, unit) => t('Trend {0} a week ({1})', signed(rate.perWeek) + ' ' + unit, signed(rate.pct) + ' %')
 
-export default function WeightRate({ S }) {
+// With a `view` (lib/student-view.js) it is a student's: the figures only, no way to the range.
+export default function WeightRate({ S, view }) {
   const rate = useMemo(() => weightRate(S.bodyweight), [S.bodyweight])
   const corridor = rateCorridor(S.rateGoal)
-  if (!rate.enough && !corridor) return null
+  if (!rate.enough && (view || !corridor)) return null
   const status = rateStatus(rate, S.rateGoal)
-  return <button type="button" className="bw-rate small" onClick={rateGoalSheet} aria-label={t('Weekly rate')}>
+  const body = <>
     <Icon name="chartLine" style={{ fontSize: 13 }} />
     <span className="bw-rate-t">{rate.enough ? rateText(rate, S.unit) : t('A few more weigh-ins, spread over the next days, and you get a weekly trend.')}</span>
     {status && <b style={{ color: STATUS[status].color }}>{STATUS[status].text(corridor.dir)}</b>}
+  </>
+  if (view) return <div className="bw-rate small" style={{ cursor: 'auto' }}>{body}</div>
+  return <button type="button" className="bw-rate small" onClick={rateGoalSheet} aria-label={t('Weekly rate')}>
+    {body}
     <Icon name="chevronRight" className="dim" style={{ fontSize: 11, marginInlineStart: 'auto' }} />
   </button>
 }

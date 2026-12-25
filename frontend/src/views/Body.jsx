@@ -5,8 +5,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
+import { useViewS } from '../lib/student-view.js'
 import { fmtDate, fmtNum, todayISO } from '../lib/format.js'
-import { normalizeBirthDate } from '../lib/body-profile.js'
+import { normalizeBirthDate, normalizeSex } from '../lib/body-profile.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import { rangeOptions } from '../lib/ranges.js'
 import { bmiOf, normalizeHeightCm } from '../lib/bmi.js'
@@ -19,16 +20,21 @@ import LineChart from '../components/LineChart.jsx'
 import WeightRate from '../components/WeightRate.jsx'
 import Icon from '../components/Icon.jsx'
 import ActivityTabs from '../components/ActivityTabs.jsx'
+import NotShared from '../components/NotShared.jsx'
 import { Button, NumberField, Segmented } from '../components/ui.jsx'
-import { progressPhotosOf, openPhotoView } from './ProgressPhotos.jsx'
+import { progressPhotosOf, openPhotoView, photosWithheld } from './ProgressPhotos.jsx'
 import MeasurementsTab from './Measurements.jsx'
 import BodyAdvanced from './BodyAdvanced.jsx'
 
 const BAND = { under: () => t('Underweight'), normal: () => t('Normal weight'), over: () => t('Overweight'), obese: () => t('Obesity') }
 
-function Photos({ S }) {
+function Photos({ S, view }) {
   const nav = useNavigate()
   const photos = useMemo(() => progressPhotosOf(S).slice(0, 10), [S.workouts, S.dayPhotos])
+  if (view && !photos.length) return <div className="card">
+    <h2>{t('Progress photos')}</h2>
+    {photosWithheld(view, photos) ? <NotShared /> : <div className="muted small">{t('No data yet')}</div>}
+  </div>
   if (!photos.length) return <div className="card">
     <div className="muted small" style={{ marginBottom: 10 }}>{t('No progress photos yet. Add one for today or any day before.')}</div>
     <Button size="sm" icon="camera" onClick={() => bodyCheckinSheet()}>{t('Check-in')}</Button>
@@ -36,13 +42,13 @@ function Photos({ S }) {
   return <div className="card">
     <div className="row between" style={{ marginBottom: 8 }}>
       <h2 style={{ margin: 0 }}>{t('Progress photos')}</h2>
-      <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav('/progress-photos')}>{t('See all')}</Button>
+      <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav(view ? view.paths.photos : '/progress-photos')}>{t('See all')}</Button>
     </div>
     <div className="row body-photos" data-swipe-ignore style={{ gap: 8, overflowX: 'auto', alignItems: 'flex-start' }}>
       {photos.map(p => {
         const bw = S.bodyweight.find(b => b.d === p.d)
         return <button key={p.key} type="button" className="wmedia-item" style={{ flex: '0 0 84px' }}
-          aria-label={fmtDate(p.d, true)} onClick={() => openPhotoView(p)}>
+          aria-label={fmtDate(p.d, true)} onClick={() => openPhotoView(p, view)}>
           <CustomThumb ex={{ custom: true, media: p.m }} />
           <span className="small muted" style={{ display: 'block' }}>{fmtDate(p.d, true)}</span>
           {bw && <span className="small" style={{ display: 'block' }}>{fmtNum(bw.w) + ' ' + S.unit}</span>}
@@ -52,7 +58,7 @@ function Photos({ S }) {
   </div>
 }
 
-function WeightTab({ S }) {
+function WeightTab({ S, view }) {
   const [range, setRange] = useState(90)
   const bws = S.bodyweight
   const last = bws.at(-1), prev = bws.at(-2)
@@ -67,18 +73,19 @@ function WeightTab({ S }) {
     <div className="row between bw-head" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
       {last ? <div>
         <div style={{ fontSize: 26, fontWeight: 700 }}>{fmtNum(last.w) + ' ' + S.unit}</div>
-        {delta != null && <div className="small" style={{ color: bwDeltaColor(delta, last.w) }}>{(delta > 0 ? '+' : '') + fmtNum(delta) + ' ' + S.unit}</div>}
+        {delta != null && <div className="small" style={{ color: bwDeltaColor(delta, last.w, S.targetW) }}>{(delta > 0 ? '+' : '') + fmtNum(delta) + ' ' + S.unit}</div>}
         {/* diff can be -0 (body-goal.js); a falsy one means the goal is reached */}
         {gap && gap.diff ? <div className="small muted">{t('{0} to go', fmtNum(Math.abs(gap.diff)) + ' ' + S.unit)}</div> : null}
-      </div> : <div className="muted">{t('Log your weight')}</div>}
-      <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>
+      </div> : <div className="muted">{view ? t('No data yet') : t('Log your weight')}</div>}
+      {view ? S.targetW ? <span className="small muted">{t('Goal')} {fmtNum(S.targetW) + ' ' + S.unit}</span> : null
+        : <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>}
     </div>
     {last && <>
       <Segmented className="seg-range" value={range} onChange={setRange} options={rangeOptions()} />
       <div className="chart"><LineChart points={pts} h={160} unit={S.unit} goal={S.targetW} /></div>
-      <WeightRate S={S} />
+      <WeightRate S={S} view={view} />
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
+        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => weighInsSheet(view)}>{t('All weigh-ins')}</Button>
       </div>
     </>}
   </div>
@@ -147,21 +154,49 @@ function Diagnosis({ S }) {
   </div>
 }
 
-export default function Body() {
-  const S = useStore(s => s.S)
+// The same card on a student's page (lib/student-view.js): what the profile holds, with no inputs.
+function StudentDiagnosis({ S, shares }) {
+  if (!shares.measures) return <div className="card"><h2>{t('Diagnosis')}</h2><NotShared /></div>
+  if (!shares.extras) return <div className="card">
+    <h2>{t('Diagnosis')}</h2>
+    <div>{[t('Height'), t('Sex'), t('Birth date')].join(' · ')}</div>
+    <NotShared />
+  </div>
+  const height = normalizeHeightCm(S.heightCm), sex = normalizeSex(S.sex), birth = normalizeBirthDate(S.birthDate)
+  const b = bmiOf(S)
+  const row = (label, value) => <div className="row between" style={{ padding: '4px 0' }}><span>{label}</span><span>{value || '–'}</span></div>
+  return <div className="card">
+    <h2>{t('Diagnosis')}</h2>
+    {row(t('Height'), height && fmtNum(toMeasurementDisplay(height, S.unit)) + ' ' + measurementUnit(S.unit))}
+    {row(t('Sex'), sex && (sex === 'm' ? t('Male') : t('Female')))}
+    {row(t('Birth date'), birth && fmtDate(birth, true, true))}
+    {row(t('BMI'), b && <><b>{fmtNum(b.value)}</b> {BAND[b.band]()}</>)}
+    {b && <div className="muted small" style={{ marginTop: 4 }}>{t('BMI is only a reference. It does not tell muscle from fat.')}</div>}
+  </div>
+}
+
+// With a `view` (lib/student-view.js) it is a student's body, read by the trainer. The Advanced tab
+// works everything out from the sex, birth date or height, which have a consent of their own.
+export default function Body({ view }) {
+  const S = useViewS(view)
   const [params, setParams] = useSearchParams()
   const tab = ['measurements', 'advanced'].includes(params.get('tab')) ? params.get('tab') : 'weight'
+  const withheld = view && tab !== 'weight' && !(view.shares.measures && (tab === 'measurements' || view.shares.extras))
   return <>
-    <div className="hdr">
-      <div style={{ flex: 1 }}><h1>{t('Body')}</h1></div>
-      <Button size="sm" variant="tinted" icon="plus" onClick={() => bodyCheckinSheet()}>{t('Check-in')}</Button>
-    </div>
-    <ActivityTabs />
-    <Photos S={S} />
+    {!view && <>
+      <div className="hdr">
+        <div style={{ flex: 1 }}><h1>{t('Body')}</h1></div>
+        <Button size="sm" variant="tinted" icon="plus" onClick={() => bodyCheckinSheet()}>{t('Check-in')}</Button>
+      </div>
+      <ActivityTabs />
+    </>}
+    <Photos S={S} view={view} />
     <Segmented value={tab} onChange={v => setParams({ tab: v }, { replace: true })}
       options={[{ value: 'weight', label: t('Weight') }, { value: 'measurements', label: t('Measurements') }, { value: 'advanced', label: t('Advanced') }]} />
     <div style={{ height: 12 }} />
-    {tab === 'weight' ? <WeightTab S={S} /> : tab === 'advanced' ? <BodyAdvanced S={S} /> : <MeasurementsTab />}
-    <Diagnosis S={S} />
+    {withheld ? <div className="card"><NotShared /></div>
+      : tab === 'weight' ? <WeightTab S={S} view={view} />
+        : tab === 'advanced' ? <BodyAdvanced S={S} view={view} /> : <MeasurementsTab view={view} />}
+    {view ? <StudentDiagnosis S={S} shares={view.shares} /> : <Diagnosis S={S} />}
   </>
 }
