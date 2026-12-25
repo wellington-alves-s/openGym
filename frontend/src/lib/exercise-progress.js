@@ -3,7 +3,7 @@
 // list (lib/exercise-history.js), so a chart, a record and the History tab never disagree.
 import { exerciseHistory } from './exercise-history.js'
 import { EXIDX, beatsWeight, isAssisted } from './exercises.js'
-import { bestWeightForEntry, completedRepsOf, metricEntriesForExercise, workoutAt } from './history.js'
+import { completedRepsOf, metricEntriesForExercise, workoutAt } from './history.js'
 import { fmtNum } from './format.js'
 import { speedUnitOf, speedLabel, toSpeed } from './speed.js'
 import { t, exerciseNameFor } from './i18n-core.js'
@@ -163,7 +163,7 @@ export function exerciseRecords(S, exId) {
 
 /** The latest figure of an exercise, as the lists quote it; `mx` is 0 when no session has one. */
 export function currentValue(S, exId) {
-  const { metric, sessions } = exerciseHistory(S, exId, { limit: Infinity })
+  const { sessions } = exerciseHistory(S, exId, { limit: Infinity })
   const speedUnit = speedUnitOf(S)
   for (const s of sessions) {
     if (s.mode === 'cardio') {
@@ -172,8 +172,7 @@ export function currentValue(S, exId) {
       const sec = Math.max(0, ...s.sets.map(x => Number(x.sec) || 0))
       if (sec > 0) return { mx: sec, unit: 's' }
     } else {
-      const load = metric === 'weight' ? s.value : bestWeightForEntry({ id: exId, target: s.target, sets: s.sets })
-      if (load > 0) return { mx: load, unit: S.unit }
+      if (s.load > 0) return { mx: s.load, unit: S.unit }
       // Unloaded reps work still has a current figure, its rep count.
       const reps = mostReps(s.sets)
       if (reps > 0) return { mx: reps, unit: t('reps') }
@@ -186,8 +185,9 @@ export function currentValue(S, exId) {
 export function recentExercises(S, n = 5) {
   const seen = new Set(), out = []
   for (const w of [...(S?.workouts || [])].sort((a, b) => workoutAt(b) - workoutAt(a))) {
-    for (const { id } of w.entries || []) {
+    for (const e of w.entries || []) {
       if (out.length >= n) return out
+      const id = e?.id
       if (seen.has(id) || !metricEntriesForExercise(w, id).length) continue
       seen.add(id)
       const name = loggedName(S, id)

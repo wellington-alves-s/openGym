@@ -179,9 +179,20 @@ describe('currentValue', () => {
     const noSpeed = session(2, '0025', [{ min: 20, done: true }], { target: { mode: 'cardio' } })
     expect(currentValue(profile(session(0, '0025', [work(60, 5)]), noSpeed), '0025')).toEqual({ mx: 60, unit: 'kg' })
   })
+
+  it('reads an older session that has only topW when the latest mode has no figure', () => {
+    const noSpeed = session(2, '0025', [{ min: 20, done: true }], { target: { mode: 'cardio' } })
+    expect(currentValue(profile(session(0, '0025', [], { topW: 70 }), noSpeed), '0025')).toEqual({ mx: 70, unit: 'kg' })
+  })
 })
 
 describe('recentExercises', () => {
+  it('skips a null entry in a workout', () => {
+    const S = profile(session(0, '0025', [work(60, 5)]))
+    S.workouts[0].entries.unshift(null)
+    expect(recentExercises(S).map(x => x.id)).toEqual(['0025'])
+  })
+
   it('lists the five most recently trained, unknown ones by their logged name', () => {
     const r = recentExercises(S_sevenExercises, 5)
     expect(r).toHaveLength(5)

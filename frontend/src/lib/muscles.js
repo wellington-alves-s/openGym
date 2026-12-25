@@ -247,11 +247,13 @@ export function musclesOf(ex) {
 }
 const positiveOf = weights => Object.fromEntries(Object.entries(weights).filter(([, weight]) => weight > 0))
 
-/** The muscles an exercise names, split by weight: 1 is primary, less is secondary, 0 left out. */
+/** The muscles an exercise names: the heaviest weight (1, or less when only a body part of several
+ *  muscles is known) is primary, less is secondary, 0 left out. */
 export function muscleTargets(ex) {
   const weights = musclesOf(ex)
   const all = inMuscleOrder(Object.keys(weights))
-  return { primary: all.filter(m => weights[m] >= 1), secondary: all.filter(m => weights[m] < 1) }
+  const top = Math.max(...Object.values(weights))
+  return { primary: all.filter(m => weights[m] === top), secondary: all.filter(m => weights[m] < top) }
 }
 
 /** Snapshot display and weighted muscle metadata into a completed history entry. */

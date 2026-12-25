@@ -76,7 +76,7 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
   let best = 0, prId = null
   const sessions = [], points = [], e1rmPoints = []
   logged.forEach(l => {
-    const { w, en, mode: m, rows, warm, e1rm } = l
+    const { w, en, mode: m, rows, warm, load, e1rm } = l
     const value = m === mode ? valueOf(l) : null
     const t = workoutAt(w)
     // "PR" goes on the session that first reached the all-time best, not on every session
@@ -86,7 +86,7 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     if (value > 0) points.push({ t, d: w.d, y: value, e1rm })
     if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })
     sessions.push({
-      id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, e1rm,
+      id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, load, e1rm,
       volume: m === 'reps' ? entryVolume(warm.length ? [...warm, ...rows] : rows, en) : null,
       reps: m === 'reps' ? rows.reduce((n, s) => n + completedRepsOf(s), 0) : null,
       speed: m === 'cardio' ? Math.max(0, ...rows.map(s => Number(s.speed) || 0)) || null : null,

@@ -340,4 +340,7 @@ it('splits an exercise into primary and secondary muscles, leaving out zero weig
   expect(muscleTargets(exOr('2138')).primary).toEqual(['cardiovascular system'])
   expect(muscleTargets({ muscleWeights: { chest: 1, biceps: 0.4, abs: 0 } })).toEqual({ primary: ['chest'], secondary: ['biceps'] })
   expect(muscleTargets(exOr('gone'))).toEqual({ primary: [], secondary: [] })
+  // only a body part of several muscles: none weighs 1, so the heaviest is the primary one
+  expect(muscleTargets({ id: 'c-legs', n: 'Mine', bp: 'upper legs' })).toEqual({ primary: ['quadriceps'], secondary: ['gluteal', 'hamstring'] })
+  expect(muscleTargets({ id: 'c-arms', n: 'Mine', bp: 'upper arms' })).toEqual({ primary: ['biceps', 'triceps'], secondary: [] })
 })
