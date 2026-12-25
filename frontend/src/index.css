@@ -1963,6 +1963,7 @@ body.no-tabbar.resting #toast{bottom:calc(100px + var(--sab))}
 .wviews{display:flex;gap:8px;margin-bottom:12px}
 /* Two long labels share a 320px phone: they wrap rather than push the page sideways. */
 .wviews .btn{flex:1 1 auto;min-width:0;padding-inline:8px;line-height:1.2}
+.wstats .tiles{grid-template-columns:1fr 1fr}   /* a sheet has no room for the computer's four */
 .wstats .tile{min-width:0;overflow-wrap:anywhere}
 .wstats .tile .v{font-size:min(26px,5.6vw)}   /* "≈ 1,234 kcal" on one line in half a phone */
 .wlist h3{min-width:0}

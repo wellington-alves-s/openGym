@@ -68,6 +68,12 @@ describe('workout exercise list sheet', () => {
     expect(list.every(r => r.querySelector('.thumb'))).toBe(true)
   })
 
+  // A saved or imported workout opened in the editor may carry no target.
+  it('counts the sets of an exercise that has no target', () => {
+    const sheet = openList(mount({ editingWorkoutId: 'w1', entries: [{ id: '0025', target: null, sets: [row(true), row(true)] }] }))
+    expect(rows(sheet)[0].querySelector('.ss').textContent).toBe('2 sets')
+  })
+
   it('goes to the second member of a superset', () => {
     const sheet = openList(mount({ cur: 2 }))
     click(rows(sheet)[1])
