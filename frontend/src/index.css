@@ -819,6 +819,9 @@ body.chips-dragging *{cursor:inherit}
   .seg-2x2 .seg-sel{display:none}
   .seg-2x2 button.on{background:var(--surface);border-radius:7px}
   :root[data-theme="light"] .seg-2x2 button.on{background:#fff}
+  /* The 6px wider hit area of a segment must not reach across into the other row. */
+  .seg-2x2 button:nth-of-type(-n+2)::before{bottom:0}
+  .seg-2x2 button:nth-of-type(n+3)::before{top:0}
 }
 
 /* native time input, restyled to sit in a row like a value label */
