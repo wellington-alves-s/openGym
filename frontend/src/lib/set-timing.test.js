@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { TIME_KEYS, WORK_MAX_SEC, tickTimes, addTimes, clearTimes, applyRestOver, timeSplit } from './set-timing.js'
-import { copyRowAt } from './history.js'
+import { copyRowAt, makeWarmupAt, makeWorkAt } from './history.js'
 
 describe('tickTimes', () => {
   it('splits a tick after rest and prep into its three parts', () => {
@@ -48,6 +48,15 @@ describe('set times on a row', () => {
   })
   it('does not carry set times to a copy', () => {
     expect(copyRowAt([{ w: 50, r: 5, done: true, tWork: 30, tRest: 90, tPrep: 5 }], 0)[1]).toEqual({ w: 50, r: 5, done: false })
+  })
+  it('keeps the times of a set made a warm-up and back', () => {
+    const times = { tPrep: 5, tWork: 30, tRest: 90 }
+    const side = { w: 20, r: 5, done: true }
+    for (const row of [{ w: 50, r: 5, done: true, ...times }, { w: 20, r: 10, done: true, sides: { L: side, R: side }, ...times }]) {
+      const warm = makeWarmupAt([row], 0)
+      expect(warm[0]).toMatchObject({ phase: 'warmup', ...times })
+      expect(makeWorkAt(warm, 0)[0]).toMatchObject(times)
+    }
   })
 })
 

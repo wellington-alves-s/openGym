@@ -24,7 +24,7 @@ const workRowsForMode = (entry = {}, mode = 'reps') => {
 import { t } from './i18n-core.js'
 import { queueNext, pinState, queueLiveOn } from './queue.js'
 import { isPyramid, pyramidLabel, pyramidTargetAt, pyramidWeightAt, PYRAMID_MAX } from './pyramid.js'
-import { TIME_KEYS } from './set-timing.js'
+import { TIME_KEYS, addTimes } from './set-timing.js'
 
 // When a workout happened, as epoch ms: its own recorded start, else noon on its calendar day.
 // Noon rather than midnight because `new Date('2026-09-22')` parses as UTC midnight, which any
@@ -1105,7 +1105,7 @@ export function insertWarmupRow(rows, mode, target, step = 2.5, floor = 0) {
 }
 
 // The set-number menu's "Make it a warm-up set": the row takes the shape insertWarmupRow gives a
-// warm-up (its weight, reps and tick kept; drops, bursts, sides and effort dropped, since a
+// warm-up (its weight, reps, tick and measured times kept, it is the same set; drops, bursts, sides and effort dropped, since a
 // warm-up has none) and moves to the end of the warm-ups, so it is numbered, rested and left out
 // of progression and records like any other warm-up. A row that is one already is left alone.
 // Only a straight set: a warm-up is one weight times one rep count, so a drop set would lose its
@@ -1121,10 +1121,12 @@ export function makeWarmupAt(rows, i) {
     const side = v => ({ w: v.w || 0, r: v.r, done: !!v.done })
     const warm = syncSideAggregate({ phase: 'warmup', warmup: true, sides: { L: side(src.sides.L), R: side(src.sides.R) } })
     if (src.at != null) warm.at = src.at
+    addTimes(warm, src)
     return placeRow(rows, i, warm)
   }
   const warm = { w: src.w || 0, r: src.r, done: !!src.done, phase: 'warmup', warmup: true }
   if (src.at != null) warm.at = src.at
+  addTimes(warm, src)
   return placeRow(rows, i, warm)
 }
 // And back: "Count it as a working set" makes it the first work set.
