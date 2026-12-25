@@ -50,7 +50,7 @@ export function engagementOf({ today, linkedDay, trained, versions }) {
   for (let start = ENGAGEMENT.windowDays; start > 0; start -= ENGAGEMENT.blockDays) {
     const block = Array.from({ length: ENGAGEMENT.blockDays }, (_, i) => addDays(today, i - start))
     const due = block.filter(d => d >= linkedDay && isPlanned(versions, d)).length
-    done += Math.min(due, block.filter(d => days.includes(d)).length)
+    done += Math.min(due, block.filter(d => d >= linkedDay && days.includes(d)).length)
     planned += due
   }
   const adherence = planned ? done / planned : null

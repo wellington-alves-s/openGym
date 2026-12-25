@@ -101,6 +101,7 @@ describe('engagementOf: returned', () => {
   })
 
   it('ends 14 days after the comeback', () => {
+    expect(run({ trained: [ago(27), ago(13)] }).level).toBe('returned')
     expect(run({ trained: [ago(28), ago(14), ago(3)] }).level).toBe('noplan')
   })
 
@@ -184,6 +185,11 @@ describe('engagementOf: adherence', () => {
 
   it('plans nothing before the link', () => {
     expect(run({ trained: perBlock(7).slice(0, 14), versions: [plan(ALL)], linkedDay: ago(14) }).adherence).toBe(1)
+  })
+
+  it('does not let workouts before the link make up for days after it', () => {
+    const trained = [...Array.from({ length: 17 }, (_, i) => ago(i + 1)), ago(25), ago(26), ago(27)]
+    expect(run({ trained, versions: [plan(ALL)], linkedDay: ago(24) })).toMatchObject({ adherence: 17 / 24, level: 'wavering' })
   })
 })
 
