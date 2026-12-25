@@ -22,8 +22,8 @@ const MINE = { id: 'cx1', n: 'My press', bp: 'chest', eq: 'barbell', tg: 'pector
 const slot = id => ({ id, sets: 3, reps: 8, weight: 40, mode: 'reps' })
 let root, host, go
 
-function mount({ trainer = false } = {}) {
-  const S = { ...structuredClone(DEF), unit: 'kg', customEx: [MINE], routines: [{ id: 'own', name: 'Mine', emoji: 'dumbbell', ex: [slot(BENCH), slot(MINE.id)] }] }
+function mount({ trainer = false, ex = [slot(BENCH), slot(MINE.id)] } = {}) {
+  const S = { ...structuredClone(DEF), unit: 'kg', customEx: [MINE], routines: [{ id: 'own', name: 'Mine', emoji: 'dumbbell', ex }] }
   registerCustom(S.customEx)
   useStore.setState({ S, user: null })
   const ws = trainer && createWorkspaceStore(S, { unit: 'kg', week: {}, routines: S.routines }, { backTo: '/trainer' })
@@ -106,5 +106,42 @@ describe('Statistics on a routine\'s exercise settings', () => {
     act(() => { exerciseHistorySheet(MINE.id, 'howto') })
     expect(button(top(), 'Edit')).toBeTruthy()
     expect(button(top(), 'Delete')).toBeTruthy()
+  })
+})
+
+// "Add to my plan" opens a second settings sheet, and its "Edit or delete this exercise" can still
+// take the slot out from under the first one.
+describe('settings left open on a slot whose exercise was deleted', () => {
+  const plan = () => useStore.getState().S.routines[0].ex
+  const deleteMine = () => {
+    click(button(top(), 'Statistics'))
+    click(button(top(), 'Add to my plan'))
+    click([...top().querySelectorAll('.item')].find(x => x.textContent.includes('Mine')))
+    click(button(top(), 'Edit or delete this exercise'))
+    click(button(top(), 'Delete exercise'))
+    click(button(host.querySelector('.center'), 'Delete'))
+    act(() => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
+    expect(sheets()).toHaveLength(1)
+  }
+  const next = { ...slot('0289'), sets: 5, reps: 12, weight: 20, note: 'slow' }
+
+  it.each(['Save', 'Remove from routine'])('%s leaves the next exercise alone', name => {
+    mount({ ex: [slot(BENCH), slot(MINE.id), next] })
+    openRow(1)
+    deleteMine()
+    click(button(top(), name))
+    expect(plan()).toEqual([slot(BENCH), next])
+  })
+
+  it.each(['Save', 'Remove from routine'])('%s does nothing when it was the last slot', name => {
+    mount()
+    openRow(1)
+    deleteMine()
+    const threw = vi.fn(e => e.preventDefault())   // React reports a handler's error on the window
+    window.addEventListener('error', threw)
+    click(button(top(), name))
+    window.removeEventListener('error', threw)
+    expect(threw).not.toHaveBeenCalled()
+    expect(plan()).toEqual([slot(BENCH)])
   })
 })
