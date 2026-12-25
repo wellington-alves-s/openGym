@@ -3263,4 +3263,5 @@ export default {
   'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.': 'Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.',
   'Message to your trainer': 'Message to your trainer',
   'How did it go? Your trainer reads this.': 'How did it go? Your trainer reads this.',
+  'Message from the student': 'Message from the student',
 }

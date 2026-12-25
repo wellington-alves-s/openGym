@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { fmtDate, fmtVol, fmtDur, todayISO, isoOf, DAYS, weekOrder, weekStartOf, weekDayOffset, MONTHS_LONG } from '../lib/format.js'
 import { effectiveRoutineIds, workoutDay, workoutDuration, sessionVolume } from '../lib/history.js'
 import { pinState } from '../lib/queue.js'
 import { dayNoteOf, dayNoteLine } from '../lib/day-notes.js'
 import { t, tn } from '../lib/i18n.js'
+import { useViewS } from '../lib/student-view.js'
 import Icon from './Icon.jsx'
 // sheets.jsx imports this file back: safe, nothing from either is used before it renders.
 import { dayOverrideSheet, workoutDetailSheet, WorkoutRow } from '../sheets.jsx'
 
-export default function MonthCalendar({ start, close, month, onMonth }) {
-  const st = useStore(s => s.S)
+// With a `view` (lib/student-view.js) it only reads: a day without a workout is no button.
+export default function MonthCalendar({ start, close, month, onMonth, view }) {
+  const st = useViewS(view)
   // A day as 'YYYY-MM-DD' is read at local noon: new Date('2026-09-01') is UTC midnight, which is
   // still August west of UTC, so a tap on the 1st in Stats opened the month before (found by the
   // weekly run in America/Los_Angeles, .github/workflows/audit.yml).
@@ -40,14 +41,15 @@ export default function MonthCalendar({ start, close, month, onMonth }) {
     const ws = byDay[iso], planned = effectiveRoutineIds(st, iso).length > 0, ovr = st.dayPlan[iso] !== undefined && pinState(st, st.dayPlan[iso]) !== 'done'
     // A day off with a note on it (#261) shows the note's dot instead of the plan's, and its
     // note as the tooltip; tapping it opens the day sheet, where the note is.
-    const note = !ws && dayNoteOf(st, iso)
+    const note = !ws && !view && dayNoteOf(st, iso)
     const dotCls = ws ? 'done' : note ? 'noted' : ovr && planned ? 'ovr' : planned ? 'plan' : ''
-    cells.push(<button key={d} className={'cal-d' + (ws ? ' has' : '') + (note ? ' noted' : '') + (iso === todayISO() ? ' today' : '')}
-      title={note ? dayNoteLine(note, t) : undefined} onClick={() => {
+    const Day = view && !ws ? 'div' : 'button'
+    cells.push(<Day key={d} className={'cal-d' + (ws ? ' has' : '') + (note ? ' noted' : '') + (iso === todayISO() ? ' today' : '')}
+      title={note ? dayNoteLine(note, t) : undefined} onClick={Day === 'div' ? undefined : () => {
       if (!ws) { close?.(); dayOverrideSheet(iso); return }
-      if (ws.length === 1) { close?.(); workoutDetailSheet(ws[0]); return }
-      close?.(); useUI.getState().openSheet(c2 => <><h3>{fmtDate(iso, true)}</h3><div className="list">{ws.map(w => <WorkoutRow key={w.id} w={w} onClick={() => { c2(); workoutDetailSheet(w) }} />)}</div></>)
-    }}><span>{d}</span><i className={dotCls} /></button>)
+      if (ws.length === 1) { close?.(); workoutDetailSheet(ws[0], view); return }
+      close?.(); useUI.getState().openSheet(c2 => <><h3>{fmtDate(iso, true)}</h3><div className="list">{ws.map(w => <WorkoutRow key={w.id} w={w} view={view} onClick={() => { c2(); workoutDetailSheet(w, view) }} />)}</div></>)
+    }}><span>{d}</span><i className={dotCls} /></Day>)
   }
   return <>
     <div className="row between" style={{ marginBottom: 2 }}>
@@ -61,9 +63,9 @@ export default function MonthCalendar({ start, close, month, onMonth }) {
       <span><i style={{ background: 'var(--acc)' }} />{t('Trained')}</span>
       <span><i style={{ background: 'var(--label-3)' }} />{t('Planned')}</span>
       <span><i style={{ background: 'var(--orange)' }} />{t('Rescheduled')}</span>
-      {Object.keys(st.dayNotes || {}).some(k => k.startsWith(y + '-' + String(mo + 1).padStart(2, '0')) && dayNoteOf(st, k)) &&
+      {!view && Object.keys(st.dayNotes || {}).some(k => k.startsWith(y + '-' + String(mo + 1).padStart(2, '0')) && dayNoteOf(st, k)) &&
         <span><i style={{ background: 'var(--indigo)' }} />{t('Day note')}</span>}
     </div>
-    <div className="small dim" style={{ textAlign: 'center', marginTop: 10 }}>{t('Tap a trained day for details · tap any other day to plan a session')}</div>
+    {!view && <div className="small dim" style={{ textAlign: 'center', marginTop: 10 }}>{t('Tap a trained day for details · tap any other day to plan a session')}</div>}
   </>
 }

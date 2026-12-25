@@ -26,7 +26,8 @@ const toast = m => useUI.getState().toast(m)
 
 // The saved record `w` stands for, as the store holds it now: another device, the date row or
 // this very sheet may have written it since the caller got its copy.
-const useRecord = w => useStore(s => (s.S.workouts || []).find(x => x && sameWorkout(x, w)) || null)
+// `readOnly`: the workout is another person's (lib/student-view.js), so `w` is the record.
+const useRecord = (w, readOnly) => useStore(s => (readOnly ? w : (s.S.workouts || []).find(x => x && sameWorkout(x, w)) || null))
 
 /** The number of photos and videos a workout shows — for the history row's small badge. */
 export const workoutMediaCount = w => workoutMediaOf(w).length
@@ -44,9 +45,28 @@ export const serverTakesWorkoutMedia = (user, config) => !user || !config || !co
  * The grid of a workout's photos and videos with its Add tile. `hint` adds the one-line
  * explanation shown on the finish screen while there is nothing yet. Nothing at all while there
  * is nothing to show and nothing could be added (a server that does not keep them, a browser
- * that cannot store them).
+ * that cannot store them). `readOnly` shows `w`'s own list and nothing else.
  */
-export default function WorkoutMediaSection({ w, hint = false }) {
+export default function WorkoutMediaSection({ w, hint = false, readOnly = false }) {
+  if (!readOnly) return <EditableMedia w={w} hint={hint} />
+  const list = workoutMediaOf(w)
+  if (!list.length) return null
+  return <div className="wmedia">
+    <div className="small muted wmedia-h">{t('Photos & videos')}</div>
+    <div className="wmedia-grid"><MediaItems w={w} list={list} readOnly /></div>
+  </div>
+}
+
+const MediaItems = ({ w, list, readOnly }) => list.map((m, i) => (
+  <button key={m.hash} type="button" className="wmedia-item" data-swipe-ignore
+    aria-label={t('Photo or video {0} of {1}', i + 1, list.length)}
+    onClick={() => openWorkoutMediaViewer(w, i, readOnly)}>
+    <CustomThumb ex={{ custom: true, media: m }} />
+    {m.kind !== 'image' && <span className="wmedia-kind"><Icon name="play" /></span>}
+  </button>
+))
+
+function EditableMedia({ w, hint }) {
   const rec = useRecord(w)
   const update = useStore(s => s.update)
   const user = useStore(s => s.user)
@@ -86,14 +106,7 @@ export default function WorkoutMediaSection({ w, hint = false }) {
   return <div className="wmedia">
     <div className="small muted wmedia-h">{t('Photos & videos')}</div>
     {(list.length > 0 || showAdd) && <div className="wmedia-grid">
-      {list.map((m, i) => (
-        <button key={m.hash} type="button" className="wmedia-item" data-swipe-ignore
-          aria-label={t('Photo or video {0} of {1}', i + 1, list.length)}
-          onClick={() => openWorkoutMediaViewer(w, i)}>
-          <CustomThumb ex={{ custom: true, media: m }} />
-          {m.kind !== 'image' && <span className="wmedia-kind"><Icon name="play" /></span>}
-        </button>
-      ))}
+      <MediaItems w={w} list={list} />
       {showAdd && room > 0 && (
         <button type="button" className="wmedia-add" disabled={!canAdd} onClick={() => fileRef.current?.click()}>
           <Icon name={busy ? 'image' : 'plus'} />
@@ -112,14 +125,14 @@ export default function WorkoutMediaSection({ w, hint = false }) {
 }
 
 /** Opens the full-screen viewer on the `index`-th photo or video of the saved workout `w`. */
-export function openWorkoutMediaViewer(w, index = 0) {
-  useUI.getState().openSheet(close => <WorkoutMediaViewer w={w} index={index} close={close} />, { kind: 'viewer' })
+export function openWorkoutMediaViewer(w, index = 0, readOnly = false) {
+  useUI.getState().openSheet(close => <WorkoutMediaViewer w={w} index={index} readOnly={readOnly} close={close} />, { kind: 'viewer' })
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, video[controls], [tabindex]:not([tabindex="-1"])'
 
-export function WorkoutMediaViewer({ w, index = 0, close }) {
-  const rec = useRecord(w)
+export function WorkoutMediaViewer({ w, index = 0, readOnly = false, close }) {
+  const rec = useRecord(w, readOnly)
   const update = useStore(s => s.update)
   const list = workoutMediaOf(rec)
   const [i, setI] = useState(index)
@@ -166,7 +179,7 @@ export function WorkoutMediaViewer({ w, index = 0, close }) {
     <div className="mviewer-bar">
       <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="xmark" /></button>
       <span className="mviewer-count" dir="ltr">{at + 1} / {list.length}</span>
-      <button type="button" className="iconbtn" aria-label={t('Remove')} onClick={() => setAsking(a => !a)}><Icon name="trash" /></button>
+      {!readOnly && <button type="button" className="iconbtn" aria-label={t('Remove')} onClick={() => setAsking(a => !a)}><Icon name="trash" /></button>}
     </div>
     <div className="mviewer-stage">
       <MediaView key={m.hash} m={m} cls="exmedia viewer" name={rec?.name || ''} />

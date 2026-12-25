@@ -1299,6 +1299,11 @@ describe('per-side set counters', () => {
     expect(setsDoneActive(A)).toBe(2)
     expect(setsDone({ entries: A.entries })).toBe(2)
   })
+
+  it('setsDone counts nothing for a record without entries or sets', () => {
+    expect(setsDone({})).toBe(0)
+    expect(setsDone({ entries: [{ id: LIFT }, { id: LIFT, sets: [{ w: 60, r: 8, done: true }] }] })).toBe(1)
+  })
 })
 
 // ---- combine routines: plural planner resolver + per-entry noProg (ENG-9) ----

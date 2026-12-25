@@ -169,8 +169,8 @@ export function autoplayClip(el) {
 export function Thumb(p) {
   return isCustomEx(p.ex) ? <CustomThumb {...p} /> : <BuiltinThumb {...p} />
 }
-function BuiltinThumb({ ex }) {
-  const body = useStore(s => figureOf(s.S))
+function BuiltinThumb({ ex, view }) {
+  const body = useStore(s => figureOf(view ? view.S : s.S))
   const src = ex.img ? imgSrc(ex, body) : null
   const [broken, setBroken] = useState(null)
   if (!src || broken === src) return <div className="thumb thumb-x"><Icon name="dumbbell" /></div>

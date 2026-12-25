@@ -72,6 +72,8 @@ import { moveWorkout, sameWorkout, startTimeOf, durationMinOf, setWorkoutDuratio
 import { editCompletedSession, editLeftEmpty, editedRecord, editChangesNothing } from './lib/session-edit.js'
 import { stampWorkout } from './lib/sync-merge.js'
 import { TrainerMessageField } from './components/TrainerMessage.jsx'
+import { messageOf } from './lib/trainer-message.js'
+import { useViewS } from './lib/student-view.js'
 import { hrLabel } from './lib/heart-rate.js'
 import { weeklyWeights, bodyWeightMax as bwMax } from './lib/bodyweight.js'
 import { workoutText } from './lib/workout-text.js'
@@ -2635,24 +2637,22 @@ function useSavedNote(w) {
   return { note, saveNote, field }
 }
 
-function WorkoutDetail({ w, close }) {
-  const st = useStore(s => s.S)
-  const update = useStore(s => s.update)
-  // The session note is editable here rather than only at the finish sheet: what you want to
-  // record about a session is often clearer once you have looked at what you actually did.
-  const { note, saveNote, field: noteField } = useSavedNote(w)
+const entryName = e => (EXIDX[e.id] ? exerciseNameFor(EXIDX[e.id]) : (e.n || e.id))
+
+// What was done, as both detail sheets below show it. It only reads.
+function WorkoutRecord({ w, view }) {
+  const st = useViewS(view)
   const kg = weightKgFor(w, st)
   const kcal = caloriesOf(w, { durationMs: w.end - w.start, kg })
-  const nameOf = e => (EXIDX[e.id] ? exerciseNameFor(EXIDX[e.id]) : (e.n || e.id))
   // Tapping an exercise opens its history (Discord 'Improvement ideas'): from one session to the
   // curve it sits on, which is the question a past workout raises most often.
   const entryRow = (e, i) => {
     const ex = EXIDX[e.id]
-    return <div key={i} className="row wd-ex" style={{ alignItems: 'flex-start' }} {...tappable(() => exerciseHistorySheet(e.id))}>
-      {ex && <Thumb ex={ex} />}
-      <div className="grow"><div className={`tt ${exerciseNameClass(ex)}`} style={{ fontWeight: 600 }}>{nameOf(e)} {w.prs && w.prs.includes(e.id) && <span className="pr"><Icon name="trophy" />PR</span>}</div>
-        <div className="ss">{e.sets.filter(hasCompletedWork).map(s => setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)).join('  ·  ') || t('no sets')}</div>
-        {e.note && <div className="small dim" style={{ marginTop: 3 }}>
+    return <div key={i} className="row wd-ex" style={{ alignItems: 'flex-start' }} {...tappable(() => view ? exerciseHistorySheet(e.id, 'history', { view }) : exerciseHistorySheet(e.id))}>
+      {ex && <Thumb ex={ex} view={view} />}
+      <div className="grow"><div className={`tt ${exerciseNameClass(ex)}`} style={{ fontWeight: 600 }}>{!ex && !e.n && view ? t('Unknown exercise') : entryName(e)} {Array.isArray(w.prs) && w.prs.includes(e.id) && <span className="pr"><Icon name="trophy" />PR</span>}</div>
+        <div className="ss">{(e.sets || []).filter(hasCompletedWork).map(s => setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)).join('  ·  ') || t('no sets')}</div>
+        {e.note && !view && <div className="small dim" style={{ marginTop: 3 }}>
           {e.notePin && <Icon name="pin" style={{ fontSize: 12, marginInlineEnd: 4, verticalAlign: '-1px', color: 'var(--yellow)' }} />}{e.note}
         </div>}</div>
       <Icon name="chevronRight" className="chev" style={{ alignSelf: 'center' }} />
@@ -2668,10 +2668,60 @@ function WorkoutDetail({ w, close }) {
       {unit.map(i => entryRow(w.entries[i], i))}
     </div>
   })
+  // A combined session's entries carry a `rid`; group them into per-routine sections in merge
+  // order, with each section's supersets paired inside it (sessionSections, which "Copy as text"
+  // reads the workout through too). A legacy single-routine workout (one routineIds, or no rid
+  // anywhere) renders flat.
+  const groups = sessionSections(w.entries)
+  const grouped = groups.length > 1 || (groups[0] && groups[0].rid && (w.routineIds || []).length > 1)
+  return <>
+    <h3>{w.name}</h3>
+    <div className="muted small" style={{ marginBottom: 12 }}>{[fmtDate(workoutDay(w) || w.d, true), ...durPart(w.end - w.start), fmtVol(sessionVolume(w, st), st.unit), ...(w.bw ? [fmtNum(w.bw) + ' ' + st.unit] : [])].join(' · ')}</div>
+    <TimeSplitBar split={timeSplit(w, w.end - w.start)} />
+    {/* An imported workout has no clock, so nothing to estimate from. */}
+    {kcal > 0 && <CaloriesTile className="wd-cal" kg={kg} kcal={kcal} />}
+    {grouped ? groups.map(g => {
+      const r = g.rid ? st.routines.find(x => x.id === g.rid) : null
+      const items = g.items.map(i => w.entries[i])
+      const setN = items.reduce((n, e) => n + (e.sets || []).filter(s => s.done && !isWarmupRow(s)).length, 0)
+      const vol = workoutVolume({ entries: items }, { warmups: countsWarmups(st) })
+      return <div key={g.rid || '__none'}>
+        <div className="row between" style={{ margin: '2px 0 8px', paddingBottom: 6, borderBottom: '1px solid var(--sep)' }}>
+          <div className="row" style={{ gap: 7, fontWeight: 600 }}>
+            {r && <Icon name={glyphOf(r.emoji)} />}{r ? r.name : t('Freestyle')}
+          </div>
+          <div className="small dim">{t('{0} sets', setN)} · {fmtVol(vol, st.unit)}</div>
+        </div>
+        {entryRows(g.units)}
+      </div>
+    }) : entryRows(groups[0]?.units || [])}
+  </>
+}
+
+// A student's workout on the trainer's device (lib/student-view.js): apart from WorkoutDetail, whose
+// hooks write to the store of whoever is signed in.
+function StudentWorkoutDetail({ w, view }) {
+  const message = messageOf(w)
+  return <>
+    <WorkoutRecord w={w} view={view} />
+    <WorkoutMediaSection w={w} readOnly />
+    {message && <>
+      <div className="small muted" style={{ margin: '4px 0 6px' }}>{t('Message from the student')}</div>
+      <div dir="auto" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message}</div>
+    </>}
+  </>
+}
+
+function WorkoutDetail({ w, close }) {
+  const st = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  // The session note is editable here rather than only at the finish sheet: what you want to
+  // record about a session is often clearer once you have looked at what you actually did.
+  const { note, saveNote, field: noteField } = useSavedNote(w)
   // Copied with the note as it stands in the box, which may not be saved yet.
   const copyAsText = async () => {
     const rec = { ...(st.workouts.find(x => sameWorkout(x, w)) || w), note: note.trim() }
-    toast(await copyText(workoutText(rec, { unit: st.unit, nameOf, speedUnit: speedUnitOf(st), warmups: countsWarmups(st) })) ? t('Copied') : t('Could not copy'))
+    toast(await copyText(workoutText(rec, { unit: st.unit, nameOf: entryName, speedUnit: speedUnitOf(st), warmups: countsWarmups(st) })) ? t('Copied') : t('Could not copy'))
   }
   // A Garmin .fit activity (#447) of the saved record, for Garmin Connect's Import Data.
   const exportFit = () => {
@@ -2688,35 +2738,10 @@ function WorkoutDetail({ w, close }) {
   }
   const shareAsImage = () => {
     const rec = st.workouts.find(x => sameWorkout(x, w)) || w
-    ui().openSheet(c2 => <ShareWorkoutImage w={rec} nameOf={nameOf} close={c2} />)
+    ui().openSheet(c2 => <ShareWorkoutImage w={rec} nameOf={entryName} close={c2} />)
   }
-  // A combined session's entries carry a `rid`; group them into per-routine sections in merge
-  // order, with each section's supersets paired inside it (sessionSections, which "Copy as text"
-  // reads the workout through too). A legacy single-routine workout (one routineIds, or no rid
-  // anywhere) renders flat.
-  const groups = sessionSections(w.entries)
-  const grouped = groups.length > 1 || (groups[0] && groups[0].rid && (w.routineIds || []).length > 1)
   return <>
-    <h3>{w.name}</h3>
-    <div className="muted small" style={{ marginBottom: 12 }}>{[fmtDate(workoutDay(w) || w.d, true), ...durPart(w.end - w.start), fmtVol(sessionVolume(w, st), st.unit), ...(w.bw ? [fmtNum(w.bw) + ' ' + st.unit] : [])].join(' · ')}</div>
-    <TimeSplitBar split={timeSplit(w, w.end - w.start)} />
-    {/* An imported workout has no clock, so nothing to estimate from. */}
-    {kcal > 0 && <CaloriesTile className="wd-cal" kg={kg} kcal={kcal} />}
-    {grouped ? groups.map(g => {
-      const r = g.rid ? st.routines.find(x => x.id === g.rid) : null
-      const items = g.items.map(i => w.entries[i])
-      const setN = items.reduce((n, e) => n + e.sets.filter(s => s.done && !isWarmupRow(s)).length, 0)
-      const vol = workoutVolume({ entries: items }, { warmups: countsWarmups(st) })
-      return <div key={g.rid || '__none'}>
-        <div className="row between" style={{ margin: '2px 0 8px', paddingBottom: 6, borderBottom: '1px solid var(--sep)' }}>
-          <div className="row" style={{ gap: 7, fontWeight: 600 }}>
-            {r && <Icon name={glyphOf(r.emoji)} />}{r ? r.name : t('Freestyle')}
-          </div>
-          <div className="small dim">{t('{0} sets', setN)} · {fmtVol(vol, st.unit)}</div>
-        </div>
-        {entryRows(g.units)}
-      </div>
-    }) : entryRows(groups[0]?.units || [])}
+    <WorkoutRecord w={w} />
     {/* Progress photos and form-check videos: added and removed right here, on the saved record. */}
     <WorkoutMediaSection w={w} />
     <TrainerMessageField w={w} />
@@ -2866,20 +2891,22 @@ function mediaGoesToo(rec) {
   const n = workoutMediaOf(rec, Infinity).length
   return n ? ' ' + tn('Its photo or video is deleted with it.', 'Its {0} photos or videos are deleted with it.', n) : ''
 }
-export const workoutDetailSheet = w => ui().openSheet(close => <WorkoutDetail w={w} close={close} />)
+/** `view` (lib/student-view.js): the workout is a student's, shown read only. */
+export const workoutDetailSheet = (w, view) => ui().openSheet(close => (view ? <StudentWorkoutDetail w={w} view={view} /> : <WorkoutDetail w={w} close={close} />))
 
 /* ============================ calendar ============================ */
 export const calendarSheet = start => ui().openSheet(close => <MonthCalendar start={start} close={close} />)
 
 /* shared small workout row (used in lists) */
-export function WorkoutRow({ w, onClick }) {
-  const st = useStore(s => s.S)
+export function WorkoutRow({ w, onClick, view }) {
+  const st = useViewS(view)
   const glyph = glyphOf((st.routines.find(r => r.id === w.routineId) || {}).emoji)
   const mediaN = workoutMediaCount(w)
   return <div className="item" {...tappable(onClick)}>
     <span className="lrow-i" style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19 }}><Icon name={glyph} /></span>
     <div className="grow"><div className="tt">{w.name}</div>
       <div className="ss">{[fmtDate(workoutDay(w) || w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></div>
+    {view && messageOf(w) && <span className="wrow-media" role="img" title={t('Message from the student')} aria-label={t('Message from the student')}><Icon name="chat" /></span>}
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
     {w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
     <Icon name="chevronRight" className="chev" />

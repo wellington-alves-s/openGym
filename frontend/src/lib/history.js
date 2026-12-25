@@ -829,7 +829,7 @@ export const setUnitsTotal = entries => (entries || []).reduce((n, e) => n + (e.
 
 export function setsDone(w) {
   let n = 0
-  w.entries.forEach(e => e.sets.forEach(s => { n += doneUnits(s) }))
+  ;(w.entries || []).forEach(e => (e.sets || []).forEach(s => { n += doneUnits(s) }))
   return n
 }
 export function setsDoneActive(A) {
