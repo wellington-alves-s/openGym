@@ -1121,6 +1121,13 @@ describe('drop-sets and rest-pause sets in progression', () => {
     expect(out).toHaveLength(2)
     expect(out[1]).toEqual({ type: 'dropset', w: 0, r: 10, done: false })
   })
+
+  it('a newly grown row does not inherit the seed\'s measured times', () => {
+    const sets = [{ w: 0, r: 10, done: true, tPrep: 5, tWork: 30, tRest: 90 }]
+    const out = applyPrescription(sets, { kind: 'up', weight: 0, reps: 10, sets: 2 })
+    expect(out[1]).toEqual({ w: 0, r: 10, done: false })
+    expect(out[0]).toMatchObject({ tPrep: 5, tWork: 30, tRest: 90 })
+  })
 })
 
 describe('a weight off the increment grid keeps its offset when it goes up (issue #175)', () => {

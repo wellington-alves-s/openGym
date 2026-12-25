@@ -802,10 +802,10 @@ export function applyPrescription(sets, p, step = 2.5, floor = 0, assisted = fal
     if (!workRows.length) return rerampWarmups(out, step, floor, assisted)
     const seed = workRows[workRows.length - 1]
     // A freshly appended row hasn't been performed, so it never inherits a seed's already-
-    // logged drops/clusters — that would invent extra work the row never actually did. Its
-    // `type` is kept: that's the exercise's plan (every set is a drop-set/rest-pause), not
-    // something this particular row logged.
-    const { drops, clusters, ...plainSeed } = seed
+    // logged drops/clusters or measured times — that would invent extra work the row never
+    // actually did. Its `type` is kept: that's the exercise's plan (every set is a
+    // drop-set/rest-pause), not something this particular row logged.
+    const { drops, clusters, tPrep, tWork, tRest, ...plainSeed } = seed
     while (out.filter(s => !isWarmupRow(s)).length < p.sets) {
       out.push(isSideSet(seed) ? makeSideSet({
         w: p.weight ?? seed.w, r: p.reps ?? seed.r,
