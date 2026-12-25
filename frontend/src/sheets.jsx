@@ -1867,9 +1867,8 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
   return <>
     <h3 className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</h3>
     <Media ex={ex} />
-    {/* The same tags the exercise detail sheet shows, secondaries included: choosing what goes
-        into a plan is exactly when "what else does this hit" matters, and until now that was
-        only visible from the Exercises tab, after the fact. Custom exercises and the newer
+    {/* The muscles as tags, secondaries included: choosing what goes into a plan is exactly when
+        "what else does this hit" matters. Custom exercises and the newer
         metadata name muscles by the map's ids ("forearm", "gluteal"), which only MUSCLE_NAME
         turns into a translatable label. */}
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '10px 0 14px' }}>

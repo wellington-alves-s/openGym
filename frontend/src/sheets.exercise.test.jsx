@@ -125,6 +125,14 @@ describe('the exercise sheet', () => {
     expect(rows(host)[0].textContent).toContain('40×8')
   })
 
+  it('offers no Add to my plan for a removed exercise, and keeps its favourite star', () => {
+    exerciseDetailSheet(exOr(GONE))
+    const host = renderTop()
+    expect(button(host, 'Add to my plan')).toBeUndefined()
+    expect(host.querySelector('.ex-plan')).toBeNull()
+    expect(host.querySelector('.fav-btn')).toBeTruthy()
+  })
+
   it('calls an exercise nothing names unknown, not by its id', () => {
     exerciseHistorySheet(GONE)
     expect(renderTop().querySelector('h3').textContent).toBe('Unknown exercise')

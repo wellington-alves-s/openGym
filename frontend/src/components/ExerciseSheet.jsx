@@ -142,6 +142,6 @@ export default function ExerciseSheet({ ex, tab: first, close }) {
       { value: 'stats', label: t('Statistics') }, { value: 'howto', label: t('Instructions') }, { value: 'history', label: t('History') },
     ]} />
     {seen.map(v => <div key={v} className="ex-panel" hidden={v !== tab}>{panels[v]()}</div>)}
-    <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex)}>{t('Add to my plan')}</Button></div>
+    {!ex.missing && <div className="fs-apply ex-plan"><Button variant="primary" icon="plus" onClick={() => addToRoutineSheet(ex)}>{t('Add to my plan')}</Button></div>}
   </>
 }
