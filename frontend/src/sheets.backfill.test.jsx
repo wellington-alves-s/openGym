@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { logPastWorkoutSheet } from './sheets.jsx'
+import { exerciseHistorySheet, logPastWorkoutSheet } from './sheets.jsx'
+import Modals from './components/Modals.jsx'
+import { setNav } from './lib/nav.js'
 import { todayISO } from './lib/format.js'
 
 const mounted = []
@@ -154,5 +156,89 @@ describe('log a past workout', () => {
       act(() => { button(host, 'Continue').click() })
       expect(useStore.getState().S.active.d).toBe('2026-08-20')
     }
+  })
+})
+
+describe('log a past workout with an exercise', () => {
+  const EX = '0025'
+  const session = (d, w) => ({ id: d, d, start: new Date(d + 'T09:00').getTime(), end: new Date(d + 'T10:00').getTime(), name: 'Push', prs: [], entries: [{ id: EX, target: { mode: 'reps' }, sets: [{ w, r: 5, done: true }] }] })
+  const active = () => useStore.getState().S.active
+  let nav, go
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    history.replaceState(null, '', '#/library')
+    go = vi.spyOn(history, 'go').mockImplementation(() => {})
+    nav = vi.fn()
+    setNav(nav)
+    useUI.setState({ sheets: [] })
+    useStore.setState(s => ({ S: { ...s.S, active: null, unit: 'kg', routines: [{ id: 'r1', name: 'Push', ex: [] }], workouts: [session('2026-03-02', 60), session('2026-03-12', 80)] } }))
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    act(() => { mounted.splice(0).forEach(root => root.unmount()) })
+    go.mockRestore()
+    setNav(() => {})
+    useUI.setState({ sheets: [] })
+    history.replaceState(null, '', location.pathname)
+  })
+  // The real stack: Modals gives each sheet its history entry and rewinds them on close.
+  const openBoth = () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    mounted.push(root)
+    act(() => root.render(<Modals />))
+    act(() => { exerciseHistorySheet(EX) })
+    act(() => { button(host, 'Log a past workout').click() })
+    return host
+  }
+  const pick = (host, iso) => {
+    act(() => { type(host.querySelector('input[type=date]'), iso) })
+    act(() => { button(host, 'Continue').click() })
+  }
+  const popped = () => act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+
+  it('starts a freestyle past session already holding the exercise', () => {
+    logPastWorkoutSheet({ exId: EX })
+    const host = mountTopSheet()
+    expect(host.textContent).not.toContain('Routine')
+    pick(host, '2026-03-07')
+    expect(active().name).toBe('Freestyle')
+    expect(active().d).toBe('2026-03-07')
+    expect(active().entries.map(e => e.id)).toEqual([EX])
+    // what was lifted before that day, not the 80 kg logged after it
+    expect(active().entries[0].sets[0].w).toBe(60)
+  })
+
+  it('rewinds both sheets before opening the workout', () => {
+    pick(openBoth(), '2026-03-07')
+    expect(go.mock.calls).toEqual([[-2]])
+    expect(nav).not.toHaveBeenCalled()
+    popped()
+    expect(nav).toHaveBeenCalledTimes(1)
+    expect(nav.mock.calls[0][0]).toBe('/workout')
+    expect(useUI.getState().sheets).toHaveLength(0)
+    popped()
+    expect(nav).toHaveBeenCalledTimes(1)
+  })
+
+  it('rewinds the same-day choice with them, in one go', () => {
+    const host = openBoth()
+    pick(host, '2026-03-02')
+    act(() => { button(host, 'Add as second workout').click() })
+    expect(go.mock.calls).toEqual([[-3]])
+    popped()
+    expect(nav).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the exercise sheet when the same-day choice is cancelled', () => {
+    const host = openBoth()
+    pick(host, '2026-03-02')
+    expect(useUI.getState().sheets).toHaveLength(3)
+    act(() => { button(host, 'Cancel').click() })
+    expect(useUI.getState().sheets).toHaveLength(2)
+    popped()
+    expect(active()).toBeNull()
+    expect(nav).not.toHaveBeenCalled()
   })
 })

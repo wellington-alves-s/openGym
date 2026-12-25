@@ -11,7 +11,7 @@ import { isFav, toggleFav } from '../lib/favourites.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { fmtDateRange, fmtNum, fmtVol } from '../lib/format.js'
 import { t, tn, useLang, getLang, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
-import { addToRoutineSheet, customExSheet, deleteCustomEx, BarWeightEditor, StackEditor, DbLoadPicker } from '../sheets.jsx'
+import { addToRoutineSheet, customExSheet, deleteCustomEx, logPastWorkoutSheet, BarWeightEditor, StackEditor, DbLoadPicker } from '../sheets.jsx'
 import BodyMap from './BodyMap.jsx'
 import ExerciseAliasesEditor from './ExerciseAliases.jsx'
 import ExerciseStats from './ExerciseStats.jsx'
@@ -73,14 +73,16 @@ function Instructions({ ex, targets, close }) {
   </>
 }
 
-function History({ exId }) {
+function History({ exId, missing }) {
   const st = useStore(s => s.S)
   const lang = useLang()
   const [shown, setShown] = useState(HISTORY_SESSIONS)
   // Keyed on the fields it reads: the sheet re-renders on every set ticked in a workout.
   const h = useMemo(() => exerciseHistory(st, exId, { limit: shown }),
     [st.workouts, st.dbLoad, st.oneRmFormula, st.volumeWarmups, lang, exId, shown])
-  if (!h.total) return <div className="empty"><div className="ico"><Icon name="history" /></div>{t('History is empty')}</div>
+  const logPast = !st.active && !missing &&
+    <Button icon="plus" style={{ marginTop: 8 }} onClick={() => logPastWorkoutSheet({ exId })}>{t('Log a past workout')}</Button>
+  if (!h.total) return <><div className="empty"><div className="ico"><Icon name="history" /></div>{t('History is empty')}</div>{logPast}</>
   const unit = { weight: st.unit, reps: t('reps'), sec: 's', min: t('min') }[h.metric]
   const tail = s => [
     s.volume > 0 && t('Volume') + ' ' + fmtVol(s.volume, st.unit),
@@ -100,6 +102,7 @@ function History({ exId }) {
       </div>)}
     </div>
     {h.total > shown && <Button style={{ marginTop: 8 }} onClick={() => setShown(shown + HISTORY_SESSIONS)}>{t('Show more')}</Button>}
+    {logPast}
   </>
 }
 
@@ -124,7 +127,7 @@ export default function ExerciseSheet({ ex, tab: first, close }) {
   const panels = {
     stats: () => <ExerciseStats key={ex.id} exId={ex.id} />,
     howto: () => <Instructions ex={ex} targets={targets} close={close} />,
-    history: () => <History key={ex.id} exId={ex.id} />,
+    history: () => <History key={ex.id} exId={ex.id} missing={ex.missing} />,
   }
   return <>
     <div className="row between ex-head">

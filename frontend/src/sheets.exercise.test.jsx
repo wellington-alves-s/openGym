@@ -184,6 +184,25 @@ describe('the History tab', () => {
     expect(panel(renderTop()).querySelector('.empty').textContent).toBe('History is empty')
   })
 
+  it('offers a past workout after the list and in the empty state', () => {
+    exerciseHistorySheet(EX)
+    expect(button(panel(renderTop()), 'Log a past workout')).toBeTruthy()
+    log([session(0, [entry([set(60, 5)])])])
+    exerciseHistorySheet(EX)
+    const host = renderTop()
+    click(button(panel(host), 'Log a past workout'))
+    expect(renderTop().querySelector('h3').textContent).toBe('Log a past workout')
+  })
+
+  it('offers no past workout during a workout or for a removed exercise', () => {
+    log([session(0, [entry([set(40, 8)], GONE)])])
+    exerciseHistorySheet(GONE)
+    expect(button(renderTop(), 'Log a past workout')).toBeUndefined()
+    log([session(0, [entry([set(60, 5)])])], { active: { id: 'a', entries: [] } })
+    exerciseHistorySheet(EX)
+    expect(button(renderTop(), 'Log a past workout')).toBeUndefined()
+  })
+
   it('shows ten sessions and more on demand, down to the first', () => {
     log(Array.from({ length: 25 }, (_, i) => session(i, [entry([set(50 + i, 5)])])))
     exerciseHistorySheet(EX)

@@ -4,13 +4,13 @@ import { useUI } from './store/useUI.js'
 import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, equipmentOf, byCategory, smOf, searchExercises, similarExercises, exOr, isAssisted, betterWeight, beatsWeight, isCustomEx } from './lib/exercises.js'
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V } from './lib/equipment.js'
 import { fmtDate, fmtDateRange, fmtNum, fmtPlate, exerciseNameText, fmtVol, fmtDur, durPart, todayISO, isoOf, uid, exCount, routineCount, setsWorkCount, DAYN, weekStartOf, ACCENTS } from './lib/format.js'
-import { bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, sessionVolume, countsWarmups, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, pickedExerciseConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
+import { bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, sessionVolume, countsWarmups, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, pickedExerciseConfig, freestyleConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
 import { usesBar, hasBarOverride, isNoBar, barTypeWeight, ownBarDefault, barPicks, withBarDefault, withStandardBars, defaultBarWeight, BAR_TYPES } from './lib/bar.js'
 import { PLATE_SIZES, pairsOf, ownsPlates, withPlatePairs, withStandardPlates, withLoadKind, loadKindFor, baseWeightFor, dropGrid } from './lib/plates.js'
 import { toScale, rirOf, EFFORT_PRESETS, effortColor } from './lib/effort.js'
 import { beep, vibrate } from './lib/sound.js'
 import { t, tn, dateLocale, descFor, exerciseNameFor, exerciseNameClass } from './lib/i18n.js'
-import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
+import { nav, closeThenNav, closeAllThen, navToWorkout } from './lib/nav.js'
 import { buildStarterPlan, starterPlanDays, starterPlanOptions } from './lib/starter.js'
 import Media, { Thumb } from './components/Media.jsx'
 import CustomMediaField from './components/CustomMediaField.jsx'
@@ -2938,7 +2938,8 @@ export function repeatWorkout(w, close) {
 // session is what tells the workout screen to drop the clock and the rest timers, and tells
 // the finish path to file the workout where its date belongs instead of at the end.
 // `initial` is a missed day of the plan (#284): its date, and the routines planned for it. A
-// combined day is offered as the one session it plans, next to each routine on its own.
+// combined day is offered as the one session it plans, next to each routine on its own. Or it is
+// `{ exId }`, from an exercise's history: a freestyle session that starts with that exercise.
 const PLANNED_DAY = '__planned-day'
 function LogPastWorkout({ initial, close }) {
   const st = useStore(s => s.S)
@@ -2958,7 +2959,7 @@ function LogPastWorkout({ initial, close }) {
   const go = replaceId => {
     close()
     const routineIds = routineId === PLANNED_DAY ? planned.map(r => r.id) : routineId ? [routineId] : []
-    beginBackfill({ iso: date, time, durationMin: Math.max(1, dur), routineIds, replaceId })
+    beginBackfill({ iso: date, time, durationMin: Math.max(1, dur), routineIds, replaceId, exId: initial?.exId })
   }
   const submit = () => {
     if (!date || date > today) { toast(t('Pick a day up to today')); return }
@@ -2982,7 +2983,7 @@ function LogPastWorkout({ initial, close }) {
     {!(dur >= 1) && <div className="small" style={{ color: 'var(--red)', marginTop: 6 }}>{t('Enter how long it took (at least 1 minute).')}</div>}
     {dur > MAX_DURATION_MIN && <div className="small" style={{ color: 'var(--red)', marginTop: 6 }}>{t('That’s more than a day. Keep it to 24 hours or less.')}</div>}
     <div style={{ height: 8 }} />
-    <SelectRow icon="dumbbell" title={t('Routine')} value={routineId} options={options} onChange={setRoutineId} />
+    {!initial?.exId && <SelectRow icon="dumbbell" title={t('Routine')} value={routineId} options={options} onChange={setRoutineId} />}
     <div style={{ height: 18 }} />
     <Button variant="primary" onClick={submit}>{t('Continue')}</Button>
   </>
@@ -3007,10 +3008,11 @@ function SameDayChoice({ iso, existing, onReplace, onAdd, close }) {
     <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
   </div>
 }
-// History's button hands this its click event; only a day from the plan counts as `initial`.
+// History's button hands this its click event; only a day from the plan or an exercise
+// counts as `initial`.
 export function logPastWorkoutSheet(initial) {
   if (S().active) { toast(t('Finish the current workout first.')); return }
-  const from = typeof initial?.iso === 'string' ? initial : null
+  const from = typeof initial?.iso === 'string' || typeof initial?.exId === 'string' ? initial : null
   ui().openSheet(close => <LogPastWorkout initial={from} close={close} />)
 }
 // A backfilled session is built the way a live one is (buildCombinedEntries → buildPlannedEntry),
@@ -3018,7 +3020,7 @@ export function logPastWorkoutSheet(initial) {
 // top-level routineId. One routine from the picker, or every routine of a missed combined day.
 // Only from the history before that day (historyAsOf): a session logged later must not hand its
 // progression back to the day it skipped.
-function beginBackfill({ iso, time, durationMin, routineIds, replaceId }) {
+function beginBackfill({ iso, time, durationMin, routineIds, replaceId, exId }) {
   const st = S()
   const start = backfillStart(iso, time)
   const past = historyAsOf(st, { d: iso, start, replaceId })
@@ -3033,9 +3035,15 @@ function beginBackfill({ iso, time, durationMin, routineIds, replaceId }) {
       // Same layout snapshot as a live session (see beginWorkout).
       workoutView: st.workoutView || 'cards',
     }
+    // After `active` is set: sessionHistory reads the day being logged from it.
+    if (exId) {
+      const cfg = freestyleConfig(sessionHistory(s), { id: exId, ...pickedExerciseConfig(exId) })
+      s.active.entries.push({ id: exId, ...buildSessionEntry(s, exId, cfg, null) })
+    }
   })
   useUI.getState().stopRest()
-  navToWorkout()
+  if (exId) closeAllThen(useUI.getState().closeAll, navToWorkout)
+  else navToWorkout()
 }
 
 /* ============================ add a routine mid-session ============================ */

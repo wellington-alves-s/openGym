@@ -29,6 +29,14 @@ export function closeThenNav(close, to) {
   nav(to, replace ? { replace: true } : undefined)
 }
 
+// Closes every open sheet, then goes on. Each sheet has its own entry and Modals.jsx rewinds them
+// all in one step, but only while the page has not moved: `fn` (a navigation) waits for that step.
+export function closeAllThen(closeAll, fn) {
+  if (!onSheetEntry()) { closeAll(); fn(); return }
+  window.addEventListener('popstate', () => fn(), { once: true })
+  closeAll()
+}
+
 // Into the workout screen: from the routine chooser (already #/workout) or from a sheet's entry,
 // the session takes that entry, so one back leaves it rather than landing on itself.
 export function navToWorkout() {

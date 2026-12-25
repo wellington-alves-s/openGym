@@ -4,7 +4,7 @@
 // to do nothing.
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeThenNav, nav, navToWorkout, setNav } from './nav.js'
+import { closeAllThen, closeThenNav, nav, navToWorkout, setNav } from './nav.js'
 
 let calls
 beforeEach(() => {
@@ -43,6 +43,23 @@ describe('nav', () => {
     history.pushState({ openGymSheet: true }, '')
     navToWorkout()
     expect(calls).toEqual([['/workout', { replace: true }]])
+  })
+
+  it('closing every sheet waits for their entries to be rewound, once', () => {
+    history.pushState({ openGymSheet: true }, '')
+    const close = vi.fn(), then = vi.fn()
+    closeAllThen(close, then)
+    expect(close).toHaveBeenCalledOnce()
+    expect(then).not.toHaveBeenCalled()
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(then).toHaveBeenCalledOnce()
+  })
+
+  it('closing every sheet goes on at once when there is no entry to rewind', () => {
+    const then = vi.fn()
+    closeAllThen(() => {}, then)
+    expect(then).toHaveBeenCalledOnce()
   })
 
   it('starting from Home pushes, so back returns there', () => {
