@@ -1516,9 +1516,10 @@ body.chips-dragging *{cursor:inherit}
    would title-case German's own casing too. */
 #timer.working .lbl{display:block}
 /* A hold's label is the exercise name, so there the clock side takes the room and its two
-   buttons keep theirs; the time itself still never shrinks (the label adds no minimum). */
-#timer.working .tclock{flex:1 1 0;min-width:auto}
-#timer.working .acts{flex:none}
+   buttons keep theirs; the time itself still never shrinks (the label adds no minimum). The
+   countdown before a set does the same: "Get ready" is wider than its clock. */
+#timer.working .tclock,#timer.prep .tclock{flex:1 1 0;min-width:auto}
+#timer.working .acts,#timer.prep .acts{flex:none}
 /* Docked on the workout screen: edge to edge, flush with the bottom, the home indicator's inset
    inside it. */
 body.no-tabbar #timer{

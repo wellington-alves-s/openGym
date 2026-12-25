@@ -1857,7 +1857,7 @@ function ActiveWorkout() {
       // still the rest you are in, held on purpose, and a re-check leaves it as it is.
       if (!progress.isNew) {
         const rest = useUI.getState().timer
-        if (!restBeforeWarmup && restOnRecheck({ timerRunning: !!(rest && !rest.ready), unitDone: freshUnitDone, lastUnit: freshWorkoutDone })) startRest(restAfter, idx, { forSet: i })
+        if (!restBeforeWarmup && restOnRecheck({ timerRunning: !!(rest && !rest.ready && rest.kind !== 'prep'), unitDone: freshUnitDone, lastUnit: freshWorkoutDone })) startRest(restAfter, idx, { forSet: i })
         return
       }
 
@@ -1943,7 +1943,10 @@ function ActiveWorkout() {
         if (sec != null) set.sec = sec   // a hold: the seconds it lasted on the watch
         if (eff) { delete set.rpe; delete set.rir; set[eff[0]] = eff[1] }
       })
-      if (!wasDone) toggleRef.current(idx, i, oneSide || undefined)
+      if (!wasDone) {
+        toggleRef.current(idx, i, oneSide || undefined)
+        if (at) useUI.getState().backdateRest(at)
+      }
       if (at || hr) mutEntry(idx, en => { const set = en.sets[i]; if (!(oneSide ? set?.sides?.[oneSide]?.done : set?.done)) return; if (at) set.at = at; if (hr) set.hr = hr })
     },
     finish: () => { if (!useStore.getState().S.active?.editingWorkoutId) finishWorkoutNow() },
@@ -1965,14 +1968,20 @@ function ActiveWorkout() {
       if (!at) return
       mutEntry(idx, en => { const set = en.sets[i]; if (set?.done) set.at = at })
       // The rest this tick started began at the tap, which the Lock Screen has been counting
-      // down since: heard of late, it is shortened by that much, or over already.
-      const rest = useUI.getState().timer
+      // down since: heard of late, it is shortened by that much, or was over when it would have been.
+      const ui = useUI.getState()
+      const rest = ui.timer
       const late = Math.floor((Date.now() - at) / 1000)
-      if (late > 1 && rest && rest !== restBefore && !rest.ready && !rest.paused) useUI.getState().addRest(-late)
+      ui.backdateRest(at)
+      // By its end, not by identity: a new `startedAt` alone makes a new object of the same rest.
+      if (late > 1 && rest && rest.endsAt !== restBefore?.endsAt && !rest.ready && !rest.paused) {
+        if (late >= rest.left) ui.endRest(at + rest.total * 1000)
+        else ui.addRest(-late)
+      }
     },
     // Next exercise and Skip rest: what this screen's own Next and the rest bar's Skip do.
     next: idx => update(s => { if (s.active && !s.active.editingWorkoutId && s.active.entries?.[idx]) s.active.cur = idx }),
-    restSkip: () => useUI.getState().stopRest(),
+    restSkip: () => useUI.getState().skipRest(),
     timer: () => useUI.getState().timer,
   }), [])
 

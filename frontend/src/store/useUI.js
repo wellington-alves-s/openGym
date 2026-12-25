@@ -23,7 +23,9 @@ const cancelPushRestTimer = () => { if (useStore.getState().user) api('/api/push
 // alarm could not be set) the server's push. The web build books the push at once, as before.
 // A switch-sides pause (Workout.jsx SWITCH_SIDES_SEC) books no server push, whose words are "rest over":
 // it is ten seconds between the two sides of a hold, and the app is in your hand.
+// The countdown before a set ('prep') is no rest at all: nothing outside the app says it is over.
 const bookRestEnd = (endsAt, totalSec, kind) => {
+  if (kind === 'prep') return
   const switching = kind === 'switch'
   if (!MOBILE) { if (!switching) pushRestTimer(Math.max(1, Math.round((endsAt - Date.now()) / 1000))); return }
   const { S } = useStore.getState()
@@ -34,6 +36,10 @@ const bookRestEnd = (endsAt, totalSec, kind) => {
       if (!ok && !switching && tm && !tm.paused && !tm.ready && tm.endsAt === endsAt) pushRestTimer(Math.max(1, Math.round((endsAt - Date.now()) / 1000)))
     })
 }
+
+const holdRestEnd = (left, total, kind) => { if (kind !== 'prep') holdRestAlert(left, total) }
+const kindOf = kind => (kind === 'switch' || kind === 'prep' ? { kind } : {})
+const overOf = (tm, at) => ({ at, startedAt: tm.startedAt, forIdx: tm.forIdx, kind: tm.kind })
 
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window
 
@@ -174,12 +180,13 @@ const runRest = (set, get) => {
     if (left === tm.left) return
     const { S: st } = useStore.getState()
     const snd = st.sound, endSound = restSoundOf(st)
-    if (left <= 0 && tm.kind === 'switch') {
+    const restOver = overOf(tm, Math.min(Date.now(), tm.endsAt))   // read only once `left` is 0
+    if (left <= 0 && (tm.kind === 'switch' || tm.kind === 'prep')) {
       // Over like a hold is: the chime and its buzz, then the bar goes. No "Ready", no toast:
-      // the other side is the next thing, one tap away.
+      // the other side, or the set, is the next thing.
       if (seenLive) { endTone(snd, endSound); alertBuzz([200, 100, 200]); get().flashTimer() }
       stopRestTicking()
-      set({ timer: null })
+      set({ timer: null, restOver })
       return
     }
     if (left <= 0) {
@@ -198,7 +205,7 @@ const runRest = (set, get) => {
       if (!MOBILE) maybeRestNotification()
       cancelPushRestTimer()
       stopRestTicking()
-      set({ timer: { ...tm, left: 0, ready: true } })
+      set({ timer: { ...tm, left: 0, ready: true }, restOver })
       return
     }
     if (left <= 3) beep(snd, 660, 0.1)
@@ -222,11 +229,15 @@ export const useUI = create((set, get) => ({
   toastAction: null,   // { label, run, id } while the toast offers an action (Undo)
   swipeHint: null,     // { idx, i, id }: the set row showing the one-time swipe hint (Workout.jsx)
   setFlash: null,      // { idx, i, id }: the set row a copy or an undo just brought, flashed once
-  timer: null,         // rest countdown between sets — { left, total, endsAt, forIdx, ready?, paused?, kind? }
-                       // kind: 'switch' for the short pause between the two sides of a timed set
+  timer: null,         // rest countdown between sets — { left, total, endsAt, startedAt, forIdx, ready?, paused?, kind? }
+                       // startedAt: where its time counts from (ms), pauses included
+                       // kind: 'switch' for the short pause between the two sides of a timed set,
+                       // 'prep' for the countdown before a set, which is no rest
                        // forIdx: index of the active entry whose set started the rest (undefined when unknown)
                        // forSet: index of that set in the entry's rows, so removing the set stops its rest
                        // paused: held at `left`; `endsAt` means nothing until resumeRest sets it again
+  restOver: null,      // { at, startedAt, forIdx, kind }: a new one each time a countdown ends by
+                       // itself or is skipped, never when it is only taken away (stopRest)
   work: null,          // work countdown DURING a timed set (issue #16) — { left, total, endsAt, label, overtime? }
   timerFlashId: 0,     // changing the id retriggers the theme-blink visual alert
 
@@ -300,8 +311,9 @@ export const useUI = create((set, get) => ({
     // was away" and finished in silence — a one-second rest, started on screen, over on screen,
     // with no beep, no vibration and no flash. Each timer starts from where the page is now.
     pageHiddenAt = document.hidden ? Date.now() : null
-    const endsAt = Date.now() + sec * 1000
-    set({ timer: { left: sec, total: sec, endsAt, forIdx, ...(forSet != null ? { forSet } : {}), ...(kind === 'switch' ? { kind } : {}) } })
+    const startedAt = Date.now()
+    const endsAt = startedAt + sec * 1000
+    set({ timer: { left: sec, total: sec, endsAt, startedAt, forIdx, ...(forSet != null ? { forSet } : {}), ...kindOf(kind) } })
     bookRestEnd(endsAt, sec, kind)
     runRest(set, get)
   },
@@ -316,7 +328,7 @@ export const useUI = create((set, get) => ({
     stopRestTicking()
     cancelPushRestTimer()
     const left = Math.max(1, Math.round((tm.endsAt - Date.now()) / 1000))
-    holdRestAlert(left, tm.total)
+    holdRestEnd(left, tm.total, tm.kind)
     set({ timer: { ...tm, left, paused: true } })
   },
   // Carrying on from where the pause held it: the end moves out by however long the pause was,
@@ -343,11 +355,11 @@ export const useUI = create((set, get) => ({
     const left = tm.left + sec
     // taking off more than is left means "I'm ready now" — same as skipping, and it keeps a
     // negative duration out of both the progress bar and the server-side push schedule
-    if (left <= 0) { get().stopRest(); return }
+    if (left <= 0) { get().skipRest(); return }
     const total = Math.max(tm.total || left, left)
     // Paused, there is no end to move and nothing booked on the server: the time is simply held,
     // and the notification holds the new figure.
-    if (tm.paused) { set({ timer: { ...tm, left, total } }); holdRestAlert(left, total); return }
+    if (tm.paused) { set({ timer: { ...tm, left, total } }); holdRestEnd(left, total, tm.kind); return }
     const endsAt = tm.endsAt + sec * 1000
     set({ timer: { ...tm, left, total, endsAt } })
     bookRestEnd(endsAt, total, tm.kind)
@@ -366,14 +378,16 @@ export const useUI = create((set, get) => ({
   followNativeRest({ endsAt, left, total, paused }) {
     const tm = get().timer
     const forIdx = tm?.forIdx
-    const kind = { ...(tm?.kind === 'switch' ? { kind: 'switch' } : {}), ...(tm?.forSet != null ? { forSet: tm.forSet } : {}) }
+    // A rest reopened after its end counts from now: its own time was already told (restOver).
+    const startedAt = tm && !tm.ready ? tm.startedAt : Date.now()
+    const kind = { ...kindOf(tm?.kind), ...(tm?.forSet != null ? { forSet: tm.forSet } : {}) }
     if (paused) {
       stopRestTicking()
-      set({ timer: { left, total, endsAt, forIdx, ...kind, paused: true } })
+      set({ timer: { left, total, endsAt, startedAt, forIdx, ...kind, paused: true } })
       return
     }
     const ticking = !!timerInt && !!tm && !tm.paused && !tm.ready
-    set({ timer: { left, total, endsAt, forIdx, ...kind } })
+    set({ timer: { left, total, endsAt, startedAt, forIdx, ...kind } })
     if (ticking) return
     // As in resumeRest: a hide from while it was held or over is no catch-up of this countdown.
     pageHiddenAt = document.hidden ? Date.now() : null
@@ -386,6 +400,25 @@ export const useUI = create((set, get) => ({
     disarmRestAlert()
     if (get().timer) cancelPushRestTimer()
     set({ timer: null })
+  },
+  // The countdown is over at `at`, not just taken away: whoever counts its time hears of it. One
+  // that reached Ready already said so then.
+  endRest(at) {
+    const tm = get().timer
+    if (tm && !tm.ready) set({ restOver: overOf(tm, at) })
+    get().stopRest()
+  },
+  skipRest() { get().endRest(Date.now()) },
+  // The set this rest follows was ticked at `at` and is heard of only now (the watch, the Lock
+  // Screen). How long the countdown runs does not change. A prep countdown follows no set.
+  backdateRest(at) {
+    const tm = get().timer
+    if (tm && !tm.ready && tm.kind !== 'prep') set({ timer: { ...tm, startedAt: at } })
+  },
+  // A set took the time that ran so far: the rest of the countdown counts from here.
+  restCounted() {
+    const tm = get().timer
+    if (tm && !tm.ready) set({ timer: { ...tm, startedAt: Date.now() } })
   },
 
   /* ---- work timer (issue #16) ----
@@ -403,7 +436,7 @@ export const useUI = create((set, get) => ({
      says where the time goes, and the workout screen binds its handler again (bindWork). */
   startWork(sec, label, onDone, owner = null) {
     get().abandonWork()   // a hold this one replaces keeps what it held, same as a rest replacing one
-    get().stopRest()
+    get().skipRest()
     const total = Math.max(1, Math.round(sec) || 1)
     const endsAt = Date.now() + total * 1000
     workDone = onDone
@@ -464,7 +497,8 @@ export const useUI = create((set, get) => ({
 // the bar's own tick at zero calls the push off as it always does. In the app the countdown
 // notification lives in the app's process and may be gone with it, so the end is booked again
 // there: the alarm has a fixed id and the new booking replaces the old one, it never adds a second.
-// A rest that ended meanwhile, or one left with no session running, is dropped.
+// A rest that ended meanwhile is dropped, saying when it ended (restOver); one left with no
+// session running is just dropped.
 export const REST_KEY = 'gym_rest'
 const restStore = () => { try { return typeof localStorage === 'undefined' ? null : localStorage } catch { return null } }
 // Written when the rest itself changes, not on each second's tick: a running rest comes back from
@@ -476,7 +510,7 @@ const saveRest = tm => {
   if (!ss) return
   try {
     if (!tm || tm.ready) { savedRestKey = null; ss.removeItem(REST_KEY); return }
-    const v = { endsAt: tm.endsAt, total: tm.total, forIdx: tm.forIdx ?? null, forSet: tm.forSet ?? null, kind: tm.kind || null, paused: !!tm.paused, left: tm.left }
+    const v = { endsAt: tm.endsAt, startedAt: tm.startedAt, total: tm.total, forIdx: tm.forIdx ?? null, forSet: tm.forSet ?? null, kind: tm.kind || null, paused: !!tm.paused, left: tm.left }
     const key = JSON.stringify({ ...v, left: v.paused ? v.left : null })
     if (key === savedRestKey && ss.getItem(REST_KEY) !== null) return
     ss.setItem(REST_KEY, JSON.stringify(v))
@@ -489,12 +523,18 @@ export function restoreRest(now = Date.now()) {
   try { saved = JSON.parse(ss?.getItem(REST_KEY) || 'null') } catch { saved = null }
   if (!saved || useUI.getState().timer) return false
   const total = Math.round(Number(saved.total))
-  const ok = useStore.getState().S?.active && total > 0 && (saved.paused ? saved.left > 0 : saved.endsAt > now)
-  if (!ok) { try { ss.removeItem(REST_KEY) } catch { /* nothing to drop */ } return false }
-  const base = { total, forIdx: saved.forIdx ?? undefined, ...(saved.forSet != null ? { forSet: saved.forSet } : {}), ...(saved.kind === 'switch' ? { kind: 'switch' } : {}) }
+  const known = useStore.getState().S?.active && total > 0
+  const ok = known && (saved.paused ? saved.left > 0 : saved.endsAt > now)
+  // No `startedAt`: saved by an older version.
+  const base = { total, startedAt: saved.startedAt ?? saved.endsAt - total * 1000, forIdx: saved.forIdx ?? undefined, ...(saved.forSet != null ? { forSet: saved.forSet } : {}), ...kindOf(saved.kind) }
+  if (!ok) {
+    if (known && !saved.paused && saved.endsAt > 0) useUI.setState({ restOver: overOf(base, saved.endsAt) })
+    try { ss.removeItem(REST_KEY) } catch { /* nothing to drop */ }
+    return false
+  }
   if (saved.paused) {
     useUI.setState({ timer: { ...base, left: Math.round(saved.left), endsAt: saved.endsAt, paused: true } })
-    if (MOBILE) holdRestAlert(Math.round(saved.left), total)
+    if (MOBILE) holdRestEnd(Math.round(saved.left), total, base.kind)
     return true
   }
   pageHiddenAt = typeof document !== 'undefined' && document.hidden ? now : null
@@ -551,7 +591,7 @@ restoreWork()
 // notification's clock does, so a pause in the last half second still holds a second here.
 bindNativeRest(ev => {
   if (!ev) return
-  if (ev.type === 'skip') { useUI.getState().stopRest(); return }
+  if (ev.type === 'skip') { useUI.getState().skipRest(); return }
   const left = Math.ceil((ev.leftMs || 0) / 1000)
   if (!(left > 0)) return
   const total = Math.max(left, Math.round((ev.totalMs || 0) / 1000))

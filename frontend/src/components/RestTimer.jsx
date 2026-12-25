@@ -26,13 +26,14 @@ export function adjustRestSheet() {
 }
 
 // What the wheel's Done does to the rest as it is by then: a new time left, the rest ended at
-// 0:00, or a fresh rest when the old one has run out (Ready) or was skipped meanwhile.
+// 0:00, or a fresh rest when the old one has run out (Ready, or on to the countdown before the
+// next set) or was skipped meanwhile.
 export function applyRestLeft(v, opened) {
   if (opened !== undefined && v === opened) return
   const ui = useUI.getState()
   const now = ui.timer
-  if (!now) { if (v > 0) ui.startRest(v); return }
-  if (v <= 0) { ui.stopRest(); return }
+  if (!now || now.kind === 'prep') { if (v > 0) ui.startRest(v, now?.forIdx); return }
+  if (v <= 0) { ui.skipRest(); return }
   if (now.ready) { ui.startRest(v, now.forIdx); return }
   if (v !== now.left) ui.addRest(v - now.left)
 }
@@ -79,10 +80,10 @@ function useSkipFits(actsRef, deps) {
 export default function RestTimer() {
   const timer = useUI(s => s.timer)
   const work = useUI(s => s.work)
-  const { addRest, stopRest, pauseRest, resumeRest, finishWorkEarly, stopWork } = useUI()
+  const { addRest, skipRest, pauseRest, resumeRest, finishWorkEarly, stopWork } = useUI()
   const on = work || timer
   const actsRef = useRef(null)
-  const skipFits = useSkipFits(actsRef, [!!timer && !work, t('Skip'), t('Dismiss')])
+  const skipFits = useSkipFits(actsRef, [!!timer && !work && timer.kind !== 'prep', t('Skip'), t('Dismiss')])
   // The page keeps room at its bottom for the bar (index.css body.resting), so the last set and
   // the Finish button can scroll clear of it.
   useEffect(() => {
@@ -104,6 +105,19 @@ export default function RestTimer() {
       <div className="acts">
         <Button size="sm" onClick={stopWork}>{t('Cancel')}</Button>
         <Button size="sm" variant="primary" icon="check" onClick={finishWorkEarly}>{t('Done')}</Button>
+      </div>
+    </div>
+  )
+  // The countdown before a set: a few seconds, so nothing to adjust or hold.
+  if (timer.kind === 'prep') return (
+    <div id="timer" className="prep">
+      <div className="bar" aria-hidden="true"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
+      <div className="tclock">
+        <span className="t">{clock(timer.left)}</span>
+        <span className="lbl">{t('Get ready')}</span>
+      </div>
+      <div className="acts">
+        <Button size="sm" variant="primary" onClick={skipRest}>{t('Skip')}</Button>
       </div>
     </div>
   )
@@ -132,7 +146,7 @@ export default function RestTimer() {
           : <Button size="sm" className="pause" icon={timer.paused ? 'play' : 'pause'}
             aria-label={t(timer.paused ? 'Resume' : 'Pause')} aria-pressed={!!timer.paused}
             onClick={timer.paused ? resumeRest : pauseRest} />}
-        <button type="button" className={'btn primary sm skip' + (skipFits ? '' : ' icon-only')} onClick={stopRest}
+        <button type="button" className={'btn primary sm skip' + (skipFits ? '' : ' icon-only')} onClick={skipRest}
           aria-label={skipFits ? undefined : t(timer.ready ? 'Dismiss' : 'Skip')}>
           {skipFits
             ? <span><span className="on">{t(timer.ready ? 'Dismiss' : 'Skip')}</span>

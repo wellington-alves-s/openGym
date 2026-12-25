@@ -51,6 +51,11 @@ describe('buildLiveActivity', () => {
     expect(L.buildLiveActivity(S(A), { endsAt: 5000, total: 90, left: 40, paused: true }).state).toMatchObject({ restEndsAt: null, restLeft: 40 })
     expect(L.buildLiveActivity(S(A), { endsAt: 5000, total: 90, left: 0, ready: true }).state.restEndsAt).toBeNull()
   })
+  it('shows no rest for the countdown before a set, and leaves it out of Skip rest', () => {
+    const prep = { endsAt: 5000, total: 5, left: 5, kind: 'prep' }
+    expect(L.buildLiveActivity(S(A), prep).state).toMatchObject({ restEndsAt: null, restLeft: null, restTotal: null })
+    expect(L.restSkipApplies(prep, 9000)).toBe(false)
+  })
   it('has no current set once everything is ticked', () => {
     const all = { ...A, entries: A.entries.map(e => ({ ...e, sets: e.sets.map(s => ({ ...s, done: true })) })) }
     expect(L.buildLiveActivity(S(all)).state).toMatchObject({ cur: null, ahead: [], done: 4, total: 4 })

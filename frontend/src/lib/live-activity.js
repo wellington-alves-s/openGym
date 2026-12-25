@@ -117,7 +117,7 @@ export function buildLiveActivity (S, timer = null) {
   const next = upcomingSets(S)
   let done = 0, total = 0
   for (const e of A.entries) for (const s of e?.sets || []) { total++; if (s?.done) done++ }
-  const rest = timer && !timer.ready && timer.kind !== 'switch' ? timer : null
+  const rest = timer && !timer.ready && timer.kind !== 'switch' && timer.kind !== 'prep' ? timer : null
   const pair = accentPair(accentValue(S))
   // The first open set of each exercise after the current one, in the order the sets come.
   const starts = []
@@ -182,7 +182,7 @@ export function nextExerciseTarget (A, fromEntryIdx) {
 
 /** Whether Skip rest tapped at `at` is about this rest: one started after the tap is a new one. */
 export function restSkipApplies (timer, at) {
-  if (!timer || timer.kind === 'switch') return false
+  if (!timer || timer.kind === 'switch' || timer.kind === 'prep') return false
   if (timer.paused || timer.ready || !num(at)) return true
   const started = num(timer.endsAt) != null && num(timer.total) != null ? timer.endsAt - timer.total * 1000 : null
   // A second of slack: the page restarts a rest it hears of late from the tap's own time.

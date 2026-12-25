@@ -10,6 +10,7 @@ import Workout, { _resetHintQuiet } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { applyEvents, _resetWatchSync } from '../lib/watch-sync.js'
+import { applyLiveEvents } from '../lib/live-activity.js'
 
 vi.mock('../lib/sound.js', () => ({ beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})), beacon: vi.fn(), appBase: () => '/' }))
@@ -84,6 +85,45 @@ describe('a set ticked on the watch', () => {
     const S = useStore.getState().S
     expect(S.active).toBeNull()
     expect(S.workouts.length).toBe(before)
+  })
+})
+
+// Heard of late: the rest began at the tap, whenever the phone learns of it (useUI backdateRest).
+describe('a tick heard of late', () => {
+  const T0 = 1_800_000_000_000
+  const fromWatch = at => act(() => { applyEvents([{ id: 'w' + at, type: 'setDone', wid: 'w-watch', exId: '0025', entryIdx: 0, setIdx: 0, w: 60, r: 8, at }], () => useStore.getState()) })
+  const fromLockScreen = (at, exId = '0025') => act(() => { applyLiveEvents([{ id: 'l' + at, type: 'setDone', wid: 'w-watch', exId, entryIdx: 0, setIdx: 0, at }], () => useStore.getState()) })
+  beforeEach(() => { vi.setSystemTime(T0); useUI.setState({ restOver: null }) })
+
+  it('from the watch: the rest runs in full, counted from the tick', () => {
+    fromWatch(T0 - 20_000)
+    expect(useUI.getState().timer).toMatchObject({ left: 90, endsAt: T0 + 90_000, startedAt: T0 - 20_000 })
+    // the same row again only takes the numbers: the rest stays as it is
+    act(() => { applyEvents([{ id: 'again', type: 'setDone', wid: 'w-watch', exId: '0025', entryIdx: 0, setIdx: 0, w: 60, r: 8, at: T0 - 5000 }], () => useStore.getState()) })
+    expect(useUI.getState().timer.startedAt).toBe(T0 - 20_000)
+  })
+
+  it('from the Lock Screen: the rest is shorter by that much', () => {
+    fromLockScreen(T0 - 30_000)
+    expect(useUI.getState().timer).toMatchObject({ left: 60, endsAt: T0 + 60_000, startedAt: T0 - 30_000 })
+    expect(useUI.getState().restOver).toBeNull()
+  })
+
+  it('from the Lock Screen: a rest that is over already ended when it would have', () => {
+    fromLockScreen(T0 - 180_000)
+    expect(useUI.getState().timer).toBeNull()
+    expect(useUI.getState().restOver).toMatchObject({ startedAt: T0 - 180_000, at: T0 - 90_000, forIdx: 0 })
+  })
+
+  it('from the Lock Screen: a tick that starts no rest does not shorten the one running', () => {
+    act(() => { useStore.getState().update(s => {
+      s.active.entries[0].sg = 'g'
+      s.active.entries.push({ ...clone(s.active.entries[0]), id: '0001' })
+    }) })
+    act(() => useUI.getState().startRest(90, 1))
+    fromLockScreen(T0 - 30_000)
+    expect(useStore.getState().S.active.entries[0].sets[0].done).toBe(true)
+    expect(useUI.getState().timer).toMatchObject({ left: 90, endsAt: T0 + 90_000, forIdx: 1 })
   })
 })
 

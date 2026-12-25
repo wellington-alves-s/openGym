@@ -183,4 +183,36 @@ describe('the docked rest bar', () => {
     act(() => applyRestLeft(60))
     expect(useUI.getState().timer).toMatchObject({ left: 60, paused: true })
   })
+
+  it('the countdown before a set shows the clock, Get ready and Skip, nothing else', () => {
+    act(() => useUI.getState().startRest(10, 0, { kind: 'prep' }))
+    mount()
+    expect(host.querySelector('#timer .t').textContent).toBe('0:10')
+    expect(host.querySelector('#timer .lbl').textContent).toBe('Get ready')
+    expect([...host.querySelectorAll('#timer button')].map(b => b.textContent)).toEqual(['Skip'])
+    act(() => host.querySelector('#timer button').click())
+    expect(useUI.getState().timer).toBeNull()
+    expect(useUI.getState().restOver).toMatchObject({ kind: 'prep' })
+  })
+
+  it('a wheel left open from the rest does not touch the countdown before the next set', () => {
+    act(() => useUI.getState().startRest(10, 2, { kind: 'prep' }))
+    act(() => applyRestLeft(0))
+    expect(useUI.getState().timer).toMatchObject({ kind: 'prep', left: 10 })
+    act(() => applyRestLeft(45))   // more rest after all: a fresh one, as once Ready
+    expect(useUI.getState().timer).toMatchObject({ left: 45, total: 45, forIdx: 2 })
+    expect(useUI.getState().timer.kind).toBeUndefined()
+  })
+
+  it('Skip and the wheel at 0:00 say the rest is over', () => {
+    useUI.setState({ restOver: null })
+    act(() => useUI.getState().startRest(90, 1))
+    mount()
+    act(() => host.querySelector('#timer .skip').click())
+    const first = useUI.getState().restOver
+    expect(first).toMatchObject({ forIdx: 1 })
+    act(() => useUI.getState().startRest(90, 1))
+    act(() => applyRestLeft(0))
+    expect(useUI.getState().restOver).not.toBe(first)
+  })
 })

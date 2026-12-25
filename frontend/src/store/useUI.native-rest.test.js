@@ -225,8 +225,26 @@ describe('the notification’s own buttons', () => {
   })
 
   it('Skip ends the rest in the app', () => {
-    useUI.getState().startRest(90)
+    useUI.setState({ restOver: null })
+    useUI.getState().startRest(90, 1)
     h.native({ type: 'skip' })
     expect(useUI.getState().timer).toBe(null)
+    expect(useUI.getState().restOver).toMatchObject({ forIdx: 1, at: Date.now() })
+  })
+})
+
+describe('the countdown before a set', () => {
+  it('has no alarm and no notification, held or running, and sounds its end in the app', () => {
+    useUI.getState().startRest(15, 0, { kind: 'prep' })
+    useUI.getState().pauseRest()
+    useUI.getState().addRest(-5)
+    useUI.getState().resumeRest()
+    useUI.getState().addRest(-5)
+    expect(useUI.getState().timer).toMatchObject({ kind: 'prep', left: 5 })
+    vi.advanceTimersByTime(5000)
+    expect(useUI.getState().timer).toBeNull()
+    expect(toneNative).toHaveBeenCalledTimes(1)
+    expect(armRestAlert).not.toHaveBeenCalled()
+    expect(holdRestAlert).not.toHaveBeenCalled()
   })
 })

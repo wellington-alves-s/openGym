@@ -3173,4 +3173,5 @@ export default {
   'Secondary': 'Secondary',
   'No instructions for this exercise.': 'No instructions for this exercise.',
   'Search exercises': 'Search exercises',
+  'Get ready': 'Get ready',
 }

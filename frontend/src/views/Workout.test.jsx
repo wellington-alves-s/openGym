@@ -43,9 +43,11 @@ const mocks = vi.hoisted(() => {
     nav: vi.fn(),
     setNoteSheet: vi.fn(),
     addRest: vi.fn(),
+    backdateRest: vi.fn(),
     live: null,
   }
   state.stopRest = vi.fn(() => { state.timer = null })
+  state.skipRest = vi.fn(() => { state.timer = null })
   state.stopWork = vi.fn(() => { state.work = null })
   state.storeSnapshot = () => ({
     S: state.S,
@@ -64,6 +66,8 @@ const mocks = vi.hoisted(() => {
     stopWork: state.stopWork,
     shiftRestOwner: vi.fn(),
     addRest: state.addRest,
+    skipRest: state.skipRest,
+    backdateRest: state.backdateRest,
     startWork: state.startWork,
     toast: state.toast,
   })
@@ -476,6 +480,18 @@ describe('Workout set completion flow', () => {
   it('starts the rest a re-check owes while the last one only shows Ready', async () => {
     await mount([exercise('current', [true, false, false])])
     mocks.timer = { left: 0, total: 90, endsAt: Date.now() - 1000, forIdx: 0, ready: true }
+
+    await toggleSet(0)
+    await rerender()
+    await toggleSet(0)
+
+    expect(mocks.startRest).toHaveBeenCalledWith(90, 0, { forSet: expect.any(Number) })
+  })
+
+  // The countdown before a set is no rest.
+  it('starts the rest a re-check owes over a prep countdown', async () => {
+    await mount([exercise('current', [true, false, false])])
+    mocks.timer = { left: 4, total: 5, endsAt: Date.now() + 4000, forIdx: 0, kind: 'prep' }
 
     await toggleSet(0)
     await rerender()
@@ -3710,16 +3726,14 @@ describe('the Lock Screen\'s Done (Live Activity)', () => {
     expect(mocks.S.active.entries[0].sets[0].done).toBe(false)
   })
 
-  it('Next exercise moves the current exercise without ticking, Skip rest stops the rest', async () => {
+  it('Next exercise moves the current exercise without ticking, Skip rest skips the rest', async () => {
     await mount([exercise('live-bench', [false, false]), exercise('live-row', [false])])
     await act(async () => { mocks.live.next(1) })
     expect(mocks.S.active.cur).toBe(1)
     expect(mocks.S.active.entries.flatMap(e => e.sets).some(s => s.done)).toBe(false)
     mocks.timer = { left: 60, total: 90, endsAt: Date.now() + 60000 }
     expect(mocks.live.timer()).toBe(mocks.timer)
-    const before = mocks.stopRest.mock.calls.length
     await act(async () => { mocks.live.restSkip() })
-    expect(mocks.stopRest.mock.calls.length).toBe(before + 1)
+    expect(mocks.skipRest).toHaveBeenCalledTimes(1)
     expect(mocks.timer).toBeNull()
-  })
-})
+  })})
