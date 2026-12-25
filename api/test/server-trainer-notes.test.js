@@ -89,6 +89,22 @@ test('notes: deleting a student account removes them everywhere, linked or unlin
   }
 });
 
+test('notes: deleting a student account removes them with TRAINER_MODE off too', async t => {
+  const s = await startServer(t, { ...ON, env: {} });
+  assert.equal(fs.existsSync(notesPath(s, 'coachBBB', 'stud0001')), true);
+  assert.equal((await s.call('/api/admin/user/delete', { method: 'POST', as: 'owner001', body: { id: 'stud0001' } })).status, 200);
+  assert.equal(fs.existsSync(notesPath(s, 'coachBBB', 'stud0001')), false);
+});
+
+test('deleting an account takes its trainer folder, trainer mode turned off before or not', async t => {
+  const s = await startServer(t, ON);
+  const post = (p, body) => s.call(p, { method: 'POST', as: 'owner001', body });
+  assert.equal((await post('/api/admin/user/trainer', { id: 'coachAAA', on: false })).status, 200);
+  assert.equal(fs.existsSync(notesPath(s, 'coachAAA', 'gone0001')), true, 'turning the mode off keeps the folder');
+  assert.equal((await post('/api/admin/user/delete', { id: 'coachAAA' })).status, 200);
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainers', 'coachAAA')), false);
+});
+
 test('notes: removing a student who never joined removes them', async t => {
   const s = await startServer(t, ON);
   await save(s, { text: 'x', _rev: 0 }, 'invited01');

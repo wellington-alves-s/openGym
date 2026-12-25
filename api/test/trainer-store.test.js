@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, readRx, writeRx, removeRx, readProfile, writeProfile } from '../trainer-store.js';
+import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, writeNotes, removeNotesEverywhere, readRx, writeRx, removeRx, readProfile, writeProfile } from '../trainer-store.js';
 
 const T = 'trainer-0001';
 const rec = (over = {}) => ({ id: 'student-0001', name: 'Ana', status: 'invited', created: 1000, ...over });
@@ -93,6 +93,14 @@ describe('trainer store', () => {
     removeStudent(dir, T, 'student-0001');
     assert.equal(readRx(dir, T, 'student-0001'), null);
     assert.notEqual(readRx(dir, T, 'student-0002'), null);
+  });
+
+  it('removeNotesEverywhere goes on past a folder it cannot clear, then throws', () => {
+    // A directory where the file should be: it cannot be removed as one.
+    fs.mkdirSync(path.join(dir, 'trainers', T, 'notes', 'student-0001.json'), { recursive: true });
+    writeNotes(dir, 'trainer-0002', 'student-0001', 'x');
+    assert.throws(() => removeNotesEverywhere(dir, 'student-0001'));
+    assert.equal(fs.existsSync(path.join(dir, 'trainers', 'trainer-0002', 'notes', 'student-0001.json')), false);
   });
 
   it('removeTrainerDir also takes the rx folder', () => {

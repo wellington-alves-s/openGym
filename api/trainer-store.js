@@ -115,13 +115,20 @@ export function writeNotes(dir, trainerId, studentId, text) {
   return next;
 }
 
-// What every trainer wrote about one student, for when that account is deleted.
+// What every trainer wrote about one student, for when that account is deleted. A folder that fails
+// does not stop the others; the first error is thrown after them.
 export function removeNotesEverywhere(dir, studentId) {
   if (!validId(studentId)) return;
   let trainers;
   try { trainers = fs.readdirSync(path.join(dir, 'trainers')); }
   catch (e) { if (e.code === 'ENOENT') return; throw e; }
-  for (const t of trainers) if (validId(t)) fs.rmSync(notesFile(dir, t, studentId), { force: true });
+  let failed;
+  for (const t of trainers) {
+    if (!validId(t)) continue;
+    try { fs.rmSync(notesFile(dir, t, studentId), { force: true }); }
+    catch (e) { failed ||= e; }
+  }
+  if (failed) throw failed;
 }
 
 export function removeStudent(dir, trainerId, studentId) {

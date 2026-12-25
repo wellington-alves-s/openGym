@@ -1477,11 +1477,10 @@ function removeAccount(u) {
   }
   // What trainers wrote about them goes too, whether still linked or long unlinked.
   try { removeNotesEverywhere(DATA, u.id); } catch (e) { console.error('trainer: could not remove the notes on', u.id, e.message); }
-  // A deleted trainer takes their records (names, phones, e-mails they typed) with them.
-  if (u.role === 'trainer') {
-    detachTrainer({ db, DATA, saveDb }, u.id);
-    try { removeTrainerDir(DATA, u.id); } catch (e) { console.error('trainer: could not remove the folder of', u.id, e.message); }
-  }
+  if (u.role === 'trainer') detachTrainer({ db, DATA, saveDb }, u.id);
+  // A deleted account takes the records it kept as a trainer (names, phones, e-mails, notes) with it,
+  // also when trainer mode was turned off before.
+  try { removeTrainerDir(DATA, u.id); } catch (e) { console.error('trainer: could not remove the folder of', u.id, e.message); }
   db.users = db.users.filter(x => x.id !== u.id);
   db.creds = (db.creds || []).filter(c => c.userId !== u.id);
   db.subs = (db.subs || []).filter(x => x.userId !== u.id);
