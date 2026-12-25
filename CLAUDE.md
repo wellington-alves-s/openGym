@@ -105,13 +105,26 @@ machine, never in CI (see "Exercise media" below and docs/APP_STORES.md).
   linked by `components/ActivityTabs.jsx` (a switch replaces the history entry, so none has a back
   arrow and `lib/back.js` treats each as a root). `views/Stats.jsx` is Activities: period totals,
   trained regions and exercise types (`components/ActivityOverview.jsx`; 7, 14, 28 or 90 days, 28
-  to start, the picked one lasting the session), then the tiles, the muscle and effort cards and
-  progress per exercise. The overview's numbers are the pure `lib/activity.js`: a period is the
+  to start, the picked one lasting the session), then the tiles, the muscle and effort cards and a
+  short list of the five exercises trained last (`recentExercises`), with a search over every
+  exercise trained; a tap opens the exercise sheet on its statistics. The overview's numbers are the pure `lib/activity.js`: a period is the
   calendar days ending today, counted by `workoutDay`, compared with the same length right before.
   `views/History.jsx` shows one month, the calendar and then that month's workouts and day notes
   (the picked month lasts the session). The calendar is `components/MonthCalendar.jsx`, the same one
   the calendar sheet (`calendarSheet`) opens. Body is described below. `S.heatmapMetric` is unused
   and stays in the state.
+- **Exercise sheet (`components/ExerciseSheet.jsx`)**: one sheet per exercise with the tabs
+  Statistics (`components/ExerciseStats.jsx`), Instructions and History. `sheets.jsx` only opens it:
+  `exerciseDetailSheet(ex, tab)` and `exerciseHistorySheet(exId, tab)`, `tab` being `'stats'`,
+  `'howto'` or `'history'`. The numbers are pure: `lib/exercise-history.js` is the one session list
+  and `lib/exercise-progress.js` takes the charts, the all-time records, the current figure and the
+  recent exercises from it, always with the profile's 1RM formula. It opens over a workout and
+  never leaves it. The exercise settings of an own routine open it with `{ overConfig: true }`,
+  which hides what would drop the unsaved settings underneath (logging a past workout, and editing
+  or deleting an own exercise).
+- **Muscle map (`components/MuscleExplorer.jsx`)**: the one labelled map
+  (`components/BodyMapLabeled.jsx`) with search, Cardio and filters, used by the Exercises tab,
+  Explore muscles and the exercise picker (`onPick`).
 - **Body measurements (`lib/measurements.js`, `views/Measurements.jsx`)**: one check-in per day.
   Built-in circumferences and legacy custom fields store cm and follow the profile's cm/in
   display. Custom definitions may specify `unit: 'cm' | 'in' | '%' | 'kg' | 'lb' | 'none'`; that

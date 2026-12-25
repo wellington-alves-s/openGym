@@ -1075,9 +1075,10 @@ const trainedBy = ex => { const weights = muscleWeightsOf(ex); return slug => we
 /* ============================ exercise sheet ============================ */
 // One sheet, components/ExerciseSheet.jsx; `tab` is 'stats', 'howto' or 'history'. Details open on
 // the statistics once there is something to show there, and on the instructions until then.
-export const exerciseDetailSheet = (ex, tab = exerciseHistory(S(), ex.id).total > 0 ? 'stats' : 'howto') =>
-  ui().openSheet(close => <ExerciseSheet ex={ex} tab={tab} close={close} />)
-export const exerciseHistorySheet = (exId, tab = 'history') => exerciseDetailSheet(exOr(exId), tab)
+// `opts.overConfig`: opened over the exercise's settings, so it offers nothing that would drop them.
+export const exerciseDetailSheet = (ex, tab = exerciseHistory(S(), ex.id).total > 0 ? 'stats' : 'howto', opts = {}) =>
+  ui().openSheet(close => <ExerciseSheet ex={ex} tab={tab} overConfig={!!opts.overConfig} close={close} />)
+export const exerciseHistorySheet = (exId, tab = 'history', opts) => exerciseDetailSheet(exOr(exId), tab, opts)
 
 /* ============================ add to routine ============================ */
 function AddToRoutine({ ex, close }) {
@@ -1713,7 +1714,7 @@ function BackupsSheet({ ex, subs: initial, onChange, close }) {
   </>
 }
 
-function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, initial, saveLabel, backupsEditable }) {
+function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, initial, saveLabel, backupsEditable, stats }) {
   const st = useStore(s => s.S)
   // No warm-up rest of its own: the profile's (Settings > Workout) when it has one, else the work rest.
   const warmAll = typeof st.warmupRestSec === 'number' ? st.warmupRestSec : null
@@ -1878,6 +1879,8 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
         .map((s, i) => <span key={i} className="tag dim">{t(MUSCLE_NAME[s] || s)}</span>)}
     </div>
     {descFor(ex) && <div className="exnote">{descFor(ex)}</div>}
+    {/* Over this sheet, not instead of it: what was changed here and not saved stays. */}
+    {stats && <Button size="sm" variant="tinted" icon="chart" style={{ marginBottom: 14 }} onClick={() => exerciseHistorySheet(ex.id, 'stats', { overConfig: true })}>{t('Statistics')}</Button>}
     <div style={{ marginBottom: 14 }}>
       <Segmented className="seg-range" value={mode} onChange={setMode}
         options={[...(cardioEx ? [{ value: 'cardio', label: t('Cardio') }] : []), { value: 'reps', label: t('Reps') }, { value: 'time', label: t('Time') }]} />
@@ -2199,7 +2202,8 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
   </>
 }
 // `opts.backups`: the routine editor's sheet, where the slot's planned substitutes are picked.
-export const exConfigSheet = (ex, existing, onSave, onDelete, routine, initial, onReplace, saveLabel, opts = {}) => ui().openSheet(close => <ExConfig ex={ex} existing={existing} initial={initial} onSave={onSave} onDelete={onDelete} onReplace={onReplace} routine={routine} saveLabel={saveLabel} backupsEditable={!!opts.backups} close={close} />)
+// `opts.stats`: the exercise's statistics, one tap away.
+export const exConfigSheet = (ex, existing, onSave, onDelete, routine, initial, onReplace, saveLabel, opts = {}) => ui().openSheet(close => <ExConfig ex={ex} existing={existing} initial={initial} onSave={onSave} onDelete={onDelete} onReplace={onReplace} routine={routine} saveLabel={saveLabel} backupsEditable={!!opts.backups} stats={!!opts.stats} close={close} />)
 
 /* ============================ glyph picker ============================ */
 // Grouped by what the glyph means for a training day, so picking one is a scan

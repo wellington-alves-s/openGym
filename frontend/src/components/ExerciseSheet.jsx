@@ -25,7 +25,7 @@ const muscleNames = slugs => slugs.map(m => {
   return name.charAt(0).toLocaleUpperCase() + name.slice(1)
 }).join(', ')
 
-function Instructions({ ex, targets, close }) {
+function Instructions({ ex, targets, overConfig, close }) {
   useLang() // the description and steps arrive in their own chunk the first time a sheet asks
   const st = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -66,21 +66,23 @@ function Instructions({ ex, targets, close }) {
       <DbLoadPicker ex={ex} value={dbLoadFor(st, ex.id)}
         onChange={v => update(s => { s.dbLoad = withDbLoad(s.dbLoad, ex.id, v) })} />
     </>}
-    {isCustomEx(ex) && <div className="row" style={{ gap: 8, marginTop: 8 }}>
+    {/* The settings underneath have their own button for this, which closes them first: deleting from
+        here would leave them open on a slot that is gone. */}
+    {isCustomEx(ex) && !overConfig && <div className="row" style={{ gap: 8, marginTop: 8 }}>
       <Button icon="pencil" style={{ flex: 1 }} onClick={() => { close(); customExSheet(ex) }}>{t('Edit')}</Button>
       <Button variant="danger" icon="trash" style={{ flex: 1 }} onClick={() => deleteCustomEx(ex, close)}>{t('Delete')}</Button>
     </div>}
   </>
 }
 
-function History({ exId, missing }) {
+function History({ exId, missing, overConfig }) {
   const st = useStore(s => s.S)
   const lang = useLang()
   const [shown, setShown] = useState(HISTORY_SESSIONS)
   // Keyed on the fields it reads: the sheet re-renders on every set ticked in a workout.
   const h = useMemo(() => exerciseHistory(st, exId, { limit: shown }),
     [st.workouts, st.dbLoad, st.oneRmFormula, st.volumeWarmups, lang, exId, shown])
-  const logPast = !st.active && !missing &&
+  const logPast = !st.active && !missing && !overConfig &&
     <Button icon="plus" style={{ marginTop: 8 }} onClick={() => logPastWorkoutSheet({ exId })}>{t('Log a past workout')}</Button>
   if (!h.total) return <><div className="empty"><div className="ico"><Icon name="history" /></div>{t('History is empty')}</div>{logPast}</>
   const unit = { weight: st.unit, reps: t('reps'), sec: 's', min: t('min') }[h.metric]
@@ -106,8 +108,9 @@ function History({ exId, missing }) {
   </>
 }
 
-/** One exercise: its name, muscles and animation over the tabs 'stats', 'howto' and 'history'. */
-export default function ExerciseSheet({ ex, tab: first, close }) {
+/** One exercise: its name, muscles and animation over the tabs 'stats', 'howto' and 'history'.
+ *  `overConfig`: the exercise's settings wait underneath with unsaved changes (sheets.jsx ExConfig). */
+export default function ExerciseSheet({ ex, tab: first, overConfig, close }) {
   useLang()
   const st = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -126,8 +129,8 @@ export default function ExerciseSheet({ ex, tab: first, close }) {
   }
   const panels = {
     stats: () => <ExerciseStats key={ex.id} exId={ex.id} />,
-    howto: () => <Instructions ex={ex} targets={targets} close={close} />,
-    history: () => <History key={ex.id} exId={ex.id} missing={ex.missing} />,
+    howto: () => <Instructions ex={ex} targets={targets} overConfig={overConfig} close={close} />,
+    history: () => <History key={ex.id} exId={ex.id} missing={ex.missing} overConfig={overConfig} />,
   }
   return <>
     <div className="row between ex-head">
