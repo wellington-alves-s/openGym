@@ -9,6 +9,7 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import BodyMap from './BodyMap.jsx'
 import BodyMapLabeled from './BodyMapLabeled.jsx'
 import FilterSheet from './FilterSheet.jsx'
+import { afterScrollRestore } from './Modals.jsx'
 import { useUI } from '../store/useUI.js'
 import { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
@@ -40,12 +41,14 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   const moreRef = useAutoMore(() => setShown(s => s + 40))
   const resultsRef = useRef(null)
   // The labelled map is tall, so the exercises of a tapped muscle start below the fold: bring them up.
-  // Only after a tap: opened on a muscle, the map is what shows first.
+  // Only after a tap: opened on a muscle, the map is what shows first. A closing sheet puts the page
+  // back where it was, so the scroll waits for that.
   const tapped = useRef(false)
   useEffect(() => {
-    if (labeled && tapped.current) resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    if (!labeled || !tapped.current) return
     tapped.current = false
-  }, [labeled, picked.length])
+    return afterScrollRestore(() => resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+  }, [labeled, picked])
   // On the labelled map the text alone searches the whole catalogue, and the results take the map's place.
   const searching = labeled && !picked.length && !!q.trim()
   const results = picked.length > 0 || searching
@@ -84,7 +87,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   // filter narrows the muscle's list, the × while there is text.
   const narrowed = results && !!(q.trim() || bp || eqOn.length)
   const searchRow = <div className="search-row" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-    <input className="input" placeholder={labeled ? t('Search exercises') : t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
+    <input className="input" placeholder={labeled ? t('Search exercises') : t('Search…')} aria-label={t('Search exercises')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
     {narrowed && <span className="search-count" role="status" aria-label={exCount(exercises.length)}>{fmtNum(exercises.length)}</span>}
     {q && <button className="clear" onClick={() => { setQ(''); setShown(40) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}
   </div>{results && <ExerciseViewToggle />}</div>

@@ -5,7 +5,9 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LibraryHome from './LibraryHome.jsx'
+import BodyMapLabeled from '../components/BodyMapLabeled.jsx'
 import MuscleExplorer from '../components/MuscleExplorer.jsx'
+import Modals from '../components/Modals.jsx'
 import { useUI } from '../store/useUI.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -62,6 +64,7 @@ describe('LibraryHome search and cardio', () => {
     const host = await mount()
     const input = host.querySelector('.search input')
     input.focus()
+    expect(input.getAttribute('aria-label')).toBe('Search exercises')
     type(input, 'bench press')
     expect(host.querySelector('.bm-lab')).toBeNull()
     expect(host.querySelectorAll('.list .item').length).toBeGreaterThan(0)
@@ -134,6 +137,37 @@ describe('LibraryHome search and cardio', () => {
     act(() => nameBtn(host, 'Chest').click())
     expect(scroll).toHaveBeenCalledTimes(1)
     scroll.mockRestore()
+  })
+
+  it('brings the list up after the Muscle groups sheet has put the page back', async () => {
+    useUI.setState({ sheets: [] })
+    const order = []
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => order.push('list'))
+    const page = vi.spyOn(window, 'scrollTo').mockImplementation(() => order.push('page'))
+    const host = await mount(<><LibraryHome /><Modals /></>)
+    act(() => nameBtn(host, 'Chest').click())
+    order.length = 0
+    act(() => btn(host, 'Muscle groups (1)').click())
+    const sheet = host.querySelector('.sheet')
+    act(() => btn(sheet, 'Chest').click())
+    act(() => btn(sheet, 'Biceps').click())   // still one muscle, another one
+    act(() => btn(sheet, 'Apply').click())
+    expect(host.querySelector('h4').textContent).toBe('Exercises for Biceps')
+    await vi.waitFor(() => expect(order).toContain('list'))
+    expect(order.filter(x => x === 'list')).toHaveLength(1)
+    expect(order).toContain('page')
+    expect(order.at(-1)).toBe('list')
+    scroll.mockRestore(); page.mockRestore()
+  })
+
+  it('stretches the map to a phone window, and not with stretch off', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    vi.stubGlobal('innerHeight', 5000)
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 0, right: 390, bottom: 0, width: 390, height: 0 })
+    const height = host => Number(host.querySelector('.bm-lab svg').getAttribute('viewBox').split(' ')[3])
+    const natural = height(await mount(<BodyMapLabeled stretch={false} onMuscle={() => {}} />))
+    expect(height(await mount(<BodyMapLabeled onMuscle={() => {}} />))).toBeCloseTo(natural * 1.5)
+    rect.mockRestore(); vi.unstubAllGlobals()
   })
 })
 
