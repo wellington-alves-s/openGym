@@ -63,7 +63,9 @@ telas, suas janelas e os cálculos que elas chamam leem, e coloca cada campo em 
 | Sempre | treinos (datas, horários, exercícios, séries, cargas, esforço, tempos, recordes), peso corporal e peso-alvo, rotinas e semana, exercícios próprios (sem mídia), preferências que mudam números ou rótulos (unidade, fórmula de 1RM, contagem de aquecimento e afins), recado |
 | Com **Medidas** | medidas, medidas personalizadas e quais estão ligadas, dobras, diâmetros, sexo, nascimento, altura |
 | Com **Fotos** | fotos de progresso, fotos e vídeos dos treinos, mídia dos exercícios próprios |
-| **Nunca** | notas de sessão, de exercício, de rotina, de dia e de corpo; treino em andamento; todo o resto (lembretes, coach, cartões de academia, equipamentos, favoritos) |
+| **Nunca** | notas de sessão, de exercício, de rotina, de dia e de corpo; frequência cardíaca; treino em andamento; todo o resto (lembretes, coach, cartões de academia, equipamentos, favoritos) |
+
+A descrição de um exercício criado pelo aluno faz parte do exercício e vai junto com ele.
 
 Dieta não tem dado nesta etapa. A resposta diz quais autorizações estão ligadas, para a tela distinguir
 "o aluno não compartilha" de "o aluno não registrou".
@@ -71,11 +73,12 @@ Dieta não tem dado nesta etapa. A resposta diz quais autorizações estão liga
 O recado só sai para treinos a partir da data do vínculo, para um personal não ler o que foi escrito em
 treinos anteriores a ele.
 
-**Tela de administrador (a confirmar).** Hoje `GET /api/admin/user` entrega a qualquer administrador os
-treinos, com as notas, e o peso de qualquer conta, e o personal costuma ser o dono do servidor. Para conta
-de aluno, vinculada ou não, essa rota passa a não enviar treinos, peso nem rotinas; a tela mostra só os
-dados da conta. O resto do personal com os dados do aluno vem pela projeção. Contas sem papel não mudam.
-Quem tem acesso aos arquivos do servidor continua podendo lê-los, como em qualquer instalação própria.
+**Painel de administrador (a confirmar).** Hoje ele entrega a qualquer administrador os treinos, com as
+notas, e o peso de qualquer conta, e o personal costuma ser o dono do servidor. Para conta de aluno,
+vinculada ou não, nem a lista (`GET /api/admin/users`) nem o detalhe (`GET /api/admin/user`) enviam dado de
+treino ou de peso: quantidade de treinos, último treino, treino em andamento, treinos, peso e rotinas. O
+painel mostra para ela só os dados da conta. Contas sem papel não mudam. Quem tem acesso aos arquivos do
+servidor continua podendo lê-los, como em qualquer instalação própria.
 
 **Mídia:** rota nova `GET /api/trainer/students/{id}/media/{hash}`, com a mesma guarda, que exige a
 autorização de Fotos e só serve um hash que a projeção daquele aluno referencia (incluindo o poster). No
@@ -132,7 +135,7 @@ Não há tela para mudá-los.
 **Dias previstos.** Para cada dia da janela, vale a versão publicada mais recente até aquele dia e, nela,
 a fase que `phaseAt` indica. O dia é previsto se aquela fase tem rotina naquele dia da semana. Não há
 dia previsto antes da primeira publicação, antes do vínculo, antes da data de início do programa nem
-depois do fim dele.
+depois do fim dele. Programa sem data de início vale como em `phaseAt`: a primeira fase, sem fim.
 
 **Aderência.** Janela de 28 dias que termina ontem, em quatro blocos de 7 dias. Em cada bloco contam
 `min(dias treinados, dias previstos)`, para quem troca o dia da semana não ser punido. Aderência é a soma
@@ -146,13 +149,13 @@ o que for mais recente, para ninguém entrar já como Abandono):
 | 1 | Abandono | `D` ≥ 30 |
 | 2 | Em risco | `D` ≥ 14 |
 | 3 | Recuperado | voltou nos últimos 14 dias depois de 14 dias ou mais parado |
-| 4 | Novo | vínculo há menos de 14 dias |
+| 4 | Novo | vínculo há menos de 14 dias, ou primeiro dia previsto há menos de 7 dias |
 | 5 | Sem ficha | sem dia previsto na janela |
 | 6 | Em risco | aderência abaixo de 40% |
 | 7 | Engajado | aderência de 80% ou mais |
 | 8 | Oscilando | o resto |
 
-Novo e Sem ficha são estados neutros, fora das cinco contagens de atenção.
+Novo e Sem ficha são estados neutros, fora das cinco contagens.
 
 **Voltou** quer dizer: entre um dia treinado e o dia treinado seguinte passaram 14 dias ou mais, e esse
 seguinte está nos últimos 14 dias e é posterior ao vínculo. O primeiro treino da vida não é volta. O treino
@@ -182,6 +185,8 @@ cada aluno.
 - É um campo do próprio treino (`toTrainer`, com o texto e a hora em que foi escrito), então segue a
   sincronização por campo que já existe e entra no backup. Não entra em texto copiado, imagem, PDF ou FIT.
 - O campo não aparece em treinos anteriores ao vínculo, que o personal não receberia.
+- Editar ou substituir um treino salvo mantém o recado (o registro do treino é remontado campo a campo,
+  como a nota da sessão).
 - Separado da nota da sessão, que continua só do aluno.
 - O personal não responde pelo app.
 
@@ -211,8 +216,11 @@ A tela de convite e "Meu personal" passam a dizer:
 - Medidas inclui sexo, nascimento e altura;
 - Fotos inclui fotos e vídeos dos treinos.
 
-Não há novo pedido de consentimento a quem já entrou: os interruptores continuam como estão e "Meu
-personal" mostra o texto novo.
+**Quem já tinha consentido (a confirmar).** Os interruptores ligados antes deste texto valeram para algo
+mais estreito. O consentimento passa a guardar a versão do texto aceito. Enquanto o aluno não confirmar o
+texto novo (um cartão em "Meu personal"), sexo, nascimento, altura e a mídia de treinos e de exercícios
+não saem; medidas e fotos de progresso seguem o interruptor. Convite aceito com o texto novo já conta como
+confirmado.
 
 ## 14. Restrições
 
@@ -227,8 +235,12 @@ personal" mostra o texto novo.
 - Projeção: nenhuma nota sai; cada grupo só com a autorização; campo desconhecido não sai; um documento
   com todos os campos conhecidos dá os mesmos totais, volume, 1RM e recordes na projeção e no original.
 - Acesso: outro personal, desvinculado, desativado e hash não referenciado.
-- Tela de administrador: conta de aluno não entrega treinos, peso nem rotinas; conta comum não muda.
-- Engajamento: cada linha da tabela, troca de versão no meio da janela, fim do programa, dia trocado.
+- Painel de administrador: conta de aluno não entrega treino nem peso na lista nem no detalhe; conta comum não
+  muda.
+- Engajamento: cada linha da tabela, troca de versão no meio da janela, programa sem data de início, fim do
+  programa, dia trocado.
+- Recado: sobrevive a editar e a substituir o treino, e à sincronização entre aparelhos.
+- Consentimento antigo: os campos acrescentados não saem antes da confirmação.
 - Modo leitura: com dados marcados na loja do personal, nada deles aparece; abrir telas e janelas não
   grava nada nem na loja nem em `localStorage`; nenhum controle de escrita na tela.
 - As telas do aluno seguem passando nos testes atuais.
