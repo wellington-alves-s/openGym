@@ -1094,6 +1094,8 @@ function ActiveWorkout() {
     if (!ended || !focusMode || document.hidden) return
     const idx = active.cur
     const entry = active.entries[idx]
+    // The effect above has just moved on: wait for the render that shows that exercise (`cur` below).
+    if (entry && idx !== cur) return
     const i = entry ? entry.sets.findIndex(x => !x.done) : -1
     const { timer, work } = useUI.getState()
     let next = 'none'
@@ -1104,12 +1106,12 @@ function ActiveWorkout() {
       const holdAsked = !!hold && hold.idx === idx && hold.i === i && hold.id === entry.id
       next = afterCountdown({ over: ended, now: Date.now(), mode, prepSec, autoHold, holdAsked })
       // Never a hold on a set that is not on screen (one skipped before it, or another looked at).
-      if (mode === 'time' && shownSet.current?.idx === idx && shownSet.current.i !== i) next = 'none'
+      if (mode === 'time' && shownSet.current?.i !== i) next = 'none'
     }
     if (next === 'prep') { startPrep(idx, i); return }
     setMarks({ workAt: next === 'work' ? ended.at : null })
     if (next === 'hold') startTimed(idx, i)
-  }, [over?.at, over?.kind, shows, focusMode])
+  }, [over?.at, over?.kind, shows, focusMode, cur])
   // A finished unit you tapped open again to look at or fix (Discord: "minimize completed exercises
   // so I view only what I have yet to do"). This screen's own memory: a reload folds it back.
   // Keyed by index like the units, so a different number of exercises starts over.
@@ -1133,7 +1135,7 @@ function ActiveWorkout() {
   const focusPointerEpoch = useRef(0)
   // Focus: what follows a tick of the exercise on screen, for ticks made elsewhere (FocusView).
   const focusProgress = useRef(null)
-  const shownSet = useRef(null)   // { idx, i }: the set Focus has on screen
+  const shownSet = useRef(null)   // { i }: the set Focus has on screen
   const bindExRef = (entry, el) => {
     if (el) exRefs.current.set(entry, el)
     else {

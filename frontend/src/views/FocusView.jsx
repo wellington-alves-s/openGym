@@ -228,7 +228,7 @@ export default function FocusView({
   // For the ticks that do not start here: the watch, the Lock Screen, a key, the end of a hold.
   useLayoutEffect(() => {
     progressRef.current = idx => (unit.includes(idx) ? onProgress : undefined)
-    shownSetRef.current = { idx: entryIdx, i: setIdx }
+    shownSetRef.current = { i: setIdx }
     return () => { progressRef.current = null; shownSetRef.current = null }
   })
 

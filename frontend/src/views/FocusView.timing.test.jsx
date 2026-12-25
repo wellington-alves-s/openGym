@@ -268,6 +268,23 @@ describe('holds', () => {
     expect(active().cur).toBe(1)
     expect(work().owner).toMatchObject({ idx: 1, i: 0 })
   })
+
+  it('not when the exercise it moves on to was left on a later set', () => {
+    for (const prepSec of [0, 5]) {
+      mount([hold(1), hold(2, { id: '0464' })], { autoHold: true, prepSec })
+      tap('Complete set')
+      expect(active().cur).toBe(1)
+      tap('Skip set')
+      click([...container.querySelectorAll('button')].find(b => b.textContent === 'Prev'))
+      later(60)
+      expect(active().cur).toBe(1)
+      expect(container.querySelector('.focus-dots .active').getAttribute('aria-label')).toBe('Set 2')
+      expect(active().timing).toEqual({ restMs: 60_000 })   // the rest's end is dealt with, not left waiting
+      later(40)
+      expect(work()).toBeNull()
+      expect(doneOf(1)).toEqual([false, false])
+    }
+  })
 })
 
 describe('a countdown whose set or exercise is left', () => {
