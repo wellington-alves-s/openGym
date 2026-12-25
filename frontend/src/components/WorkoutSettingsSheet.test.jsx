@@ -54,7 +54,7 @@ describe('the in-workout settings sheet', () => {
   it('has the rows people change at the gym, then All settings', () => {
     expect([...host.querySelectorAll('.lrow-t')].map(e => e.textContent)).toEqual([
       'Rest timer', 'Play a sound', 'Vibrate', 'Flash the screen', 'Keep screen awake',
-      'Layout', 'Effort per set', 'Swipe actions', 'Exercise animations', 'All settings',
+      'Layout', 'Preparation countdown', 'Start the next hold on its own', 'Effort per set', 'Swipe actions', 'Exercise animations', 'All settings',
     ])
     expect(row('Rest timer').querySelector('.lrow-v').textContent).toBe('1:30')
     expect(row('Keep screen awake').querySelector('.lrow-s').textContent).toMatch(/^The screen stays on/)
@@ -76,6 +76,33 @@ describe('the in-workout settings sheet', () => {
     act(() => [...row('Layout').querySelectorAll('button')].find(b => b.textContent === 'Compact').click())
     expect(S().workoutView).toBe('compact')
     expect(S().active.workoutView).toBeUndefined()
+  })
+
+  const pick = (title, label) => act(() => [...row(title).querySelectorAll('button')].find(b => b.textContent === label).click())
+
+  it('shows Focus as the current layout', () => {
+    act(() => useStore.getState().update(s => { s.workoutView = 'focus'; delete s.active.workoutView }))
+    expect(row('Layout').querySelector('button.on').textContent).toBe('Focus')
+  })
+
+  it('saves a pick of Focus over this session’s layout', () => {
+    pick('Layout', 'Focus')
+    expect(S().workoutView).toBe('focus')
+    expect(S().active.workoutView).toBeUndefined()
+    expect(row('Layout').querySelector('button.on').textContent).toBe('Focus')
+  })
+
+  it('writes the countdown and the auto start', () => {
+    expect(row('Preparation countdown').querySelector('.lrow-s').textContent).toBe('Focus layout only.')
+    expect(row('Preparation countdown').querySelector('button.on').textContent).toBe('Off')
+    const sw = () => row('Start the next hold on its own').querySelector('[role=switch]')
+    expect(sw().getAttribute('aria-checked')).toBe('false')
+    pick('Preparation countdown', '10 s')
+    act(() => sw().click())
+    expect(S()).toMatchObject({ prepSec: 10, autoHold: true })
+    expect(row('Preparation countdown').querySelector('button.on').textContent).toBe('10 s')
+    pick('Preparation countdown', 'Off')
+    expect(S().prepSec).toBe(0)
   })
 
   it('sets the rest timer on the wheel, 0:00 being off', () => {

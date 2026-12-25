@@ -2257,6 +2257,10 @@ export const PT_BR_OVERRIDES = {
   'Tick a set to see the muscles you worked.': 'Marque uma série para ver os músculos trabalhados.',
   'In progress': 'Em execução',
   '{0} of {1}': '{0} de {1}',
+  'Preparation countdown': 'Contagem de preparação',
+  'Focus layout only.': 'Só no modo Foco.',
+  'Start the next hold on its own': 'Iniciar sozinho a próxima sustentação',
+  'When the rest ends. Never ticks a set of reps.': 'Quando o descanso termina. Nunca marca uma série de repetições.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

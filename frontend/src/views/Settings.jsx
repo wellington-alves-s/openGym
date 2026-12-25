@@ -438,7 +438,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
   const mode = scheduleModeOf(S)
   const layout = ['list', 'compact', 'focus'].includes(S.workoutView) ? S.workoutView : 'cards'
-  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact') }[layout]
+  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact'), focus: t('Focus') }[layout]
   const activeProfile = (S.equipProfiles || []).find(p => p.id === S.activeEquipId)
   const themeLabel = { dark: t('Dark'), light: t('Light'), system: t('System') }[S.theme || 'dark'] || t('Dark')
   // The value a root row shows, so most questions are answered without opening the page.
@@ -538,7 +538,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             scrollable list, or that list stripped to just names and set rows (compact). Legacy or
             unknown values read as cards. The workout's ⋯ menu can override it for one session. */}
         <Row icon="layout" iconTint="var(--blue)" title={t('Layout')}>
-          <Segmented className="seg-inline"
+          <Segmented className="seg-inline seg-2x2"
             options={[{ value: 'cards', label: t('Cards') }, { value: 'list', label: t('List') }, { value: 'compact', label: t('Compact') }, { value: 'focus', label: t('Focus') }]}
             value={layout} onChange={v => update(s => { s.workoutView = v })} />
         </Row>
@@ -620,6 +620,15 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             subtitle={t('Timed sets continue up to 15 extra minutes. Tap Done to log the actual duration.')}>
             <Switch aria-label={t('Keep timing after target')} checked={!!S.timedSetOvertime}
               onChange={v => update(s => { s.timedSetOvertime = v })} />
+          </Row>
+          <Row icon="timer" iconTint="var(--green)" title={t('Preparation countdown')} subtitle={t('Focus layout only.')}>
+            <Segmented className="seg-inline"
+              options={[{ value: 0, label: t('Off') }, ...[5, 10, 15].map(v => ({ value: v, label: t('{0} s', v) }))]}
+              value={S.prepSec || 0} onChange={v => update(s => { s.prepSec = v })} />
+          </Row>
+          <Row icon="play" iconTint="var(--green)" title={t('Start the next hold on its own')} subtitle={t('When the rest ends. Never ticks a set of reps.')}>
+            <Switch aria-label={t('Start the next hold on its own')} checked={!!S.autoHold}
+              onChange={v => update(s => { s.autoHold = v })} />
           </Row>
         </Section>
         {/* The lean workout screen keeps the sets and one "more" button per exercise; each switch

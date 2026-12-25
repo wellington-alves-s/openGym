@@ -23,7 +23,7 @@ export function WorkoutSettings({ close }) {
   const canVibrate = vibrateSupported()
   const iPhone = appleTouchDevice()
   const wakeOK = wakeLockSupported()
-  const layout = ['list', 'compact'].includes(S.active?.workoutView || S.workoutView) ? (S.active?.workoutView || S.workoutView) : 'cards'
+  const layout = ['list', 'compact', 'focus'].includes(S.active?.workoutView || S.workoutView) ? (S.active?.workoutView || S.workoutView) : 'cards'
   const gif = S.gifSize === 'mini' || S.gifSize === 'off' ? S.gifSize : 'full'
   const allSettings = () => closeThenNav(close, '/settings/workout')
   return <div className="ws-sheet">
@@ -57,9 +57,18 @@ export function WorkoutSettings({ close }) {
     </Section>
     <Section>
       <Row icon="layout" iconTint="var(--blue)" title={t('Layout')}>
-        <Segmented className="seg-inline"
-          options={[{ value: 'cards', label: t('Cards') }, { value: 'list', label: t('List') }, { value: 'compact', label: t('Compact') }]}
+        <Segmented className="seg-inline seg-2x2"
+          options={[{ value: 'cards', label: t('Cards') }, { value: 'list', label: t('List') }, { value: 'compact', label: t('Compact') }, { value: 'focus', label: t('Focus') }]}
           value={layout} onChange={v => update(s => { s.workoutView = v; if (s.active) delete s.active.workoutView })} />
+      </Row>
+      <Row icon="timer" iconTint="var(--green)" title={t('Preparation countdown')} subtitle={t('Focus layout only.')}>
+        <Segmented className="seg-inline"
+          options={[{ value: 0, label: t('Off') }, ...[5, 10, 15].map(v => ({ value: v, label: t('{0} s', v) }))]}
+          value={S.prepSec || 0} onChange={v => update(s => { s.prepSec = v })} />
+      </Row>
+      <Row icon="play" iconTint="var(--green)" title={t('Start the next hold on its own')} subtitle={t('When the rest ends. Never ticks a set of reps.')}>
+        <Switch aria-label={t('Start the next hold on its own')} checked={!!S.autoHold}
+          onChange={v => update(s => { s.autoHold = v })} />
       </Row>
       <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
         <Segmented className="seg-inline"

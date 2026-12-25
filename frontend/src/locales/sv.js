@@ -3218,4 +3218,8 @@ export default {
   'Tick a set to see the muscles you worked.': 'Tick a set to see the muscles you worked.',
   'In progress': 'In progress',
   '{0} of {1}': '{0} of {1}',
+  'Preparation countdown': 'Preparation countdown',
+  'Focus layout only.': 'Focus layout only.',
+  'Start the next hold on its own': 'Start the next hold on its own',
+  'When the rest ends. Never ticks a set of reps.': 'When the rest ends. Never ticks a set of reps.',
 }

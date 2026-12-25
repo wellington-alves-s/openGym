@@ -117,6 +117,12 @@ describe('the root', () => {
     expect(title).toMatch(/line-clamp:2/)
   })
 
+  it('names the Focus layout in the Workout preview', () => {
+    mocks.S.workoutView = 'focus'
+    mount()
+    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Focus')
+  })
+
   it('previews a rest that was never on the old list, and no timer at all', () => {
     mocks.S.restSec = 105
     mount()
@@ -321,8 +327,15 @@ describe('the pages', () => {
     expect(rowTitled('Exercise animations').querySelector('.lrow-s')).toBeNull()
     expect([...host.querySelectorAll('.sect-f')].some(f => /screen stays on/.test(f.textContent))).toBe(false)
     mount('advanced')
-    expect(titles()).toEqual(['Planned sessions start from', 'Last time means', 'Keep timing after target', 'Weight and reps buttons',
+    expect(titles()).toEqual(['Planned sessions start from', 'Last time means', 'Keep timing after target', 'Preparation countdown', 'Start the next hold on its own', 'Weight and reps buttons',
       'Drop and burst shortcuts on every set', 'Swipe actions', 'Exercise chips at the top', 'Muscle map at the top', 'Superset buttons in the exercise header', 'Move, swap and remove buttons below the exercise'])
+  })
+
+  it('Fine-tuning writes the countdown and the auto start the workout sheet writes', () => {
+    mount('advanced')
+    act(() => [...rowTitled('Preparation countdown').querySelectorAll('button')].find(b => b.textContent === '15 s').click())
+    act(() => rowTitled('Start the next hold on its own').querySelector('[role="switch"]').click())
+    expect(mocks.S).toMatchObject({ prepSec: 15, autoHold: true })
   })
 
   it('Collapse completed exercises is saved for every session and drops a running session\'s own choice', () => {
@@ -420,6 +433,7 @@ describe('searchSettings', () => {
     expect(searchSettings('pounds', guestWeb, tr).map(h => h.title)).toEqual(['Weight unit'])
     expect(searchSettings('dark mode', guestWeb, tr).map(h => h.title)).toEqual(['Theme'])
     expect(searchSettings('gif', guestWeb, tr).map(h => h.title)).toEqual(['Exercise animations'])
+    expect(searchSettings('focus layout', guestWeb, tr).map(h => h.title)).toContain('Layout')
     expect(searchSettings('RÉST TIMER', guestWeb, tr)[0].title).toBe('Rest timer')
     expect(fold('Thème')).toBe('theme')
   })

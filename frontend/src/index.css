@@ -812,6 +812,14 @@ body.chips-dragging *{cursor:inherit}
 .seg-inline button{padding:5px 12px;font-size:13px;min-height:28px}
 .seg-inline button span{white-space:nowrap}
 .seg-inline button .icn{font-size:14px}
+/* The four workout layouts overlap on one line of a narrow phone ("Компактный" is wider than a
+   quarter of the row): two by two there, the picked one filled itself instead of by the thumb. */
+@media (max-width:374px){
+  .seg-inline.seg-2x2{grid-auto-flow:row;grid-template-columns:1fr 1fr;width:100%}
+  .seg-2x2 .seg-sel{display:none}
+  .seg-2x2 button.on{background:var(--surface);border-radius:7px}
+  :root[data-theme="light"] .seg-2x2 button.on{background:#fff}
+}
 
 /* native time input, restyled to sit in a row like a value label */
 .timef{
