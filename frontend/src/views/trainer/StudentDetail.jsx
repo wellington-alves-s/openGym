@@ -14,7 +14,7 @@ import { whenSaved } from './PrescriptionWorkspace.jsx'
 // rxView carries no version bundles: a draft saved after the current version was published differs.
 const draftChanged = rx => rx.draft.updated > (rx.versions.find(x => x.v === rx.current)?.at || 0)
 
-export default function StudentDetail({ student }) {
+export default function StudentDetail({ student, paused }) {
   const sid = student.id
   const joined = student.status === 'active'
   const nav = useNavigate()
@@ -46,7 +46,7 @@ export default function StudentDetail({ student }) {
   const latestRev = async () => Math.max(rev.current, (await whenSaved(sid)) ?? -1)
   // A new version changes what was planned, so the week and the level are read again too.
   const published = () => { reloadStudentSession(); return load() }
-  const publish = () => useUI.getState().openSheet(close => <PublishSheet sid={sid} close={close} onDone={published} latestRev={latestRev}
+  const publish = () => useUI.getState().openSheet(close => <PublishSheet sid={sid} close={close} onDone={published} latestRev={latestRev} paused={paused}
     empty={!rx.draft.program.phases.some(ph => ph.bundle.routines.some(r => r.ex.length))}
     noStart={rx.draft.program.phases.length > 1 && !rx.draft.program.start} />)
   const versions = () => useUI.getState().openSheet(close => <VersionsSheet sid={sid} close={close} onDone={load} latestRev={latestRev}

@@ -5,22 +5,26 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { t, tn } from '../../lib/i18n.js'
 import { fmtDate, isoOf, todayISO } from '../../lib/format.js'
+import { isOverdue } from '../../lib/billing.js'
 import { LEVELS } from '../../lib/engagement.js'
 import { openedStudentFrom } from '../../lib/nav.js'
 import { roster } from '../../lib/roster.js'
 import { getEngagement, listStudents, newInvite, removeStudent, unlinkStudent } from '../../lib/trainer-api.js'
 import { confirmSheet } from '../../sheets.jsx'
 import { Button } from '../../components/ui.jsx'
-import LevelChip, { levelLabel } from '../../components/LevelChip.jsx'
+import LevelChip, { Tag, levelLabel } from '../../components/LevelChip.jsx'
 import NewStudentSheet, { InviteLinkSheet } from '../../components/NewStudentSheet.jsx'
 import { joinLinkUrl } from '../../lib/student-link.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
+import { useBilling } from './use-billing.js'
 
 export const STATUS = {
   invited: () => t('Invite pending'),
   active: () => t('Active'),
   unlinked: () => t('Unlinked'),
 }
+/** Unlinked, or the account was deleted: only the trainer's own records of them are left. */
+export const hasLeft = s => s.status === 'unlinked' || !!s.gone
 const when = s => fmtDate(isoOf(new Date(s.linkedAt || s.created)), false, true)
 export const say = e => useUI.getState().toast(e?.data?.error || e?.message || t('Could not save. Try again.'))
 export const askUnlink = (s, onConfirm) => confirmSheet({
@@ -30,6 +34,11 @@ export const askUnlink = (s, onConfirm) => confirmSheet({
 
 export const lastWorkoutText = sinceLast => (sinceLast === null ? t('Never trained') : sinceLast === 0 ? t('Trained today')
   : tn('{0} day since the last workout', '{0} days since the last workout', sinceLast))
+/** What a student's entry of useBilling() calls for. Nothing without one, or with a file that cannot be read. */
+export const BillingTags = ({ entry, today }) => <>
+  {entry?.invoices?.some(x => isOverdue(x, today)) && <Tag color="var(--red)">{t('Overdue')}</Tag>}
+  {entry?.invoices?.some(x => x.status === 'review') && <Tag color="var(--orange)">{t('To confirm')}</Tag>}
+</>
 export const newStudentSheet = onCreated => useUI.getState().openSheet(() => <NewStudentSheet onCreated={onCreated} />)
 
 /** The students and their levels, for this screen and the trainer's Home.
@@ -63,6 +72,8 @@ export const LoadFailed = ({ load, levels }) => <div className="card" role="aler
 export default function Students() {
   const nav = useNavigate()
   const { list, linked, levelsKnown, load } = useStudents()
+  const { data: billing } = useBilling()
+  const bills = new Map(billing?.students?.map(s => [s.id, s]))
   // The filters are in the address, so Home opens the list on a level and back returns to it.
   const [params, setParams] = useSearchParams()
   const level = levelsKnown && LEVELS.includes(params.get('level')) ? params.get('level') : null
@@ -120,12 +131,15 @@ export default function Students() {
         : !!linked.length && <LoadFailed load={load} levels />}
       {!shown.length ? <div className="card muted">{t('No match')}</div> : <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('Students')}>
         {shown.map((s, i) => <li key={s.id} style={{ padding: '12px 14px', borderTop: i ? '1px solid var(--separator, rgba(128,128,128,.2))' : 'none' }}>
-          {/* The name opens the student's page, only the notes for one who left. An account that is gone took
-              those too. The buttons below keep their own taps. */}
-          <div {...(s.gone ? {} : tappable(() => open(s)))}>
+          {/* The name opens the student's page, only the invoices and the notes for one who left. The buttons
+              below keep their own taps. */}
+          <div {...tappable(() => open(s))}>
             <div className="row between">
-              <strong>{s.name}</strong>
-              {s.level ? <LevelChip level={s.level} /> : <span className="small dim">{s.inactive && s.status === 'active' ? '' : STATUS[s.status]?.()}</span>}
+              <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{s.name}</strong>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {s.level ? <LevelChip level={s.level} /> : <span className="small dim">{s.inactive && s.status === 'active' ? '' : STATUS[s.status]?.()}</span>}
+                <BillingTags entry={bills.get(s.id)} today={billing?.today} />
+              </div>
             </div>
             <div className="small dim">{s.level ? lastWorkoutText(s.sinceLast) : when(s)}</div>
           </div>

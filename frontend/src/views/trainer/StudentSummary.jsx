@@ -1,6 +1,6 @@
 // The first tab of a student's page (spec section 8): the week, the last workout, the messages, the
-// private notes, the plan and the options. An invited student has no `view`: the notes and the phone.
-// One who left has only the notes.
+// private notes, the plan, the money and the options. An invited student has no `view`: the money, the
+// notes and the phone. One who left has the money and the notes, only the money once the account is deleted.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
@@ -9,6 +9,8 @@ import { DAYN, DAYS, fmtDate, fmtNum } from '../../lib/format.js'
 import { workoutDay } from '../../lib/history.js'
 import { weekOf } from '../../lib/engagement.js'
 import { messageOf } from '../../lib/trainer-message.js'
+import { monthTotals } from '../../lib/billing.js'
+import { fmtBRL } from '../../lib/money.js'
 import { flushNotes, notesOf, openNotes, typeNotes, watchNotes } from '../../lib/student-notes.js'
 import { setStudentRecord } from '../../lib/student-session.js'
 import { unlinkStudent, updateStudent } from '../../lib/trainer-api.js'
@@ -17,7 +19,9 @@ import { workoutDetailSheet } from '../../sheets.jsx'
 import { Button, TextArea } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import StudentDetail from './StudentDetail.jsx'
-import { askUnlink, lastWorkoutText, say } from './Students.jsx'
+import StudentFinance from './StudentFinance.jsx'
+import { askUnlink, hasLeft, lastWorkoutText, say } from './Students.jsx'
+import { useBilling } from './use-billing.js'
 
 const NOTES_MAX = 4000   // the server's own limit (api/trainer-routes.js)
 const MARK = {
@@ -78,7 +82,7 @@ function PrivateNotes({ sid }) {
   </div>
 }
 
-function Options({ student }) {
+function Options({ student, onSaved }) {
   const nav = useNavigate()
   const [phone, setPhone] = useState(student.phone || '')
   const [busy, setBusy] = useState(false)
@@ -91,6 +95,7 @@ function Options({ student }) {
       setStudentRecord(next)
       if ('phone' in patch) setPhone(next.phone || '')
       useUI.getState().toast(t('Saved'))
+      onSaved()
     } catch (e) { say(e) } finally { inFlight.current = false; setBusy(false) }
   }
   const unlink = () => askUnlink(student, async () => {
@@ -112,13 +117,27 @@ function Options({ student }) {
 }
 
 export default function StudentSummary({ student, view, input, engagement }) {
-  if (student.status === 'unlinked') return <PrivateNotes sid={student.id} />
-  if (!view) return <><StudentDetail student={student} /><Options student={student} /><PrivateNotes sid={student.id} /></>
+  // Read once for the page: a write in the invoices also moves the card on top and what Publish says.
+  const billing = useBilling()
+  const { data } = billing
+  const entry = data?.students?.find(s => s.id === student.id)
+  const late = entry ? monthTotals([entry], data.today.slice(0, 7), data.today).overdue : 0
+  const overdue = !!late && <div className="card row between" style={{ color: 'var(--red)' }}>
+    <strong>{t('Overdue')}</strong><strong>{fmtBRL(late)}</strong>
+  </div>
+  const finance = <StudentFinance student={student} billing={billing} />
+  if (hasLeft(student)) return <>{overdue}{finance}{!student.gone && <PrivateNotes sid={student.id} />}</>
+  const plan = <StudentDetail student={student} paused={entry?.block?.paused} />
+  // Reactivating a student may issue the invoice that is due.
+  const options = <Options student={student} onSaved={billing.load} />
+  if (!view) return <>{overdue}{plan}{finance}{options}<PrivateNotes sid={student.id} /></>
   return <>
+    {overdue}
     <Week input={input} engagement={engagement} />
     <Messages view={view} />
     <PrivateNotes sid={student.id} />
-    <StudentDetail student={student} />
-    <Options student={student} />
+    {plan}
+    {finance}
+    {options}
   </>
 }

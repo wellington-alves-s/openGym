@@ -1,15 +1,18 @@
 // The Home of an approved trainer: how many students are at each level, who needs attention and what
-// they wrote this week. Read from the server on every visit and kept nowhere else.
+// they wrote this week, and which payments wait for a yes. Read from the server on every visit and kept nowhere else.
 import { useNavigate } from 'react-router-dom'
 import { t } from '../../lib/i18n.js'
 import { fmtDate } from '../../lib/format.js'
+import { isOverdue, monthTotals } from '../../lib/billing.js'
+import { fmtBRL } from '../../lib/money.js'
 import { workoutDay } from '../../lib/history.js'
 import { openedStudentFrom } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import LevelChip from '../../components/LevelChip.jsx'
-import { LoadFailed, lastWorkoutText, newStudentSheet, useStudents } from './Students.jsx'
+import { BillingTags, LoadFailed, lastWorkoutText, newStudentSheet, useStudents } from './Students.jsx'
+import { useBilling } from './use-billing.js'
 
 const COUNTED = ['lapsed', 'risk', 'returned', 'wavering', 'engaged']   // new and no plan are neutral
 
@@ -17,7 +20,13 @@ export default function TrainerHome() {
   const nav = useNavigate()
   const { list, linked, levelsKnown, load } = useStudents()
   const students = linked.filter(s => !s.inactive)
-  const attention = students.filter(s => s.level === 'lapsed' || s.level === 'risk').sort((a, b) => b.stopped - a.stopped)
+  // Money is owed whatever the status: the invited, the inactive and those who left count here.
+  const { data: billing } = useBilling()
+  const bills = new Map(billing?.students?.map(s => [s.id, s]))
+  const review = billing?.students ? monthTotals(billing.students, billing.today.slice(0, 7), billing.today).review : []
+  const slipping = students.filter(s => s.level === 'lapsed' || s.level === 'risk').sort((a, b) => b.stopped - a.stopped)
+  const overdue = [...bills.values()].filter(b => b.invoices?.some(x => isOverdue(x, billing.today)) && !slipping.some(s => s.id === b.id))
+  const attention = [...slipping, ...overdue.map(b => students.find(s => s.id === b.id) || b)]
   const messages = students.flatMap(s => s.messages.map(m => ({ ...m, student: s }))).sort((a, b) => b.at - a.at)
   const open = sid => { openedStudentFrom(sid, '/home'); nav('/students/' + sid) }
   const row = (key, student, children) => <div key={key} className="row" style={{ padding: '8px 0' }} {...tappable(() => open(student.id))}>
@@ -44,10 +53,14 @@ export default function TrainerHome() {
             <div className="v">{students.filter(s => s.level === level).length}</div>
           </div>)}
         </div>
+        {!!review.length && <div className="card">
+          <h2>{t('To confirm')}</h2>
+          {review.map(({ student, invoice }) => row(student.id + invoice.id, student, <div className="small dim">{fmtBRL(invoice.amount)}</div>))}
+        </div>}
         {!!attention.length && <div className="card">
           <h2>{t('Needs attention')}</h2>
           {attention.map(s => row(s.id, s, <div className="row small dim" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <LevelChip level={s.level} /><span>{lastWorkoutText(s.sinceLast)}</span>
+            {s.level && <LevelChip level={s.level} />}<BillingTags entry={bills.get(s.id)} today={billing?.today} />{s.level && <span>{lastWorkoutText(s.sinceLast)}</span>}
           </div>))}
         </div>}
         {!!messages.length && <div className="card">

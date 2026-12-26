@@ -108,10 +108,17 @@ describe('the session of a student', () => {
     expect(api.getStudentData).not.toHaveBeenCalled()
   })
 
-  it.each([[[]], [[rec('a', { status: 'unlinked', gone: true })]]])('is gone without a record, or with one whose account was deleted, and asks for no data', async list => {
-    api.listStudents.mockResolvedValue(list)
+  it('is gone without a record, and asks for no data', async () => {
+    api.listStudents.mockResolvedValue([])
     await go('/students/a')
     expect(now('a').status).toBe('gone')
+    expect(api.getStudentData).not.toHaveBeenCalled()
+  })
+
+  it.each(['unlinked', 'active'])('is unlinked, with the record, once the account was deleted (%s)', async status => {
+    api.listStudents.mockResolvedValue([rec('a', { status, gone: true })])
+    await go('/students/a')
+    expect(now('a')).toMatchObject({ status: 'unlinked', student: { name: 'Name a', gone: true }, view: null })
     expect(api.getStudentData).not.toHaveBeenCalled()
   })
 

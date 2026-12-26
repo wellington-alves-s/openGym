@@ -34,8 +34,9 @@ async function load(sid) {
   try {
     student = (await listStudents()).find(s => s.id === sid)
     if (late()) return
-    if (!student || student.gone) { end('gone'); return }
-    if (student.status === 'unlinked') { end('unlinked', student); return }   // the private notes are all there is
+    if (!student) { end('gone'); return }
+    // The invoices and the private notes are all there is; a deleted account (`gone`) took the notes too.
+    if (student.status === 'unlinked' || student.gone) { end('unlinked', student); return }
     if (student.status === 'invited') { put({ status: 'invited', student }); return }
     put({ student })
     const answer = await getStudentData(sid)

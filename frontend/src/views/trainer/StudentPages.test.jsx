@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   listStudents: vi.fn(), getStudentData: vi.fn(), getNotes: vi.fn(), saveNotes: vi.fn(), updateStudent: vi.fn(), unlinkStudent: vi.fn(),
   getRx: vi.fn(), publishRx: vi.fn(), getEngagement: vi.fn(),
 }))
+const money = vi.hoisted(() => ({ getBilling: vi.fn(), invoiceAction: vi.fn() }))
+vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), ...money }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...mocks }))
 vi.mock('../../lib/api.js', async load => ({ ...(await load()), api: vi.fn(async () => ({})), apiBlob: vi.fn(async () => { throw new Error('offline') }), beacon: vi.fn() }))
 vi.mock('../../lib/sound.js', async load => ({ ...(await load()), beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
@@ -48,6 +50,9 @@ const bia = { id: 'b', name: 'Bia', status: 'active', phone: '11 98765-4321', in
 const caio = { ...bia, id: 'c', name: 'Caio', phone: null }
 const dora = { ...bia, id: 'd', name: 'Dora', status: 'unlinked' }
 const ana = { id: 'a', name: 'Ana', status: 'invited', phone: null, inactive: false, created: at('2026-09-01'), linkedAt: null }
+const owed = (id, status, due, amount = 10000) => ({ id, code: 'code-' + id, status, amount, due, description: '', planId: null })
+const billed = ({ id, name, status, phone }, invoices = [], over) => ({ id, name, status, phone, inactive: false, subscription: null, block: { on: false, paused: false }, invoices, ...over })
+const billing = (...students) => ({ settings: { pix: null, tz: 'UTC', advanceDays: 5, blockDays: 7, plans: [] }, today: '2026-09-16', students })
 const rx = { _rev: 4, current: 1, versions: [{ v: 1, at: at('2026-06-01'), note: '' }],
   draft: { updated: 1, program: { start: null, phases: [{ id: 'p1', name: '', weeks: 0, bundle: { opengym_plan: 1, unit: 'kg', week: {}, customEx: [], routines: [{ id: 'r', name: 'Push', ex: [{ id: LIFT }] }] } }] } } }
 
@@ -83,7 +88,8 @@ beforeEach(() => {
   useStore.setState({ ready: true, boot: vi.fn(), S: { ...structuredClone(DEF), wdec: 1, workouts: [session('w1', '2026-09-15', SENTINEL)], customEx: [{ id: 'c1', n: SENTINEL, custom: true }] } })
   useUI.setState({ sheets: [], toastMsg: '' })
   window.scrollTo = vi.fn()
-  for (const f of Object.values(mocks)) f.mockReset()
+  for (const f of [...Object.values(mocks), ...Object.values(money)]) f.mockReset()
+  money.getBilling.mockResolvedValue(billing(...[ana, bia, caio, dora].map(s => billed(s))))
   mocks.listStudents.mockResolvedValue([ana, bia, caio])
   mocks.getStudentData.mockImplementation(async id => answer(id === 'c' ? 'Caio' : 'Bia'))
   mocks.getNotes.mockResolvedValue({ text: 'bad knee', _rev: 2 })
@@ -109,7 +115,7 @@ afterEach(async () => {
 })
 
 describe('the summary', () => {
-  it('has the header, the week, the figures, the messages, the notes, the plan and the options, in that order', async () => {
+  it('has the header, the week, the figures, the messages, the notes, the plan, the money and the options, in that order', async () => {
     await start('/students/b')
     await until(() => card('Training') && notes())
     expect(page().querySelector('h2').textContent).toBe('Bia')
@@ -121,7 +127,7 @@ describe('the summary', () => {
     expect(text()).toContain('1.8 per week on average')
     expect([...card('Recent messages').querySelectorAll('.tt')].map(e => e.textContent)).toEqual(['written last', 'note 6', 'note 5', 'note 4', 'note 3'])
     expect(notes().value).toBe('bad knee')
-    const order = ['Week', 'Recent messages', 'Private notes', 'Training', 'Options'].map(s => text().indexOf(s))
+    const order = ['Week', 'Recent messages', 'Private notes', 'Training', 'Finance', 'Options'].map(s => text().indexOf(s))
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(order.every(i => i >= 0)).toBe(true)
     expect(text()).not.toContain(SENTINEL)
@@ -145,6 +151,36 @@ describe('the summary', () => {
     await press('Publish', host.querySelector('#modal-root'))
     expect(mocks.publishRx).toHaveBeenCalledTimes(1)
     expect(mocks.getStudentData).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the money', () => {
+  const overdue = () => card('Overdue')
+
+  it('an overdue invoice is at the top with its amount, until its payment is recorded', async () => {
+    money.getBilling.mockResolvedValue(billing(billed(bia, [owed('i1', 'open', '2026-09-01', 12345), owed('i2', 'open', '2026-09-30')], { block: { on: true, paused: true } })))
+    money.invoiceAction.mockResolvedValue({ student: billed(bia, [{ ...owed('i1', 'paid', '2026-09-01', 12345), paid: '2026-09-16', method: 'cash' }, owed('i2', 'open', '2026-09-30')], { block: { on: true, paused: false } }) })
+    await start('/students/b')
+    await until(() => card('Training') && overdue())
+    expect(overdue().textContent).toContain('123.45')
+    expect(page().querySelector('.card')).toBe(overdue())
+    await press('Publish')
+    expect(host.querySelector('#modal-root').textContent).toContain('New training plans are paused for this student.')
+    act(() => useUI.getState().closeAll())
+    await press('Mark as paid', page().querySelector('[data-invoice="i1"]'))
+    await press('Cash', host.querySelector('#modal-root'))
+    expect(overdue()).toBeUndefined()
+    act(() => useUI.getState().closeAll())
+    await press('Publish')
+    expect(host.querySelector('#modal-root').textContent).not.toContain('are paused')
+    expect(money.getBilling).toHaveBeenCalledTimes(1)
+  })
+
+  it('reactivating reads it again: the server may have issued an invoice', async () => {
+    await start('/students/b')
+    await until(() => button('Deactivate'))
+    await press('Deactivate')
+    expect(money.getBilling).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -252,14 +288,14 @@ describe('the back arrow', () => {
 describe('an unlinked student', () => {
   beforeEach(() => mocks.listStudents.mockResolvedValue([ana, bia, dora]))
 
-  it.each(['/students/d', '/students/d/body', '/students/d/photos'])('%s has the name, the status and the notes, and asks for nothing else', async to => {
+  it.each(['/students/d', '/students/d/body', '/students/d/photos'])('%s has the name, the status, the money and the notes, and asks for nothing else', async to => {
     await start(to)
     await until(notes)
     expect(page().querySelector('h2').textContent).toBe('Dora')
     expect(text()).toContain('Unlinked')
     expect(notes().value).toBe('bad knee')
-    expect([...page().querySelectorAll('.card h2')].map(e => e.textContent)).toEqual(['Private notes'])
-    expect([...page().querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Students'])
+    expect([...page().querySelectorAll('.card h2')].map(e => e.textContent)).toEqual(['Finance', 'Private notes'])
+    expect([...page().querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Students', 'New invoice'])
     expect(text()).not.toContain('not joined')
     expect(mocks.getStudentData).not.toHaveBeenCalled()
     expect(mocks.getRx).not.toHaveBeenCalled()
@@ -267,11 +303,30 @@ describe('an unlinked student', () => {
     expect(mocks.saveNotes.mock.calls).toEqual([['d', 'came back?', 2]])
   })
 
-  it('whose account is gone has no page', async () => {
-    mocks.listStudents.mockResolvedValue([{ ...dora, gone: true }])
+  it('whose account is gone keeps the money, with no notes: a payment is confirmed, an invoice cancelled', async () => {
+    const left = { ...dora, gone: true }
+    mocks.listStudents.mockResolvedValue([left])
+    money.getBilling.mockResolvedValue(billing(billed(left, [owed('i1', 'review', '2026-09-01'), owed('i2', 'open', '2026-09-30')])))
+    money.invoiceAction.mockResolvedValueOnce({ student: billed(left, [{ ...owed('i1', 'paid', '2026-09-01'), paid: '2026-09-16', method: 'pix' }, owed('i2', 'open', '2026-09-30')]) })
+      .mockResolvedValueOnce({ student: billed(left, [{ ...owed('i1', 'paid', '2026-09-01'), paid: '2026-09-16', method: 'pix' }, owed('i2', 'cancelled', '2026-09-30')]) })
+    await start('/students/d')
+    await until(() => button('Confirm payment'))
+    expect(path()).toBe('/students/d')
+    expect(page().querySelector('h2').textContent).toBe('Dora')
+    expect(notes()).toBeNull()
+    expect(mocks.getNotes).not.toHaveBeenCalled()
+    await press('Confirm payment')
+    expect(button('Confirm payment')).toBeUndefined()
+    await press('Cancel invoice')
+    await press('Cancel invoice', host.querySelector('#modal-root'))
+    expect(money.invoiceAction.mock.calls).toEqual([['d', 'i1', 'confirm'], ['d', 'i2', 'cancel']])
+    expect(button('Cancel invoice')).toBeUndefined()
+  })
+
+  it('an id with no record goes back to the list', async () => {
+    mocks.listStudents.mockResolvedValue([bia])
     await start('/students/d')
     await until(() => path() === '/students')
-    expect(mocks.getNotes).not.toHaveBeenCalled()
   })
 })
 

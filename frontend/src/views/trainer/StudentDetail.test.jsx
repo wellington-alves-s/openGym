@@ -33,13 +33,13 @@ const rx = ({ updated = T + 1000, current = 2, ex = 1 } = {}) => ({ rx: {
 } })
 
 let host, root
-function mount(student = bia) {
+function mount(student = bia, paused) {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
   act(() => root.render(<MemoryRouter initialEntries={['/students/' + student.id]}>
     <Routes>
-      <Route path="/students/:sid" element={<StudentDetail student={student} />} />
+      <Route path="/students/:sid" element={<StudentDetail student={student} paused={paused} />} />
       <Route path="/students/:sid/plan" element={<p>the plan</p>} />
     </Routes>
   </MemoryRouter>))
@@ -80,6 +80,13 @@ describe('StudentDetail', () => {
     expect(mocks.openSheet).toHaveBeenCalledTimes(2)
     press('Edit plan')
     expect(host.textContent).toContain('the plan')
+  })
+
+  it('tells Publish that the new plans are paused', async () => {
+    mocks.getRx.mockResolvedValue(rx())
+    mount(bia, true); await settle()
+    press('Publish')
+    expect(mocks.openSheet.mock.calls[0][0](() => {}).props.paused).toBe(true)
   })
 
   it('says how many months the program has, and Publish knows when no month has an exercise', async () => {

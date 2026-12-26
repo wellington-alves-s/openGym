@@ -12,7 +12,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 /* The trainer's list: who was invited, who is linked, who left; and only the actions that fit
    each state. The invite link itself is shown by a sheet (components/NewStudentSheet.jsx). */
 const mocks = vi.hoisted(() => ({
-  listStudents: vi.fn(), newInvite: vi.fn(), removeStudent: vi.fn(), unlinkStudent: vi.fn(), getEngagement: vi.fn(),
+  listStudents: vi.fn(), newInvite: vi.fn(), removeStudent: vi.fn(), unlinkStudent: vi.fn(), getEngagement: vi.fn(), getBilling: vi.fn(),
   toast: vi.fn(), openSheet: vi.fn(), confirmSheet: vi.fn(),
 }))
 vi.mock('../../lib/trainer-api.js', () => ({
@@ -20,6 +20,7 @@ vi.mock('../../lib/trainer-api.js', () => ({
   removeStudent: (...a) => mocks.removeStudent(...a), unlinkStudent: (...a) => mocks.unlinkStudent(...a),
   getEngagement: (...a) => mocks.getEngagement(...a),
 }))
+vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), getBilling: (...a) => mocks.getBilling(...a) }))
 vi.mock('../../store/useUI.js', () => {
   const snap = () => ({ toast: (...a) => mocks.toast(...a), openSheet: (...a) => mocks.openSheet(...a) })
   const useUI = selector => selector ? selector(snap()) : snap()
@@ -54,11 +55,12 @@ const actions = li => [...li.querySelectorAll('button')].map(b => b.textContent)
 const press = (li, text) => act(() => [...li.querySelectorAll('button')].find(b => b.textContent === text).click())
 
 beforeEach(() => {
-  for (const k of ['listStudents', 'newInvite', 'removeStudent', 'unlinkStudent', 'getEngagement', 'toast', 'openSheet', 'confirmSheet']) mocks[k].mockReset()
+  for (const k of ['listStudents', 'newInvite', 'removeStudent', 'unlinkStudent', 'getEngagement', 'getBilling', 'toast', 'openSheet', 'confirmSheet']) mocks[k].mockReset()
   mocks.removeStudent.mockResolvedValue({ ok: true })
   mocks.unlinkStudent.mockResolvedValue({ ok: true })
   mocks.confirmSheet.mockImplementation(() => {})
   mocks.getEngagement.mockResolvedValue({ students: [] })
+  mocks.getBilling.mockRejectedValue(new Error('offline'))   // the list is the same without it
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(({ root, host }) => { root.unmount(); host.remove() }) }) })
 
@@ -127,15 +129,14 @@ describe('Students', () => {
     expect(mocks.listStudents).toHaveBeenCalledTimes(2)
   })
 
-  it('a student row opens their page, one who left included; one whose account is gone opens nothing', async () => {
+  it('a student row opens their page, one who left included, and one whose account is gone', async () => {
     mocks.listStudents.mockResolvedValue([ana, bia, caio, { ...caio, id: 'd4', name: 'Davi', gone: true }])
     const host = mount(<Students />)
     await settle()
     expect(row(host, 'Ana').querySelector('[role="button"]')).not.toBeNull()
     expect(row(host, 'Caio').querySelector('[role="button"]')).not.toBeNull()
     expect(row(host, 'Davi').textContent).toContain('Unlinked')
-    expect(row(host, 'Davi').querySelector('[role="button"]')).toBeNull()
-    act(() => row(host, 'Bia').querySelector('[role="button"]').click())
+    act(() => row(host, 'Davi').querySelector('[role="button"]').click())
     expect(host.textContent).toContain('student page')
   })
 
@@ -209,6 +210,21 @@ describe('Students, levels and filters', () => {
     expect(row(host, 'Gina').querySelector('.tag')).toBeNull()
     expect(row(host, 'Gina').textContent).not.toMatch(/workout|trained/i)
     expect(row(host, 'Ana').querySelector('.tag')).toBeNull()
+  })
+
+  it('marks who is overdue and who has a payment to confirm, beside the level', async () => {
+    const inv = (status, due) => ({ id: status + due, status, due, amount: 100 })
+    const bill = (id, ...invoices) => ({ id, name: id, invoices, subscription: null })
+    mocks.getBilling.mockResolvedValue({ settings: { advanceDays: 5 }, today: '2026-12-26', students: [
+      bill('d', inv('open', '2026-12-01'), inv('review', '2026-12-02')), bill('e', inv('open', '2026-12-28')), bill('a1', inv('review', '2026-12-28')),
+      bill('c3', inv('open', '2026-11-01')), { id: 'g', name: 'Gina', status: 'active', unreadable: true }] })
+    const host = await show()
+    const tags = name => [...row(host, name).querySelectorAll('.tag')].map(x => x.textContent)
+    expect(tags('Dora')).toEqual(['Dropped off', 'Overdue', 'To confirm'])
+    expect(tags('Enzo')).toEqual(['At risk'])
+    expect(tags('Ana')).toEqual(['To confirm'])
+    expect(tags('Caio')).toEqual(['Overdue'])
+    expect(tags('Gina')).toEqual([])
   })
 
   it('leaves the inactive out until they are asked for', async () => {

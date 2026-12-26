@@ -64,9 +64,18 @@ describe('PublishSheet', () => {
     expect(mocks.publishRx).toHaveBeenCalledTimes(1)
   })
 
+  it('says when the new plans of the student are paused, and still publishes', async () => {
+    mocks.publishRx.mockResolvedValue({ rx: { _rev: 2 }, v: 1 })
+    mount(<PublishSheet sid="abc" empty={false} paused latestRev={async () => 1} close={vi.fn()} />)
+    expect(host.textContent).toContain('New training plans are paused for this student.')
+    await press('Publish')
+    expect(mocks.publishRx).toHaveBeenCalledTimes(1)
+  })
+
   it('no warning without noStart', () => {
     mount(<PublishSheet sid="abc" empty={false} latestRev={async () => 1} close={vi.fn()} />)
     expect(host.textContent).not.toContain('Pick a start date')
+    expect(host.textContent).not.toContain('paused')
   })
 
   it('a double tap publishes once', async () => {

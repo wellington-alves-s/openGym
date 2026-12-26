@@ -1,4 +1,5 @@
 // A new invoice for a student, or the change of an open one (`invoice`). `onChanged` as in InvoiceRow.
+// `plans`: the trainer's, to fill in a new one from.
 import { useRef, useState } from 'react'
 import { createInvoice, editInvoice } from '../lib/billing-api.js'
 import { centsText, parseBRL } from '../lib/money.js'
@@ -6,14 +7,16 @@ import { t } from '../lib/i18n.js'
 import { say } from '../views/trainer/Students.jsx'
 import { Button } from './ui.jsx'
 
-export default function InvoiceSheet({ sid, invoice, onChanged, close }) {
+export default function InvoiceSheet({ sid, plans = [], invoice, onChanged, close }) {
   const [amount, setAmount] = useState(invoice ? centsText(invoice.amount) : '')
   const [due, setDue] = useState(invoice?.due || '')
   const [description, setDescription] = useState(invoice?.description || '')
+  const [planId, setPlanId] = useState(null)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
 
+  const fill = p => { setPlanId(p.id); setAmount(centsText(p.amount)); setDescription(p.name); setErr(null) }
   const submit = async ev => {
     ev.preventDefault()
     if (inFlight.current) return
@@ -23,7 +26,7 @@ export default function InvoiceSheet({ sid, invoice, onChanged, close }) {
     // All three, always: a missing description would erase the stored one.
     const body = { amount: cents, due, description: description.trim() }
     try {
-      const { student } = invoice ? await editInvoice(sid, invoice.id, body) : await createInvoice(sid, body)
+      const { student } = invoice ? await editInvoice(sid, invoice.id, body) : await createInvoice(sid, { ...body, ...(planId && { planId }) })
       onChanged(student); close()
     } catch (e) {
       // Paid, cancelled or gone meanwhile: there is nothing left to change here.
@@ -33,6 +36,9 @@ export default function InvoiceSheet({ sid, invoice, onChanged, close }) {
   }
   return <form onSubmit={submit} noValidate>
     <h3 style={{ marginBottom: 12 }}>{invoice ? t('Edit invoice') : t('New invoice')}</h3>
+    {!invoice && !!plans.length && <div className="chips" style={{ marginBottom: 10 }}>
+      {plans.map(p => <button key={p.id} type="button" className={'chip nocap' + (planId === p.id ? ' on' : '')} aria-pressed={planId === p.id} onClick={() => fill(p)}>{p.name}</button>)}
+    </div>}
     <input className="input" inputMode="decimal" autoComplete="off" placeholder={t('Amount (R$)')} aria-label={t('Amount (R$)')}
       value={amount} onChange={e => setAmount(e.target.value)} />
     <div className="small muted" style={{ margin: '10px 0 4px' }}>{t('Due date')}</div>

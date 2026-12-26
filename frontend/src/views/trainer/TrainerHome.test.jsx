@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../../lib/program.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
+import { fmtBRL } from '../../lib/money.js'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import TrainerHome from './TrainerHome.jsx'
@@ -12,6 +13,8 @@ import TrainerHome from './TrainerHome.jsx'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const api = vi.hoisted(() => ({ listStudents: vi.fn(), getEngagement: vi.fn() }))
+const getBilling = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), getBilling }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...api }))
 
 const ago = n => addDays(todayISO(), -n)
@@ -48,6 +51,7 @@ const button = text => [...host.querySelectorAll('button')].find(b => b.textCont
 beforeEach(() => {
   for (const id of Object.keys(people)) delete people[id]
   api.listStudents.mockReset(); api.getEngagement.mockReset()
+  getBilling.mockReset().mockRejectedValue(new Error('offline'))   // Home is the same without it
   useUI.setState({ sheets: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -110,11 +114,38 @@ describe("the trainer's home", () => {
   })
 })
 
+describe('the money', () => {
+  const inv = (status, due, amount = 100) => ({ id: status + due, status, due, amount })
+  const bill = (id, ...invoices) => ({ id, name: id, invoices, subscription: null })
+  const names = title => rows(title).map(r => r.querySelector('strong').textContent)
+
+  it('lists the payments to confirm, and an overdue student once under "Needs attention"', async () => {
+    person('Gone', [60])
+    person('Steady', days(28))
+    person('Invited', [], { status: 'invited', linkedAt: null })
+    person('Left', [50], { status: 'unlinked' })
+    answer()
+    getBilling.mockResolvedValue({ settings: { advanceDays: 5 }, today: '2026-12-26', students: [
+      bill('Gone', inv('open', '2026-12-01'), inv('open', '2026-11-01')), bill('Steady', inv('open', '2026-12-20')),
+      bill('Invited', inv('open', '2026-12-28')), bill('Left', inv('review', '2026-12-10', 12345)),
+      { id: 'Broken', name: 'Broken', status: 'active', unreadable: true }] })
+    await mount()
+    expect(names('Needs attention')).toEqual(['Gone', 'Steady'])
+    expect([...rows('Needs attention')[0].querySelectorAll('.tag')].map(x => x.textContent)).toEqual(['Dropped off', 'Overdue'])
+    expect(rows('Needs attention')[1].textContent).toContain('Overdue')
+    expect(names('To confirm')).toEqual(['Left'])
+    expect(rows('To confirm')[0].textContent).toContain(fmtBRL(12345))
+    act(() => rows('To confirm')[0].click())
+    expect(where()).toBe('/students/Left')
+  })
+})
+
 it('leaves out the cards that have nothing', async () => {
   person('Steady', days(28)); answer()
   await mount()
   expect(card('Needs attention')).toBeUndefined()
   expect(card('Messages this week')).toBeUndefined()
+  expect(card('To confirm')).toBeUndefined()
 })
 
 it('invites the trainer to add the first student', async () => {

@@ -2360,6 +2360,18 @@ export const PT_BR_OVERRIDES = {
   'Hi {0}! Your invoice of {1} is due {2}: {3}': 'Olá, {0}. Sua fatura de {1} vence em {2}: {3}',
   'Hi {0}! Your invoice of {1} was due {2}: {3}': 'Olá, {0}. Sua fatura de {1} venceu em {2}: {3}',
   'The record of this payment is removed and the invoice is open again.': 'O registro deste pagamento é apagado e a fatura volta a ficar aberta.',
+  'Overdue': 'Vencida',
+  'Due soon': 'A vencer',
+  'Up to date': 'Em dia',
+  'No billing plan': 'Sem plano',
+  'Assign plan': 'Ligar plano',
+  'Stop billing plan': 'Desligar plano',
+  'No more invoices are created. The ones already created stay.': 'Nenhuma fatura nova será gerada. As que já existem continuam.',
+  'First due date': 'Primeiro vencimento',
+  'Next due date: {0}': 'Próximo vencimento: {0}',
+  'Pause new training plans when overdue': 'Pausar fichas novas se atrasar',
+  'New training plans are paused for this student.': 'As fichas novas deste aluno estão pausadas.',
+  'Invoices': 'Faturas',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
