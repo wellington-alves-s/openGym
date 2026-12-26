@@ -14,7 +14,7 @@ const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)\/billing\/(subscription
 const PAY_PATH = /^\/api\/pay\/([^/]+)(\/reported)?$/;
 
 // The route key for a billing path with a parameter, or null; the segments as sent go on `req`. The key,
-// never the path, is what the dispatcher logs, so a payment code stays out of the logs.
+// never the path, is what the dispatcher logs, so a payment code stays out of the API's own log.
 export function billingKey(req, pathname) {
   let m = STUDENT_PATH.exec(pathname);
   if (m) {

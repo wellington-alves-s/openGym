@@ -560,8 +560,9 @@ TRAINER_MODE=1             # personal trainers and their students
   on hears of a new invoice and on its due day, and the trainer when a student says they paid.
 - **Payment links.** Anyone with a link (`?pay=CODE`) sees that invoice and the Pix key, without
   signing in, so a random Pix key is the safest choice. As with invite codes, the bundled nginx
-  leaves the code out of its access log (`?pay=CODE` and `/api/pay/CODE`); a reverse proxy, tunnel
-  or log collector of your own should do the same. The page must also stay reachable without a proxy
+  leaves the code out of its access log (`?pay=CODE` and `/api/pay/CODE`, also in the Referer
+  header, which carries `?pay=CODE` on the page's own requests); a reverse proxy, tunnel or log
+  collector of your own should do the same. The page must also stay reachable without a proxy
   sign-in. It is the app itself, so `/`, its static files, `/api/config`, `/api/me` and `/api/pay/`
   all have to get through; behind a proxy that asks for a login on the whole site, payment links
   work only for people that proxy lets in.

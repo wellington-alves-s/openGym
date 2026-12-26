@@ -3150,8 +3150,8 @@ const server = http.createServer(async (req, res) => {
     console.warn(originHint(key, req.headers.origin, ORIGIN, req.headers['sec-fetch-site']));
     return json(res, 403, { error: 'cross-origin request refused', code: 'origin-mismatch', expected: ORIGIN });
   }
-  // After the origin check, so a forged request spends nobody's budget. The password routes only
-  // (see the sign-in throttle above).
+  // After the origin check, so a forged request spends nobody's budget. The routes in
+  // THROTTLED only: the ones that check a password or a code, and the payment link.
   if (key in THROTTLED) {
     const addr = limitAddress(req);
     const kind = THROTTLED[key];

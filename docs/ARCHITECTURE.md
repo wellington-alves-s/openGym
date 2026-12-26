@@ -184,8 +184,8 @@ the invoices that are due, applies the block and sends the push notices. The blo
 student: once an invoice is overdue long enough, the plan version published at that moment is
 frozen in the file and the student's plan routes serve it until the invoice is paid, cancelled or
 reported as paid, so nothing they already have is taken away. `?pay=CODE` opens the payment page with or without a session
-(`GET /api/pay/{code}` and `POST /api/pay/{code}/reported`); the code is kept out of the API's and
-nginx's logs. The app keeps no financial data on the device. `data/` therefore holds financial
+(`GET /api/pay/{code}` and `POST /api/pay/{code}/reported`); the code is kept out of the API's own
+log lines and blanked in nginx's access log. The app keeps no financial data on the device. `data/` therefore holds financial
 records and belongs in the backup.
 
 ## Exercise media
