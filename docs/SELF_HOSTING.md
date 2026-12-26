@@ -511,10 +511,11 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Privacy.** A linked trainer reads the student's data but cannot change it. Workouts (earlier ones
   included), routines, body weight and its goal, and the exercises the student created are always
   shared, and so are the messages to the trainer, on workouts from the day of the link on. The student
-  can also share body measurements (with sex, birth date, height and the muscle map figure) and
+  can also share body measurements (with sex, birth date and height) and
   progress photos (with the photos and videos of workouts and own exercises), and change that at any
   time under **Settings → My trainer**. A student who joined before the app named what is in brackets
-  confirms it there first; until then it stays private. The diet switch shares nothing yet. The
+  confirms it there first; until then it stays private, and so does the figure picked for the muscle map,
+  which goes along with those three. The diet switch shares nothing yet. The
   student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
   workouts, routines and weight, linked or not. Whoever can open the files in `./data` can still read
   everything.
