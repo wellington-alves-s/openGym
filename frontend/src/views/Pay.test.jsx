@@ -59,11 +59,18 @@ describe('Pay', () => {
     expect(toast).toHaveBeenCalledWith('Pix code copied')
   })
 
-  it('says so when the code cannot be copied', async () => {
+  it('shows the code to select by hand when it cannot be copied', async () => {
     await open(OPEN)
+    expect(host.querySelector('textarea')).toBeNull()
     copyText.mockResolvedValueOnce(false)
     await click('Copy Pix code')
     expect(toast).toHaveBeenCalledWith('Could not copy')
+    const area = host.querySelector('textarea')
+    expect(area.value).toBe(CODE)
+    expect(area.readOnly).toBe(true)
+    expect(area.getAttribute('aria-label')).toBe('Copy Pix code')
+    await act(async () => area.focus())
+    expect([area.selectionStart, area.selectionEnd]).toEqual([0, CODE.length])
   })
 
   it('reports the payment once, even on a double click, then waits for the trainer', async () => {

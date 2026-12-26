@@ -25,6 +25,7 @@ export default function Pay({ code, standalone }) {
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [unsent, setUnsent] = useState(false)
+  const [byHand, setByHand] = useState(false)
   // A ref, not `busy`: two taps can land before the button is drawn disabled.
   const sending = useRef(false)
 
@@ -51,6 +52,15 @@ export default function Pay({ code, standalone }) {
     } finally { sending.current = false; setBusy(false) }
   }
 
+  // Whoever opened this on their phone cannot scan it: without a copy, the code has to be on screen.
+  const copy = async brCode => {
+    const ok = await copyText(brCode)
+    setByHand(!ok)
+    useUI.getState().toast(ok ? t('Pix code copied') : t('Could not copy'))
+  }
+  // iOS selects nothing on select() alone.
+  const selectAll = e => { e.target.select(); e.target.setSelectionRange(0, e.target.value.length) }
+
   const invoice = () => {
     const pix = info.status === 'open' && info.pix
     const brCode = pix && pixCode({ ...pix, amount: info.amount, txid: info.txid })
@@ -70,7 +80,9 @@ export default function Pay({ code, standalone }) {
         : <>
           {/* White around the code in every theme, or a bank app may not read it. */}
           <div className="ci-qr-plate" style={{ width: 'fit-content', margin: '0 auto 12px' }}><QrCanvas value={brCode} size={240} /></div>
-          <Button variant="primary" onClick={async () => useUI.getState().toast(await copyText(brCode) ? t('Pix code copied') : t('Could not copy'))}>{t('Copy Pix code')}</Button>
+          <Button variant="primary" onClick={() => copy(brCode)}>{t('Copy Pix code')}</Button>
+          {byHand && <textarea className="input" readOnly rows={5} value={brCode} aria-label={t('Copy Pix code')} onFocus={selectAll}
+            style={{ marginTop: 10, resize: 'none', wordBreak: 'break-all' }} />}
           <div style={{ height: 10 }} />
           <Button disabled={busy} onClick={report}>{t('I have paid')}</Button>
           {unsent && <div className="small" role="alert" style={{ color: 'var(--red)', marginTop: 10 }}>{t('Could not reach the server. Check your connection and try again.')}</div>}
