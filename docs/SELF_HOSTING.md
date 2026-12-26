@@ -788,7 +788,7 @@ a link, which the server never fetches), and attach up to six photos or videos t
 workout — a progress photo, a form-check clip. Both kinds share one quota and one set of limits.
 The file is uploaded to this server and stored under
 `./data/uploads/<profile id>/`, named by its SHA-256. Only its owner can download it again (and, in
-[trainer mode](#trainer-mode-optional), the trainer of a student who shares photos) — no
+[trainer mode](#trainer-mode-optional), the trainer of a student who shares photos): no
 admin route, no Coach and no shared plan reads it. It is on by default, with these limits, all
 set in `.env`:
 
