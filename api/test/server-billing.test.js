@@ -193,6 +193,22 @@ test('billing: creating and editing an invoice are checked', async t => {
   assert.equal((await post(s, `${of()}/invoices`, EXTRA)).body.code, 'too-many-invoices');
 });
 
+test('billing: moving a plan invoice keeps the cycle it stands for', async t => {
+  const s = await startServer(t, ON);
+  const id = await plan(s);
+  const made = (await post(s, `${of()}/invoices`, { ...EXTRA, planId: id })).body.student.invoices[0];
+  assert.equal(made.cycle, EXTRA.due);
+  const { cycle, ...old } = invoice({ planId: id });   // written before the stamp
+  const loose = invoice();
+  seed(s, withInvoices(made, old, loose));
+  const later = addDays(today, 40);
+  for (const x of [made, old, loose]) {
+    const r = await put(s, `${of()}/invoices/${x.id}`, { ...EXTRA, due: later, cycle: later });
+    const now = r.body.student.invoices.find(y => y.id === x.id);
+    assert.deepEqual([now.due, now.cycle], [later, x === loose ? undefined : x.due]);
+  }
+});
+
 test('billing: the block is set per student, and says when it is in force', async t => {
   const s = await startServer(t, ON);
   assert.equal((await put(s, `${of()}/block`, { on: 'yes' })).status, 400);

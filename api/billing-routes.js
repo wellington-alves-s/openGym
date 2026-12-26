@@ -250,7 +250,8 @@ export function billingRoutes({ json, readBody, audit, db, DATA, billing, traine
         if (code) return refusal(400, code);
         const notified = { ...old.notified };
         if (value.due !== old.due) delete notified.due;   // the new day gets its own notice
-        file.invoices[i] = { ...old, ...value, notified };
+        // Files from before the stamp have none: the date it had until now is the cycle it stands for.
+        file.invoices[i] = { ...old, ...value, notified, ...(old.planId && { cycle: old.cycle ?? old.due }) };
         edited = old.id;
       });
       if (edited) note(req, g, 'invoice.edit', edited);

@@ -156,6 +156,21 @@ test('settleFile does not invoice the same plan and due date twice, unless the f
   assert.equal(settleFile(file, ctx('2027-01-05')).file.invoices.length, 2);
 });
 
+test('settleFile: an invoice moved to another day still stands for its own cycle', () => {
+  const january = settleFile(subscribed('2027-01-10'), ctx('2027-01-05')).file;
+  const handMade = { ...subscribed('2027-01-10'), invoices: [newInvoice({ amount: 100, due: '2027-01-10', description: '', planId: 'p1' }, '2027-01-01')] };
+  for (const file of [january, settleFile(handMade, ctx('2027-01-05')).file]) {
+    assert.deepEqual(file.invoices.map(x => x.cycle), ['2027-01-10']);
+    file.invoices[0].due = '2027-02-10';
+    const out = settleFile(file, ctx('2027-02-20')).file;
+    assert.deepEqual(out.invoices.map(x => [x.due, x.cycle]), [['2027-02-10', '2027-01-10'], ['2027-02-10', '2027-02-10']]);
+    // The same plan and first date again: both cycles are already billed.
+    const again = settleFile({ ...out, subscription: { planId: 'p1', day: 10, next: '2027-01-10' } }, ctx('2027-02-20')).file;
+    assert.deepEqual(again.invoices, out.invoices);
+  }
+  assert.equal('cycle' in inv('2027-01-10'), false, 'only an invoice of a plan has one');
+});
+
 test('settleFile: an inactive student is not billed for the time away', () => {
   const out = settleFile(subscribed('2027-01-10'), ctx('2027-03-20', { inactive: true })).file;
   assert.deepEqual(out.invoices, []);

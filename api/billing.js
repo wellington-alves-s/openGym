@@ -2,11 +2,13 @@
  *
  *   settings  { pix: { keyType, key, name, city } | null, tz, advanceDays, blockDays, plans: [ { id, name, amount, cycle } ] }
  *   file      { subscription: { planId, day, next } | null, block: { on, frozen? }, invoices: [ invoice ] }
- *   invoice   { id, code, amount, due, description, planId, status: 'open' | 'review' | 'paid' | 'cancelled',
+ *   invoice   { id, code, amount, due, description, planId, cycle?, status: 'open' | 'review' | 'paid' | 'cancelled',
  *               created, reported?, paid?, method?, cancelled?, notified: { new?, due? } }
  *
  * Money is integer centavos and dates are 'YYYY-MM-DD' in the trainer's zone (`settings.tz`). "Overdue" is never
  * stored. `block.frozen` present means the block is in force; its value is the plan version served (null: none).
+ * `cycle` (only with a planId; missing in older files) is the due date the invoice was made with: the cycle of the
+ * plan it stands for, however often `due` is moved.
  * Pure: no I/O, and no function changes its argument. */
 import crypto from 'node:crypto';
 import { isDate } from './rx.js';
@@ -106,7 +108,7 @@ export function pixKey(keyType, raw) {
 export function newInvoice({ amount, due, description, planId }, today) {
   return {
     id: crypto.randomBytes(10).toString('hex'), code: crypto.randomBytes(16).toString('base64url'),
-    amount, due, description, planId: planId ?? null, status: 'open', created: today, notified: {}
+    amount, due, description, planId: planId ?? null, ...(planId && { cycle: due }), status: 'open', created: today, notified: {}
   };
 }
 
@@ -150,7 +152,7 @@ export function settleFile(file, { settings, status, inactive, currentVersion, t
     if (status === 'unlinked' || !MONTHS[plan?.cycle]) next.subscription = null;
     // Inactive: only dates already past go by, unbilled. 120 steps at most, a later call goes on.
     else for (let i = 0; i < 120 && (inactive ? sub.next < today : addDays(sub.next, -settings.advanceDays) <= today); i++) {
-      if (!inactive && !next.invoices.some(x => x.planId === sub.planId && x.due === sub.next && x.status !== 'cancelled')) {
+      if (!inactive && !next.invoices.some(x => x.planId === sub.planId && (x.cycle ?? x.due) === sub.next && x.status !== 'cancelled')) {
         next.invoices.push(newInvoice({ amount: plan.amount, due: sub.next, description: plan.name, planId: plan.id }, today));
       }
       sub.next = nextDue(sub.next, MONTHS[plan.cycle], sub.day);

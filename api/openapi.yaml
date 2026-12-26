@@ -5937,6 +5937,7 @@ components:
         due: { type: string, description: '`YYYY-MM-DD`.' }
         description: { type: string }
         planId: { oneOf: [{ type: string }, { type: 'null' }] }
+        cycle: { type: string, description: 'With a `planId`: the due date it was made with, `YYYY-MM-DD`. Editing `due` leaves it.' }
         status: { type: string, enum: [open, review, paid, cancelled], description: Overdue is not stored; it is `open` with `due` before today. }
         created: { type: string }
         reported: { type: string, description: The day the student said they paid. }
