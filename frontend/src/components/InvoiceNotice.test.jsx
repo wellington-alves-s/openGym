@@ -94,6 +94,13 @@ describe('InvoiceNotice', () => {
     expect(host.textContent).toContain(PAUSED)
   })
 
+  it("a switch to another student's profile drops the notice at once", async () => {
+    await mount(answer([inv('2027-01-02')]))
+    myInvoices.mockRejectedValue(new TypeError('Failed to fetch'))
+    await act(async () => useStore.setState({ user: { ...STUDENT, id: 's2' } }))
+    expect(host.innerHTML).toBe('')
+  })
+
   it('keeps nothing on the device', async () => {
     await mount(answer([inv('2027-01-02', { description: 'Plan X' })]))
     expect(JSON.stringify(localStorage)).not.toMatch(/10000|Plan X|c2027/)

@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useStore } from '../store/useStore.js'
 import { myInvoices } from '../lib/billing-api.js'
 import { fmtBRL } from '../lib/money.js'
 import { fmtDate } from '../lib/format.js'
@@ -81,6 +82,23 @@ describe('Invoices', () => {
     expect(host.textContent).not.toContain('You have no invoices.')
     await click([...host.querySelectorAll('button')].find(b => b.textContent === 'Try again'))
     expect(host.textContent).toContain('You have no invoices.')
+  })
+
+  it("a switch to another student's profile reads theirs, and a late answer for the first is dropped", async () => {
+    let late
+    myInvoices.mockResolvedValueOnce(answer([inv('one', '2027-01-12', { description: 'First' })]))
+    useStore.setState({ user: { id: 's1' } })
+    await open()
+    expect(host.textContent).toContain('First')
+    myInvoices.mockReturnValueOnce(new Promise(r => { late = r }))
+    await act(async () => useStore.setState({ user: { id: 's2' } }))
+    expect(host.textContent).not.toContain('First')
+    myInvoices.mockResolvedValueOnce(answer([inv('three', '2027-01-12', { description: 'Third' })]))
+    await act(async () => useStore.setState({ user: { id: 's3' } }))
+    await act(async () => late(answer([inv('two', '2027-01-12', { description: 'Second' })])))
+    expect(host.textContent).toContain('Third')
+    expect(host.textContent).not.toContain('Second')
+    useStore.setState({ user: null })
   })
 
   it('goes back to where it was opened from, else Home', async () => {

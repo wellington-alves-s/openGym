@@ -18,6 +18,7 @@ export default function InvoiceNotice() {
   const [notice, setNotice] = useState(null)
 
   useEffect(() => {
+    setNotice(null)   // the profile before's
     if (!linked) return
     let live = true
     myInvoices().then(({ invoices, today, advanceDays, paused }) => {

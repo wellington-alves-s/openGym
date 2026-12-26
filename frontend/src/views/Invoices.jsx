@@ -1,7 +1,8 @@
 // The student's own invoices: the ones still to pay, then the paid ones. An open one opens its
 // payment page (views/Pay.jsx). Read from the server each time and kept nowhere on the device.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useStore } from '../store/useStore.js'
 import { myInvoices } from '../lib/billing-api.js'
 import { fmtBRL } from '../lib/money.js'
 import { fmtDate } from '../lib/format.js'
@@ -21,11 +22,15 @@ export default function Invoices() {
   const from = useLocation().state?.from
   // null while loading, 'failed' when it could not be read, else the invoices.
   const [list, setList] = useState(null)
+  const uid = useStore(s => s.user?.id)
+  const latest = useRef(0)
   const load = useCallback(() => {
+    const mine = ++latest.current   // an answer for the profile before is dropped
+    const show = v => { if (mine === latest.current) setList(v) }
     setList(null)
-    myInvoices().then(r => setList(Array.isArray(r?.invoices) ? r.invoices : 'failed'), () => setList('failed'))
+    myInvoices().then(r => show(Array.isArray(r?.invoices) ? r.invoices : 'failed'), () => show('failed'))
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, uid])
 
   const card = x => <div className="row between">
     <div style={{ minWidth: 0 }}>
