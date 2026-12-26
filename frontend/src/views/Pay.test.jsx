@@ -117,6 +117,14 @@ describe('Pay', () => {
     expect(button('I have paid')).toBeTruthy()
   })
 
+  it('a reported invoice says when it was due once the day has passed', async () => {
+    await open({ ...OPEN, status: 'review', due: '2020-01-05' })
+    expect(host.textContent).toContain('Was due ' + fmtDate('2020-01-05', false, true))
+    act(() => root.unmount()); root = createRoot(host)
+    await open({ ...OPEN, status: 'review', due: '2999-01-05' })
+    expect(host.textContent).toContain('Due ' + fmtDate('2999-01-05', false, true))
+  })
+
   it.each([
     [{ status: 'review' }, 'Waiting for your trainer to confirm.'],
     [{ status: 'review', pix: null }, 'Waiting for your trainer to confirm.'],

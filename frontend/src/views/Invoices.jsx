@@ -20,22 +20,22 @@ export default function Invoices() {
   // Set by My trainer, whose entry is then the one before. Anything else (Home's notice, the way
   // back from a payment page) goes Home.
   const from = useLocation().state?.from
-  // null while loading, 'failed' when it could not be read, else the invoices.
-  const [list, setList] = useState(null)
+  // null while loading, 'failed' when it could not be read, else the server's answer.
+  const [data, setData] = useState(null)
   const uid = useStore(s => s.user?.id)
   const latest = useRef(0)
   const load = useCallback(() => {
     const mine = ++latest.current   // an answer for the profile before is dropped
-    const show = v => { if (mine === latest.current) setList(v) }
-    setList(null)
-    myInvoices().then(r => show(Array.isArray(r?.invoices) ? r.invoices : 'failed'), () => show('failed'))
+    const show = v => { if (mine === latest.current) setData(v) }
+    setData(null)
+    myInvoices().then(r => show(Array.isArray(r?.invoices) ? r : 'failed'), () => show('failed'))
   }, [])
   useEffect(() => { load() }, [load, uid])
 
   const card = x => <div className="row between">
     <div style={{ minWidth: 0 }}>
       <div style={{ color: x.overdue ? 'var(--red)' : undefined }}>
-        {x.status === 'paid' ? t('Paid on {0}', date(x.paid)) : x.overdue ? t('Was due {0}', date(x.due)) : t('Due {0}', date(x.due))}
+        {x.status === 'paid' ? t('Paid on {0}', date(x.paid)) : x.overdue || (x.status === 'review' && x.due < data.today) ? t('Was due {0}', date(x.due)) : t('Due {0}', date(x.due))}
       </div>
       {x.description && <div className="small dim" style={{ overflowWrap: 'anywhere' }}>{x.description}</div>}
       {x.status === 'review' && <div className="small muted">{t('Waiting for your trainer to confirm.')}</div>}
@@ -54,11 +54,12 @@ export default function Invoices() {
   </>
 
   const body = () => {
-    if (list === null) return <div className="dim small" role="status">{t('Loading…')}</div>
-    if (list === 'failed') return <div className="card" role="alert">
+    if (data === null) return <div className="dim small" role="status">{t('Loading…')}</div>
+    if (data === 'failed') return <div className="card" role="alert">
       <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load')}</div>
       <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
     </div>
+    const list = data.invoices
     if (!list.length) return <div className="card muted">{t('You have no invoices.')}</div>
     return <>
       {section(t('Open invoices'), list.filter(x => x.status !== 'paid').sort((a, b) => a.due.localeCompare(b.due)))}

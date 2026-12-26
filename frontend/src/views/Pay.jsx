@@ -8,7 +8,7 @@ import { useUI } from '../store/useUI.js'
 import { payInfo, reportPaid } from '../lib/billing-api.js'
 import { pixCode } from '../lib/pix.js'
 import { fmtBRL } from '../lib/money.js'
-import { fmtDate } from '../lib/format.js'
+import { fmtDate, todayISO } from '../lib/format.js'
 import { copyText } from '../lib/clipboard.js'
 import { t } from '../lib/i18n.js'
 import { Button } from '../components/ui.jsx'
@@ -79,6 +79,8 @@ export default function Pay({ code, standalone }) {
   const invoice = () => {
     const pix = info.status === 'open' && info.pix
     const brCode = pix && pixCode({ ...pix, amount: info.amount, txid: info.txid })
+    // Reported is not overdue, but its date can have passed: by this device's day, as the answer has none.
+    const wasDue = info.overdue || (info.status === 'review' && info.due < todayISO())
     const note = text => <div className="card small muted" role="status">{text}</div>
     return <>
       <div className="card">
@@ -86,7 +88,7 @@ export default function Pay({ code, standalone }) {
         {info.description && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{info.description}</div>}
         <div style={{ fontSize: 34, fontWeight: 700, margin: '8px 0 2px' }}>{fmtBRL(info.amount)}</div>
         {info.status !== 'paid' && <div className="small" style={{ color: info.overdue ? 'var(--red)' : 'var(--label-2)' }}>
-          {info.overdue ? t('Was due {0}', date(info.due)) : t('Due {0}', date(info.due))}
+          {wasDue ? t('Was due {0}', date(info.due)) : t('Due {0}', date(info.due))}
         </div>}
       </div>
       {info.status === 'paid' ? note(t('Paid on {0}', date(info.paid)))

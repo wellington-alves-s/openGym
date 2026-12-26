@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { monthTotals } from '../../lib/billing.js'
 import { fmtBRL } from '../../lib/money.js'
+import { fmtDate } from '../../lib/format.js'
 import { payLinkUrl } from '../../lib/student-link.js'
 import { bindUI } from '../../components/ui.jsx'
 import InvoiceSheet from '../../components/InvoiceSheet.jsx'
@@ -110,6 +111,13 @@ describe('Finance', () => {
     act(() => labelled(host, 'Next month').click())
     expect(host.textContent).toContain('January 2027')
     expectFigures(host, '2027-01')
+  })
+
+  it('a payment to confirm says when it was due once the day has passed', async () => {
+    const host = await open({ students: [student('s1', 'Ana', [inv('r1', 'review', 100, '2026-12-10'), inv('r2', 'review', 100, '2026-12-30')])] })
+    const text = id => host.querySelector(`[data-fig="review"] [data-invoice="${id}"]`).textContent
+    expect(text('r1')).toContain('Was due ' + fmtDate('2026-12-10', false, true))
+    expect(text('r2')).toContain('Due ' + fmtDate('2026-12-30', false, true))
   })
 
   it('lists the invoices of each filter', async () => {

@@ -67,7 +67,7 @@ export default function InvoiceRow({ student, invoice, today, onChanged, showNam
   const button = (label, onClick) => <Button size="sm" disabled={busy} onClick={onClick}>{label}</Button>
 
   const when = status === 'paid' ? t('Paid on {0}', date(invoice.paid))
-    : overdue ? t('Was due {0}', date(due)) : t('Due {0}', date(due))
+    : overdue || (status === 'review' && due < today) ? t('Was due {0}', date(due)) : t('Due {0}', date(due))
   return <div role="group" aria-label={[showName && student.name, fmtBRL(amount), when].filter(Boolean).join(', ')} data-invoice={invoice.id}>
     <div className="row between">
       <strong style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{showName && student.name}</strong>

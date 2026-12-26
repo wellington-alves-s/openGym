@@ -43,15 +43,15 @@ describe('Invoices', () => {
       inv('p1', '2026-11-05', { status: 'paid', paid: '2026-11-04' }),
       inv('soon', '2027-01-12', { description: 'Monthly plan', amount: 12345 }),
       inv('late', '2027-01-05', { overdue: true }),
-      inv('told', '2027-01-08', { status: 'review' }),
+      inv('told', '2027-01-08', { status: 'review' }), inv('early', '2027-01-10', { status: 'review' }),
       inv('p2', '2026-12-05', { status: 'paid', paid: '2026-12-05' }),
     ]))
     await open()
-    expect(rows().map(r => r.textContent.match(/Was due|Due|Paid on/)[0])).toEqual(['Was due', 'Due', 'Due', 'Paid on', 'Paid on'])
+    expect(rows().map(r => r.textContent.match(/Was due|Due|Paid on/)[0])).toEqual(['Was due', 'Was due', 'Due', 'Due', 'Paid on', 'Paid on'])
     expect(rows()[0].textContent).toContain('Was due ' + date('2027-01-05'))
     expect(rows()[1].textContent).toContain('Waiting for your trainer to confirm.')
-    for (const s of ['Monthly plan', fmtBRL(12345), 'Due ' + date('2027-01-12')]) expect(rows()[2].textContent).toContain(s)
-    expect(rows()[3].textContent).toContain(date('2026-12-05'))
+    for (const s of ['Monthly plan', fmtBRL(12345), 'Due ' + date('2027-01-12')]) expect(rows()[3].textContent).toContain(s)
+    expect(rows()[4].textContent).toContain(date('2026-12-05'))
     const text = host.textContent
     expect(text.indexOf('Open invoices')).toBeLessThan(text.indexOf('Paid invoices'))
     expect(JSON.stringify(localStorage)).not.toMatch(/12345|Monthly plan/)
