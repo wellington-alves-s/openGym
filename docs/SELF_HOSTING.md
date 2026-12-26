@@ -503,7 +503,7 @@ TRAINER_MODE=1             # personal trainers and their students
   and enabling the account again does not bring the links back. Deleting a trainer account also
   deletes the trainer's folder of student records, invoices and billing history included. Unlinking
   ends the student's billing plan; the invoices already issued stay with the trainer, and their
-  payment links keep working.
+  payment links keep working, except while the trainer's account is disabled.
 - **Leaving is for good, for now.** A student who leaves their trainer keeps a plain account of
   their own and cannot be invited again; to link again, the trainer adds a new student. The trainer
   can still open and change their private notes and the invoices of a student who left. When a
@@ -524,7 +524,9 @@ TRAINER_MODE=1             # personal trainers and their students
   files in `./data` can still read everything.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
-  else, and set a student aside as inactive, which changes nothing for the student. The WhatsApp
+  else, and set a student, invited or linked, aside as inactive. That changes nothing in the
+  student's app or training, but no invoice is issued while they are inactive, and reactivating them
+  does not charge the paused period. The WhatsApp
   buttons open a `wa.me` link in the browser; the server sends nothing to WhatsApp. Students only get
   the number the trainer types in **Settings** for them, not the one from the sign-up.
 - **Prescribing training.** A trainer opens a student and edits that student's plan with the usual

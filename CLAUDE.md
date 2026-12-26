@@ -219,7 +219,7 @@ the session note, and goes only for workouts from the day of the link on. Engage
 client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
 (`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, stay readable after an unlink (the student's page is then the money
 and the notes) and are refused once the account is deleted (`gone` in the list answer; the page then shows the money only), and `inactive` on the
-student's record is only the trainer's filing. The admin routes leave training and body data out for every account
+student's record is the trainer's filing and also stops billing (due dates go by unbilled). The admin routes leave training and body data out for every account
 with the student role, `TRAINER_MODE` on or not. New modules the image needs go in the
 `Dockerfile` COPY list (`dockerfile-copy.test.js` checks it).
 
