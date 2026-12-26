@@ -68,6 +68,12 @@ test('checkSettings', () => {
   assert.deepEqual(checkSettings({ ...ok, pix: { ...pix, key: '1' } }), { code: 'bad-key' });
   for (const name of ['', 'a'.repeat(26)]) assert.deepEqual(checkSettings({ ...ok, pix: { ...pix, name } }), { code: 'bad-name' });
   for (const city of ['', 'a'.repeat(16)]) assert.deepEqual(checkSettings({ ...ok, pix: { ...pix, city } }), { code: 'bad-city' });
+  // the Pix code keeps only visible ASCII, so something of it must be left
+  for (const none of ['😀', '李', 'Иван', '李 明']) {
+    assert.deepEqual(checkSettings({ ...ok, pix: { ...pix, name: none } }), { code: 'bad-name' }, none);
+    assert.deepEqual(checkSettings({ ...ok, pix: { ...pix, city: none } }), { code: 'bad-city' }, none);
+  }
+  for (const some of ['João', 'São Paulo', 'É']) assert.equal(checkSettings({ ...ok, pix: { ...pix, name: some, city: some } }).value.pix.city, some);
   for (const advanceDays of [-1, 31, 1.5, '5', undefined]) assert.deepEqual(checkSettings({ ...ok, advanceDays }), { code: 'bad-days' });
   for (const blockDays of [0, 91, undefined]) assert.deepEqual(checkSettings({ ...ok, blockDays }), { code: 'bad-days' });
   assert.deepEqual(checkSettings(null), { code: 'bad-key' });

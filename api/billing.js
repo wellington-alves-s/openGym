@@ -61,15 +61,21 @@ export function checkInvoice(body) {
   return { value: { amount, due, description: description.trim() } };
 }
 
+// The Pix code keeps only the visible ASCII of a name or city, so some must be left of it.
+const pixText = (v, max) => {
+  const s = text(v, max);
+  return s && /[!-~]/.test(s.normalize('NFD')) ? s : null;
+};
+
 export function checkSettings(body) {
   const { pix, advanceDays, blockDays } = body || {};
   let value = null;
   if (pix !== null) {   // only an explicit null removes the key
     const key = pixKey(pix?.keyType, pix?.key);
     if (!key) return { code: 'bad-key' };
-    const name = text(pix.name, 25);
+    const name = pixText(pix.name, 25);
     if (!name) return { code: 'bad-name' };
-    const city = text(pix.city, 15);
+    const city = pixText(pix.city, 15);
     if (!city) return { code: 'bad-city' };
     value = { keyType: pix.keyType, key, name, city };
   }
