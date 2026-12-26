@@ -81,6 +81,7 @@ export default function MyTrainer() {
       {info.since && <div className="small dim">{fmtDate(isoOf(new Date(info.since)), false, true)}</div>}
       {planVersion > 0 && <div className="small dim">{t('Training plan: version {0}', planVersion)}</div>}
       {planVersion > 0 && month && <div className="small dim prog-line">{month.now.state === 'after' ? t('Program finished') : monthLabel(month.now, month.program.phases.length)}</div>}
+      <div style={{ marginTop: 10 }}><Button size="sm" icon="wallet" onClick={() => nav('/invoices', { state: { from: '/settings/my-trainer' } })}>{t('Invoices')}</Button></div>
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">
       <div className="small" style={{ marginBottom: 10 }}>{t('What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.')}</div>

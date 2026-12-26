@@ -21,6 +21,7 @@ import WeightRate from '../components/WeightRate.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { isPrescribed } from '../lib/prescription.js'
 import ProgramCard from '../components/ProgramCard.jsx'
+import InvoiceNotice from '../components/InvoiceNotice.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
@@ -113,6 +114,7 @@ export default function Home() {
       <button className="iconbtn" onClick={() => nav('/settings')} aria-label={trouble ? t('Settings') + ', ' + t('Connection problem') : t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
     </div>
 
+    <InvoiceNotice />
     <ProgramCard />
 
     <div className="card">

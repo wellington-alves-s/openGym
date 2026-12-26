@@ -2373,6 +2373,12 @@ export const PT_BR_OVERRIDES = {
   'New training plans are paused for this student.': 'As fichas novas deste aluno estão pausadas.',
   'Invoices': 'Faturas',
   'This student has invoices. Cancel them or make the student inactive.': 'Este aluno tem faturas. Cancele-as ou inative o aluno.',
+  'Your invoice is overdue': 'Sua fatura está atrasada',
+  'Your invoice is due {0}': 'Sua fatura vence em {0}',
+  'New training plans are paused until it is paid.': 'As fichas novas estão pausadas até o pagamento.',
+  'You have no invoices.': 'Você não tem faturas.',
+  'Your trainer keeps the invoices they issued you.': 'Seu personal continua com as faturas que emitiu para você.',
+  'Your students’ invoices and billing history are deleted too.': 'As faturas e o histórico financeiro dos seus alunos também são apagados.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

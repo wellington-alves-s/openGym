@@ -3287,4 +3287,10 @@ export default {
   'New training plans are paused for this student.': 'Os novos planos de treino deste aluno estão em pausa.',
   'Invoices': 'Faturas',
   'This student has invoices. Cancel them or make the student inactive.': 'Este aluno tem faturas. Cancela-as ou desativa o aluno.',
+  'Your invoice is overdue': 'A tua fatura está em atraso',
+  'Your invoice is due {0}': 'A tua fatura vence em {0}',
+  'New training plans are paused until it is paid.': 'Os novos planos de treino estão em pausa até ao pagamento.',
+  'You have no invoices.': 'Não tens faturas.',
+  'Your trainer keeps the invoices they issued you.': 'O teu personal trainer fica com as faturas que te emitiu.',
+  'Your students’ invoices and billing history are deleted too.': 'As faturas e o histórico financeiro dos teus alunos também são eliminados.',
 }

@@ -17,7 +17,8 @@ const mocks = vi.hoisted(() => {
   state.deleteAccount = vi.fn(async () => {})
   state.passkeyAssertion = vi.fn(async () => ({ cid: 'c1', credential: { id: 'k1' } }))
   state.api = vi.fn(async path => { if (path === '/api/account/passkeys') return state.proofs; return {} })
-  state.snapshot = () => ({ user: { id: 'u1', name: 'Mallory' }, deleteAccount: state.deleteAccount })
+  state.role = null
+  state.snapshot = () => ({ user: { id: 'u1', name: 'Mallory', role: state.role }, deleteAccount: state.deleteAccount })
   state.lock = 'set'
   state.deviceLock = vi.fn(async () => state.lock)
   state.confirmDeviceOwner = vi.fn(async () => 'ok')
@@ -83,6 +84,7 @@ function sheet(props = {}) {
 }
 
 beforeEach(() => {
+  mocks.role = null
   mocks.MOBILE = false
   mocks.webauthn = true
   mocks.proofs = { passkeys: [{ id: 'k1' }], password: true }
@@ -111,6 +113,22 @@ describe('DeleteAccountSheet', () => {
     const media = sheet({ hasMedia: true })
     act(() => button(media.host, 'Export with photos & videos (.zip)').click())
     expect(media.p.exportBackupZip).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['student', 'Your trainer keeps the invoices they issued you.'],
+    ['trainer', 'Your students’ invoices and billing history are deleted too.'],
+    [null, null],
+  ])('says what becomes of the invoices (role %s), at both steps', async (role, line) => {
+    mocks.role = role
+    const { host } = sheet()
+    const check = () => {
+      if (line) expect(host.textContent).toContain(line)
+      else expect(host.textContent).not.toContain('invoices')
+    }
+    check()
+    await toProof(host)
+    check()
   })
 
   it('goes nowhere until the account name is typed back', async () => {

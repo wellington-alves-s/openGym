@@ -45,6 +45,7 @@ import { useAnimPacksBoot } from './components/Animations.jsx'
 import Login from './views/Login.jsx'
 import Join from './views/Join.jsx'
 import Pay from './views/Pay.jsx'
+import Invoices from './views/Invoices.jsx'
 import { joinTokenFromSearch, payTokenFromSearch, stripJoinFromUrl } from './lib/student-link.js'
 import TrainerPending from './views/TrainerPending.jsx'
 import TrainerHome from './views/trainer/TrainerHome.jsx'
@@ -391,6 +392,7 @@ function Shell() {
       <Route path="/structural-balance" element={<StructuralBalance />} />
       <Route path="/progress-photos" element={<ProgressPhotos />} />
       <Route path="/body" element={<Body />} />
+      {isStudent(user) && user.trainer && <Route path="/invoices" element={<Invoices />} />}
       <Route path="/invoices/:code" element={<InvoiceRoute />} />
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />

@@ -15,6 +15,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { api } from '../lib/api.js'
 import { MOBILE } from '../lib/mobile.js'
+import { isStudent, isTrainer } from '../lib/roles.js'
 import { deviceLock, confirmDeviceOwner } from '../lib/device-auth.js'
 import { passwordError, ProveOwner } from './PasswordAuth.jsx'
 import { Row, Button } from './ui.jsx'
@@ -43,6 +44,9 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMe
   const ref = useRef(null)
   const name = user?.name || ''
   const match = !!name && typed.trim() === name
+  // What becomes of the money records, which outlive a student's account and not a trainer's.
+  const invoices = isStudent(user) ? t('Your trainer keeps the invoices they issued you.')
+    : isTrainer(user) ? t('Your students’ invoices and billing history are deleted too.') : null
   useEffect(() => { setTimeout(() => ref.current?.focus(), 250) }, [])
   // Read as the sheet opens, so the proof step is ready by the time the name is typed.
   useEffect(() => { api('/api/account/passkeys').then(setProofs).catch(e => setErr(deleteAccountError(e))) }, [])
@@ -68,6 +72,7 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMe
     <h3>{t('Delete your account?')}</h3>
     <div className="muted small" style={{ marginBottom: 14, lineHeight: 1.5 }}>
       {t('Your profile, workouts, body weight, photos and videos are deleted from this server for good. There is no undo, and not even your admin can bring them back.')}
+      {invoices && <div style={{ marginTop: 6 }}>{invoices}</div>}
     </div>
     {step === 'name' ? <>
       <div className="small" style={{ marginBottom: 8 }}>{t('Want a copy first? Export a backup. You can import it into openGym anytime.')}</div>

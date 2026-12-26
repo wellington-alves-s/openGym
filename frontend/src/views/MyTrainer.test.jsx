@@ -179,6 +179,12 @@ describe('MyTrainer', () => {
     } finally { opened.mockRestore() }
   })
 
+  it('opens the invoices, saying where it came from', async () => {
+    const host = await open()
+    tap(button(host, 'Invoices'))
+    expect(mocks.nav).toHaveBeenCalledWith('/invoices', { state: { from: '/settings/my-trainer' } })
+  })
+
   it('shows workouts as always on, not as a switch', async () => {
     const host = await open()
     expect(host.textContent).toContain('Workouts')

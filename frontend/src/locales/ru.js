@@ -3291,4 +3291,10 @@ export default {
   'New training plans are paused for this student.': 'New training plans are paused for this student.',
   'Invoices': 'Invoices',
   'This student has invoices. Cancel them or make the student inactive.': 'This student has invoices. Cancel them or make the student inactive.',
+  'Your invoice is overdue': 'Your invoice is overdue',
+  'Your invoice is due {0}': 'Your invoice is due {0}',
+  'New training plans are paused until it is paid.': 'New training plans are paused until it is paid.',
+  'You have no invoices.': 'You have no invoices.',
+  'Your trainer keeps the invoices they issued you.': 'Your trainer keeps the invoices they issued you.',
+  'Your students’ invoices and billing history are deleted too.': 'Your students’ invoices and billing history are deleted too.',
 }
