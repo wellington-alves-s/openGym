@@ -177,6 +177,19 @@ describe('Finance', () => {
     expect(mocks.invoiceAction).toHaveBeenCalledWith('s1', 'a1', 'cancel')
   })
 
+  it('undoes a payment only after asking', async () => {
+    mocks.invoiceAction.mockResolvedValue({ student: ana })
+    const host = await open()
+    await press(host, 'Paid invoices')
+    await press(row(host, 'a3'), 'Undo')
+    expect(mocks.invoiceAction).not.toHaveBeenCalled()
+    const asked = mocks.confirmSheet.mock.calls[0][0]
+    expect(asked.message).toBe('The record of this payment is removed and the invoice is open again.')
+    act(() => { asked.onConfirm() })
+    await settle()
+    expect(mocks.invoiceAction.mock.calls).toEqual([['s1', 'a3', 'undo']])
+  })
+
   it('sends the payment link on WhatsApp', async () => {
     const host = await open()
     await press(row(host, 'a1'), 'Send')

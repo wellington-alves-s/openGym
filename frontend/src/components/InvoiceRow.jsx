@@ -59,6 +59,11 @@ export default function InvoiceRow({ student, invoice, today, onChanged, showNam
     title: t('Cancel this invoice?'), message: t('Its link stops working and it leaves the totals.'),
     confirmText: t('Cancel invoice'), cancelText: t('Back'), danger: true, onConfirm: () => act('cancel'),
   })
+  // Asked too: the server drops when and how it was paid, and paying again stamps today.
+  const undo = () => confirmSheet({
+    title: t('Undo'), message: t('The record of this payment is removed and the invoice is open again.'),
+    confirmText: t('Undo'), cancelText: t('Back'), danger: true, onConfirm: () => act('undo'),
+  })
   const button = (label, onClick) => <Button size="sm" disabled={busy} onClick={onClick}>{label}</Button>
 
   const when = status === 'paid' ? t('Paid on {0}', date(invoice.paid))
@@ -75,7 +80,7 @@ export default function InvoiceRow({ student, invoice, today, onChanged, showNam
     {status !== 'cancelled' && <div className="row" style={{ marginTop: 8, flexWrap: 'wrap', gap: 4 }}>
       {status === 'open' && <>{button(t('Send'), send)}{button(t('Mark as paid'), markPaid)}{button(t('Edit'), edit)}</>}
       {status === 'review' && <>{button(t('Confirm payment'), () => act('confirm'))}{button(t('Not received'), () => act('deny'))}</>}
-      {status === 'paid' ? button(t('Undo'), () => act('undo')) : button(t('Cancel invoice'), cancel)}
+      {status === 'paid' ? button(t('Undo'), undo) : button(t('Cancel invoice'), cancel)}
     </div>}
     {link && <div className="small" style={{ wordBreak: 'break-all', userSelect: 'all', marginTop: 8 }}>{link}</div>}
   </div>

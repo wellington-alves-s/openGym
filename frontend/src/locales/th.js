@@ -3284,4 +3284,5 @@ export default {
   'Set up Pix so your students can pay from the link.': 'Set up Pix so your students can pay from the link.',
   'Hi {0}! Your invoice of {1} is due {2}: {3}': 'Hi {0}! Your invoice of {1} is due {2}: {3}',
   'Hi {0}! Your invoice of {1} was due {2}: {3}': 'Hi {0}! Your invoice of {1} was due {2}: {3}',
+  'The record of this payment is removed and the invoice is open again.': 'The record of this payment is removed and the invoice is open again.',
 }

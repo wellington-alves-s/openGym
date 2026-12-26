@@ -2359,6 +2359,7 @@ export const PT_BR_OVERRIDES = {
   'Set up Pix so your students can pay from the link.': 'Configure o Pix para o aluno pagar pelo link.',
   'Hi {0}! Your invoice of {1} is due {2}: {3}': 'Olá, {0}. Sua fatura de {1} vence em {2}: {3}',
   'Hi {0}! Your invoice of {1} was due {2}: {3}': 'Olá, {0}. Sua fatura de {1} venceu em {2}: {3}',
+  'The record of this payment is removed and the invoice is open again.': 'O registro deste pagamento é apagado e a fatura volta a ficar aberta.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

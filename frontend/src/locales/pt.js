@@ -3273,4 +3273,5 @@ export default {
   'Set up Pix so your students can pay from the link.': 'Configura o Pix para os teus alunos pagarem pela ligação.',
   'Hi {0}! Your invoice of {1} is due {2}: {3}': 'Olá, {0}! A tua fatura de {1} vence a {2}: {3}',
   'Hi {0}! Your invoice of {1} was due {2}: {3}': 'Olá, {0}! A tua fatura de {1} venceu a {2}: {3}',
+  'The record of this payment is removed and the invoice is open again.': 'O registo deste pagamento é apagado e a fatura volta a ficar em aberto.',
 }
