@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
+import { api } from './lib/api.js'
 
 vi.mock('./lib/sound.js', () => ({
   setPlayOnSilent: vi.fn(), setVibrate: vi.fn(), setAlarmBuzzer: vi.fn(),
@@ -69,4 +70,21 @@ it('a signed-in student reaches an invoice inside the app, with a way back', asy
   expect(host.textContent).toContain('PAY xyz')
   expect(host.textContent).not.toContain('alone')
   expect(host.querySelector('#app [data-back="/invoices"]')).toBeTruthy()
+})
+
+it('a student with a trainer reaches the list of invoices', async () => {
+  api.mockImplementation(async path => path === '/api/student/invoices' ? { invoices: [] } : {})
+  await open({ id: 's1', name: 'Lee', role: 'student', trainer: { name: 'Carla' } }, '/#/invoices')
+  expect(window.location.hash).toBe('#/invoices')
+  expect(host.textContent).toContain('You have no invoices.')
+})
+
+it.each([
+  ['a student without a trainer', { id: 's1', name: 'Lee', role: 'student' }],
+  ['an account with no role', { id: 'u1', name: 'Lee' }],
+])('%s is sent home from /invoices, and nothing is asked', async (_, user) => {
+  api.mockClear()
+  await open(user, '/#/invoices')
+  expect(window.location.hash).toBe('#/home')
+  expect(api.mock.calls.map(c => c[0])).not.toContain('/api/student/invoices')
 })
