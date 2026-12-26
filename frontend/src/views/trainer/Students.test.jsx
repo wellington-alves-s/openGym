@@ -249,6 +249,15 @@ describe('Students, levels and filters', () => {
     expect(names(host)).toHaveLength(5)
   })
 
+  it('an inactive invited student is under Inactive only, still as a pending invite', async () => {
+    mocks.listStudents.mockResolvedValue([{ ...ana, inactive: true }, dora])
+    const host = await show()
+    expect(names(host)).toEqual(['Dora'])
+    tap(host, 'Inactive')
+    expect(names(host)).toEqual(['Ana'])
+    expect(row(host, 'Ana').textContent).toContain('Invite pending')
+  })
+
   it('opens on the level of the address, and a chip changes or clears it', async () => {
     const host = await show('/students?level=lapsed')
     expect(names(host)).toEqual(['Dora'])

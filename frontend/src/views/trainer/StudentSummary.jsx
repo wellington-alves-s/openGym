@@ -109,10 +109,10 @@ function Options({ student, onSaved }) {
       <Button size="sm" style={{ flex: 'none' }} type="submit" aria-disabled={busy}>{t('Save')}</Button>
     </form>
     <div className="small muted" style={{ marginTop: 6 }}>{t('Include the country code, e.g. +55.')}</div>
-    {student.status === 'active' && <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+    <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
       <Button size="sm" aria-disabled={busy} onClick={() => save({ inactive: !student.inactive })}>{student.inactive ? t('Reactivate') : t('Deactivate')}</Button>
-      <Button size="sm" variant="danger" onClick={unlink}>{t('Unlink')}</Button>
-    </div>}
+      {student.status === 'active' && <Button size="sm" variant="danger" onClick={unlink}>{t('Unlink')}</Button>}
+    </div>
   </div>
 }
 

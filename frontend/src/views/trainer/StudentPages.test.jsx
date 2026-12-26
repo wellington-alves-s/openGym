@@ -480,6 +480,19 @@ describe('the options', () => {
 })
 
 describe('an invited student', () => {
+  it('is made inactive and active again, and stays invited', async () => {
+    mocks.updateStudent.mockImplementation(async (id, patch) => ({ student: { ...ana, ...patch } }))
+    await start('/students/a')
+    await until(() => button('Deactivate'))
+    await press('Deactivate')
+    expect(mocks.updateStudent).toHaveBeenCalledWith('a', { inactive: true })
+    expect(text()).toContain('Invite pending')
+    expect(button('Unlink')).toBeUndefined()
+    await press('Reactivate')
+    expect(mocks.updateStudent).toHaveBeenLastCalledWith('a', { inactive: false })
+    expect(button('Deactivate')).toBeTruthy()
+  })
+
   it.each(['/students/a', '/students/a/body'])('%s has the explanation, the phone and the notes, and asks for no data', async to => {
     await start(to)
     await until(notes)
@@ -487,7 +500,7 @@ describe('an invited student', () => {
     expect(text()).toContain('Invite pending')
     expect(text()).toContain('This student has not joined yet')
     expect(page().querySelector('input[type="tel"]')).not.toBeNull()
-    for (const no of ['Deactivate', 'Unlink', 'History', 'Edit plan', 'Check-in']) expect(button(no)).toBeUndefined()
+    for (const no of ['Unlink', 'History', 'Edit plan', 'Check-in']) expect(button(no)).toBeUndefined()
     expect(mocks.getStudentData).not.toHaveBeenCalled()
     expect(mocks.getRx).not.toHaveBeenCalled()
   })
