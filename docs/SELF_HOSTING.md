@@ -503,19 +503,21 @@ TRAINER_MODE=1             # personal trainers and their students
   and enabling the account again does not bring the links back. Deleting a trainer account also
   deletes the trainer's folder of student records.
 - **Leaving is for good, for now.** A student who leaves their trainer keeps a plain account of
-  their own and cannot be invited again; to link again, the trainer adds a new student. When a
-  student deletes their own account, the trainer's record of them (the name, phone and e-mail the
+  their own and cannot be invited again; to link again, the trainer adds a new student. The trainer
+  can still open and change their private notes on a student who left. When a student deletes their
+  own account, the trainer's record of them (the name, phone and e-mail the
   trainer typed) stays in the trainer's folder, marked unlinked, until the trainer's account is
   deleted. The trainer's private notes on them are deleted right away.
 - **Privacy.** A linked trainer reads the student's data but cannot change it. Workouts (earlier ones
   included), routines, body weight and its goal, and the exercises the student created are always
   shared, and so are the messages to the trainer, on workouts from the day of the link on. The student
-  can also share body measurements (with sex, birth date and height) and progress photos (with the
-  photos and videos of workouts and own exercises), and change that at any time under
-  **Settings → My trainer**. A student who joined before the app named what is in brackets confirms it
-  there first; until then it stays private. The diet switch shares nothing yet. The student's own
-  notes are never sent to the trainer. The admin dashboard leaves out a student's workouts, routines
-  and weight, linked or not. Whoever can open the files in `./data` can still read everything.
+  can also share body measurements (with sex, birth date, height and the muscle map figure) and
+  progress photos (with the photos and videos of workouts and own exercises), and change that at any
+  time under **Settings → My trainer**. A student who joined before the app named what is in brackets
+  confirms it there first; until then it stays private. The diet switch shares nothing yet. The
+  student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
+  workouts, routines and weight, linked or not. Whoever can open the files in `./data` can still read
+  everything.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
   else, and set a student aside as inactive, which changes nothing for the student. The WhatsApp

@@ -161,6 +161,16 @@ cookie. Phones get the same signed session as a bearer token, made by pairing wi
 (`device-link.js`). With `TRAINER_MODE=1` it also serves personal trainers and their students: trainer approval by the owner and single-use student invites (`trainer-routes.js`, `student-invite.js`). A trainer's plan for a student is one document with a draft and numbered versions (`rx.js`), each a program: a start date and phases, a month each. A trainer also keeps reusable models in `trainers/<id>/profile.json` (`trainer-store.js`). The student's app keeps the last downloaded program (`lib/prescription-cache.js`), picks the phase of today (`lib/program.js`) and applies it as read-only routines (`lib/prescription.js`, `lib/prescription-sync.js`), so the month turns without a network. The trainer edits a program or a model through one draft session (`lib/draft-session.js`). Every route is listed in `api/openapi.yaml`, and `openapi-routes.test.js` fails
 when the two disagree.
 
+A trainer can also follow a student, read only. `api/student-projection.js` builds the copy that
+leaves the server field by field from allowlists, under the student's consent at the moment of the
+call; every answer is `no-store`. The app keeps that copy in memory, one student at a time
+(`lib/student-session.js`), and hands it to the ordinary Activities, History, Body and photo screens
+as a `view` prop (`lib/student-view.js`), with which they show the student and write nothing. The
+trainer's Home and list work out how regularly each student trains in the app
+(`lib/engagement.js`, `lib/roster.js`) from days, plan calendars and recent messages. The trainer's
+private notes on a student (`trainers/<id>/notes/`) go to no student or admin route; they outlive the
+link, but not the student's account.
+
 ## Exercise media
 
 The animations are licensed from Gym visual and not covered by the AGPL (NOTICE.md). The licence

@@ -207,8 +207,8 @@ draft session per program or model, saved by itself, a phase at a time).
 Following a student is read only. `student-projection.js` builds what leaves the server field by field from
 allowlists, under the consent of that very call: **a new field one of these screens reads must be added there**, or
 the trainer never gets it (`lib/student-projection-parity.test.js` compares the numbers of the projection with the
-original). Notes and heart rate never leave; sex, birth date, height and the media of workouts and own exercises also
-need consent to the current text (`CONSENT_TEXT`). The routes are `GET .../students/{id}/data`, `.../media/{hash}` (only
+original). Notes and heart rate never leave; sex, birth date, height, the muscle map figure (`body`) and the media of
+workouts and own exercises also need consent to the current text (`CONSENT_TEXT`). The routes are `GET .../students/{id}/data`, `.../media/{hash}` (only
 a file the projection names) and `/api/trainer/engagement` (days, plan calendars, the week's messages), all `no-store`.
 On the client the data lives in memory only (`lib/student-session.js`, one student at a time), never in `useStore`,
 `localStorage` or the media store. `views/trainer/StudentPages.jsx` hands it to Stats, History, Body, ProgressPhotos and
@@ -217,7 +217,8 @@ trainer's: read the state with `useViewS(view)`, pass `view` on to every sheet o
 out (not disabled). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
 the session note, and goes only for workouts from the day of the link on. Engagement levels are worked out on the
 client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
-(`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, and `inactive` on the
+(`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, stay readable after an unlink (the student's page is then the notes
+only) and are refused once the account is deleted (`gone` in the list answer), and `inactive` on the
 student's record is only the trainer's filing. The admin routes leave training and body data out for every account
 with the student role, `TRAINER_MODE` on or not. New modules the image needs go in the
 `Dockerfile` COPY list (`dockerfile-copy.test.js` checks it).
