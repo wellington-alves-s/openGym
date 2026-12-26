@@ -4,7 +4,7 @@
  * `update` is synchronous from the read to the write: two calls can never lose each other's change. */
 import { clockIn, settleFile } from './billing.js';
 import { readSettings, writeSettings, readBillingFile, writeBillingFile, billedStudents, billingTrainers } from './billing-store.js';
-import { readStudent, readRx } from './trainer-store.js';
+import { readStudentStrict, readRxStrict } from './trainer-store.js';
 import { invoicePush } from './push-messages.js';
 
 export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Date.now }) {
@@ -16,12 +16,12 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
 
   // → { file, result }, or { file: null } without a record. `fn` changes the file it is given, synchronously.
   function update(trainerId, studentId, fn) {
-    const record = readStudent(DATA, trainerId, studentId);
+    const record = readStudentStrict(DATA, trainerId, studentId);
     if (!record) return { file: null };
     const settings = readSettings(DATA, trainerId);
     const stored = readBillingFile(DATA, trainerId, studentId);
     const { date: today, hour } = clockIn(settings.tz, now());
-    const currentVersion = readRx(DATA, trainerId, studentId)?.current ?? null;
+    const currentVersion = readRxStrict(DATA, trainerId, studentId)?.current ?? null;
     const settle = f => settleFile(f, { settings, status: record.status, inactive: record.inactive, currentVersion, today, hour });
 
     const before = settle(stored);
@@ -41,7 +41,8 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
     reported: (trainerId, studentName) => { push(trainerId, 'reported', studentName); },
     settings: trainerId => readSettings(DATA, trainerId),
     saveSettings: (trainerId, patch) => writeSettings(DATA, trainerId, { ...readSettings(DATA, trainerId), ...patch }),
-    // undefined: no block in force; else the plan version served (null: none).
+    // undefined: no block in force; else the plan version served (null: none). It throws when a file cannot be
+    // read: that is not "no block", and a route must fail rather than serve the newest plan.
     frozen: (trainerId, studentId) => update(trainerId, studentId).file?.block.frozen,
 
     settleAll() {

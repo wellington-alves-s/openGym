@@ -176,3 +176,47 @@ test('frozen is null when nothing was published', () => {
   writeBillingFile(dir, T, S, { ...EMPTY_FILE(), block: { on: true }, invoices: [invoice('2026-12-01')] });
   assert.equal(billing.frozen(T, S), null);
 });
+
+const LATE = () => ({ ...EMPTY_FILE(), block: { on: true }, invoices: [invoice('2026-12-01')] });
+const rxFile = dir => path.join(dir, 'trainers', T, 'rx', S + '.json');
+const recordFile = dir => path.join(dir, 'trainers', T, 'students', S + '.json');
+
+test('a damaged plan file stops the change, and the block takes the version once it reads again', () => {
+  const { dir, billing } = setup();
+  writeBillingFile(dir, T, S, LATE());
+  writeRx(dir, T, S, { ...emptyRx(), current: 3 });
+  const good = fs.readFileSync(rxFile(dir), 'utf8');
+  const stored = fs.readFileSync(fileOf(dir), 'utf8');
+  const refused = why => {
+    assert.throws(() => billing.update(T, S), why);
+    assert.throws(() => billing.frozen(T, S), why);
+    assert.equal(fs.readFileSync(fileOf(dir), 'utf8'), stored);
+  };
+  for (const bad of ['{oops', 'null', '{}']) {
+    fs.writeFileSync(rxFile(dir), bad);
+    refused(/malformed/);
+  }
+  fs.rmSync(rxFile(dir));
+  fs.mkdirSync(rxFile(dir));   // there, but it cannot be read
+  refused(/EISDIR/);
+  fs.rmdirSync(rxFile(dir));
+  fs.writeFileSync(rxFile(dir), good);
+  assert.equal(billing.frozen(T, S), 3);
+});
+
+test('a damaged record is an error, never "no block"', t => {
+  const log = quiet(t);
+  const { dir, billing } = setup({ students: [S, S2] });
+  writeBillingFile(dir, T, S, LATE());
+  writeBillingFile(dir, T, S2, SUB());
+  const stored = fs.readFileSync(fileOf(dir), 'utf8');
+  for (const bad of ['{oops', 'null', '{}']) {
+    fs.writeFileSync(recordFile(dir), bad);
+    assert.throws(() => billing.frozen(T, S), /malformed/, bad);
+    assert.throws(() => billing.update(T, S), /malformed/, bad);
+  }
+  billing.settleAll();
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(fs.readFileSync(fileOf(dir), 'utf8'), stored);
+  assert.equal(readBillingFile(dir, T, S2).invoices.length, 1);
+});

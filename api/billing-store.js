@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { atomicWrite } from './durable.js';
-import { validId } from './trainer-store.js';
+import { validId, readStrict } from './trainer-store.js';
 import { DEFAULT_SETTINGS, EMPTY_FILE } from './billing.js';
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -17,31 +17,20 @@ const settingsFile = (dir, trainerId) => path.join(dir, 'trainers', trainerId, '
 const billingDir = (dir, trainerId) => path.join(dir, 'trainers', trainerId, 'billing');
 const billingFile = (dir, trainerId, studentId) => path.join(billingDir(dir, trainerId), studentId + '.json');
 
-function read(file, empty, shaped) {
-  let raw;
-  try { raw = fs.readFileSync(file, 'utf8'); }
-  catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
-  let value;
-  // The parser's own message quotes the file, payment codes included, and errors reach the log.
-  try { value = JSON.parse(raw); } catch { value = undefined; }
-  if (!shaped(value)) throw new Error('malformed ' + file);
-  return value;
-}
-
 function write(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   atomicWrite(file, JSON.stringify(value), 0o600);
   return value;
 }
 
-export const readSettings = (dir, trainerId) => (validId(trainerId) ? read(settingsFile(dir, trainerId), DEFAULT_SETTINGS, isSettings) : DEFAULT_SETTINGS());
+export const readSettings = (dir, trainerId) => (validId(trainerId) ? readStrict(settingsFile(dir, trainerId), DEFAULT_SETTINGS, isSettings) : DEFAULT_SETTINGS());
 
 export function writeSettings(dir, trainerId, settings) {
   if (!validId(trainerId)) throw new Error('bad-id');
   return write(settingsFile(dir, trainerId), settings);
 }
 
-export const readBillingFile = (dir, trainerId, studentId) => (validId(trainerId) && validId(studentId) ? read(billingFile(dir, trainerId, studentId), EMPTY_FILE, isFile) : EMPTY_FILE());
+export const readBillingFile = (dir, trainerId, studentId) => (validId(trainerId) && validId(studentId) ? readStrict(billingFile(dir, trainerId, studentId), EMPTY_FILE, isFile) : EMPTY_FILE());
 
 export function writeBillingFile(dir, trainerId, studentId, file) {
   if (!validId(trainerId) || !validId(studentId)) throw new Error('bad-id');

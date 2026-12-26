@@ -11,12 +11,31 @@ export const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 export const validId = id => typeof id === 'string' && ID_RE.test(id);
 
 const studentsDir = (dir, trainerId) => path.join(dir, 'trainers', trainerId, 'students');
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+// Only a missing file is `empty`; any other read error and a wrong shape throw. For what reading as absent
+// would damage: billing, which would write over its own files or lift a plan freeze.
+export function readStrict(file, empty, shaped) {
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
+  let value;
+  // The parser's own message quotes the file, payment codes included, and errors reach the log.
+  try { value = JSON.parse(raw); } catch { value = undefined; }
+  if (!shaped(value)) throw new Error('malformed ' + file);
+  return value;
+}
 
 export function readStudent(dir, trainerId, studentId) {
   if (!validId(trainerId) || !validId(studentId)) return null;
   try { return JSON.parse(fs.readFileSync(path.join(studentsDir(dir, trainerId), studentId + '.json'), 'utf8')); }
   catch { return null; }   // missing or unreadable
 }
+
+// null only when there is no record; a damaged one throws.
+export const readStudentStrict = (dir, trainerId, studentId) => (validId(trainerId) && validId(studentId)
+  ? readStrict(path.join(studentsDir(dir, trainerId), studentId + '.json'), () => null, r => isObj(r) && typeof r.status === 'string')
+  : null);
 
 export function listStudents(dir, trainerId) {
   if (!validId(trainerId)) return [];
@@ -56,6 +75,11 @@ export function readRx(dir, trainerId, studentId) {
   try { return JSON.parse(fs.readFileSync(path.join(rxDir(dir, trainerId), studentId + '.json'), 'utf8')); }
   catch { return null; }
 }
+
+// null only when there is no document; a damaged one throws.
+export const readRxStrict = (dir, trainerId, studentId) => (validId(trainerId) && validId(studentId)
+  ? readStrict(path.join(rxDir(dir, trainerId), studentId + '.json'), () => null, rx => isObj(rx) && (rx.current === null || Number.isInteger(rx.current)))
+  : null);
 
 export function writeRx(dir, trainerId, studentId, rx) {
   if (!validId(trainerId) || !validId(studentId)) throw new Error('bad-id');
