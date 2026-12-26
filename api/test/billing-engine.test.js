@@ -152,12 +152,17 @@ test('settleAll skips a trainer who is not active', () => {
   assert.deepEqual(sent, []);
 });
 
-test('find names the invoice of a code', () => {
+test('find names the invoice of a code, and logs a file it cannot read', t => {
+  const log = quiet(t);
   const { dir, billing } = setup({ students: [S, S2] });
   const x = invoice('2027-01-20');
-  put(dir, '{oops');   // S sorts first: skipped, not fatal
+  put(dir, '{"invoices":[{"code":"SECRETCODE"');   // S sorts first: skipped, not fatal
   writeBillingFile(dir, T, S2, { ...EMPTY_FILE(), invoices: [x] });
   assert.deepEqual(billing.find(x.code), { trainerId: T, studentId: S2, invoiceId: x.id });
+  const lines = log.mock.calls.map(c => c.arguments.join(' '));
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].includes(T) && lines[0].includes(S));
+  assert.ok(!lines[0].includes(x.code) && !lines[0].includes('SECRETCODE'));
   for (const code of ['nope', '', undefined]) assert.equal(billing.find(code), null);
 });
 

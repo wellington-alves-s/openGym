@@ -64,7 +64,8 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
       for (const trainerId of billingTrainers(DATA)) {
         for (const studentId of billedStudents(DATA, trainerId)) {
           let file;
-          try { file = readBillingFile(DATA, trainerId, studentId); } catch { continue; }
+          try { file = readBillingFile(DATA, trainerId, studentId); }
+          catch (e) { console.error('billing unreadable', trainerId, studentId, e.message); continue; }
           const invoice = file.invoices.find(x => x.code === code);
           if (invoice) return { trainerId, studentId, invoiceId: invoice.id };
         }
