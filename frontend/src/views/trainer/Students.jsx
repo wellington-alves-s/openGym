@@ -73,7 +73,8 @@ export default function Students() {
     return next
   }, { replace: true })
   const chip = (key, value, on, label) => <button key={value} className={'chip nocap' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle(key, value)}>{label}</button>
-  const open = s => { openedStudentFrom(s.id, '/students' + (params.size ? '?' + params : '')); nav('/students/' + s.id) }
+  const search = params.toString()
+  const open = s => { openedStudentFrom(s.id, '/students' + (search && '?' + search)); nav('/students/' + s.id) }
   const byId = new Map(linked.map(s => [s.id, s]))
   const shown = Array.isArray(list) ? list.map(s => byId.get(s.id) || s).filter(s =>
     (show === 'inactive' ? s.inactive : !s.inactive && (show !== 'active' || s.status === 'active')) && (!level || s.level === level)) : []
