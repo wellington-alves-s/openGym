@@ -38,6 +38,21 @@ export default function Pay({ code, standalone }) {
     return () => { live = false }
   }, [code, attempt])
 
+  // Whoever comes back from their bank app may find the invoice moved on. Only a dead link takes the
+  // page away: no network or a server error leaves the code, or the report made, on screen.
+  // Off whenever `info` changes, so an answer from before a report cannot take it back.
+  useEffect(() => {
+    if (!info?.trainerName) return
+    let live = true
+    const reread = () => {
+      if (document.visibilityState !== 'visible' || sending.current) return
+      payInfo(code).then(i => { if (live && i?.trainerName) setInfo(i) })
+        .catch(e => { if (live && e?.status === 404) setInfo('gone') })
+    }
+    document.addEventListener('visibilitychange', reread)
+    return () => { live = false; document.removeEventListener('visibilitychange', reread) }
+  }, [code, info])
+
   const report = async () => {
     if (sending.current) return
     sending.current = true

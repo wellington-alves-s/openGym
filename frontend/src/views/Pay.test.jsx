@@ -145,6 +145,68 @@ describe('Pay', () => {
     expect(host.textContent).toContain('Carla')
   })
 
+  describe('coming back to a page left open', () => {
+    const show = (state = 'visible') => act(async () => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    afterEach(() => { delete document.visibilityState })
+
+    it('reads the invoice again, only when it is visible', async () => {
+      await open(OPEN)
+      payInfo.mockResolvedValue({ ...OPEN, status: 'paid', paid: '2026-12-26' })
+      await show('hidden')
+      expect(payInfo).toHaveBeenCalledTimes(1)
+      await show()
+      expect(payInfo).toHaveBeenCalledTimes(2)
+      expect(host.textContent).toContain('Paid on ' + fmtDate('2026-12-26', false, true))
+    })
+
+    it.each([
+      ['no network', new TypeError('Failed to fetch')], ['a 500', fail(500)], ['a pause', fail(429)],
+    ])('%s leaves the code on screen', async (_, e) => {
+      await open(OPEN)
+      payInfo.mockRejectedValue(e)
+      await show()
+      expect(payInfo).toHaveBeenCalledTimes(2)
+      expect(host.querySelector('canvas')).toBeTruthy()
+      expect(host.textContent).not.toContain('Could not load')
+    })
+
+    it('no network leaves "waiting" on screen after a report', async () => {
+      await open(OPEN)
+      reportPaid.mockResolvedValue({ ...OPEN, status: 'review' })
+      await click('I have paid')
+      payInfo.mockRejectedValue(new TypeError('Failed to fetch'))
+      await show()
+      expect(payInfo).toHaveBeenCalledTimes(2)
+      expect(host.textContent).toContain('Waiting for your trainer to confirm.')
+    })
+
+    it('a 404 says the link is no longer valid, and is not asked about again', async () => {
+      await open(OPEN)
+      payInfo.mockRejectedValue(fail(404))
+      await show()
+      expect(host.textContent).toContain('This link is no longer valid.')
+      await show()
+      expect(payInfo).toHaveBeenCalledTimes(2)
+    })
+
+    it('an answer older than the report does not take it back', async () => {
+      await open(OPEN)
+      let answer, reported
+      payInfo.mockReturnValue(new Promise(r => { answer = r }))
+      reportPaid.mockReturnValue(new Promise(r => { reported = r }))
+      await show()
+      await click('I have paid')
+      await show()
+      expect(payInfo).toHaveBeenCalledTimes(2)
+      await act(async () => reported({ ...OPEN, status: 'review' }))
+      await act(async () => answer(OPEN))
+      expect(host.textContent).toContain('Waiting for your trainer to confirm.')
+    })
+  })
+
   it('standalone links to the app without the query; inside the app it has a back button', async () => {
     await open(OPEN, { standalone: true })
     const a = [...host.querySelectorAll('a')].find(x => x.textContent === 'Go to the app')
