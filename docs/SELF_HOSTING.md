@@ -520,8 +520,10 @@ TRAINER_MODE=1             # personal trainers and their students
   confirms it there first; until then it stays private, and so does the figure picked for the muscle map,
   which goes along with those three. The diet switch shares nothing yet. The
   student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
-  workouts, routines and weight, linked or not, and shows nothing financial. Whoever can open the
-  files in `./data` can still read everything.
+  workouts, routines and weight, linked or not. It shows no amounts, invoice list or Pix keys, but
+  its [activity log](#the-activity-log) records billing settings changes, invoice changes and payment
+  reports, with the trainer's or student's name (`AUDIT_LOG=0` turns the whole log off). Whoever can
+  open the files in `./data` can still read everything.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
   else, and set a student, invited or linked, aside as inactive. That changes nothing in the
@@ -572,7 +574,11 @@ TRAINER_MODE=1             # personal trainers and their students
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
   every student has an up-to-date app: an older build lets them edit the prescribed routines. While
-  it is off, payment links stop working and no invoice is issued; the billing files stay.
+  it is off, payment links stop working and no invoice is issued; the billing files stay. Turning it
+  back on issues the invoices for the due dates that passed meanwhile, with those past dates. Any of
+  them overdue by more than the pause days pauses new plans for a student who has the pause switched
+  on. To avoid that, mark students inactive before switching off and reactivate them after it is back
+  on: dates that pass while they are inactive are not billed.
 - **For developers.** The routes are in [`api/openapi.yaml`](../api/openapi.yaml) under the
   `trainer` tag and the `admin` routes that mention trainers.
 
