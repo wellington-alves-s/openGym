@@ -277,6 +277,20 @@ describe('InvoiceSheet', () => {
     expect(mocks.createInvoice).toHaveBeenCalledWith('s1', { amount: 10000, due: '2027-01-05', description: '' })
   })
 
+  it('a new one whose answer was lost closes on a fresh list, so it is not saved twice', async () => {
+    mocks.createInvoice.mockRejectedValueOnce(refused(500, 'server error')).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const onChanged = vi.fn(), close = vi.fn()
+    const host = mount(<InvoiceSheet sid="s1" onChanged={onChanged} close={close} />)
+    type(field(host, 'Amount (R$)'), '100')
+    await submit(host)
+    expect(onChanged).not.toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
+    await submit(host)
+    expect(mocks.toast).toHaveBeenCalledWith('Failed to fetch')
+    expect(onChanged).toHaveBeenCalledWith()
+    expect(close).toHaveBeenCalled()
+  })
+
   it('keeps the form on a bad value, and leaves it when the invoice moved on', async () => {
     mocks.editInvoice.mockRejectedValueOnce(refused(400, 'bad date', { code: 'bad-date' })).mockRejectedValueOnce(refused(409, 'not open'))
     const onChanged = vi.fn(), close = vi.fn()

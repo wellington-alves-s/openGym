@@ -36,7 +36,9 @@ export default function InvoiceSheet({ sid, plans = [], invoice, onChanged, clos
       onChanged(student); close()
     } catch (e) {
       // Paid, cancelled or gone meanwhile: there is nothing left to change here.
-      if (e?.status === 409 || e?.status === 404) { say(e); onChanged(); close() }
+      // A new one with no answer at all may have been saved: sending the form again would charge twice,
+      // so the fresh list has to be seen first.
+      if (e?.status === 409 || e?.status === 404 || (!invoice && e?.status == null)) { say(e); onChanged(); close() }
       else setErr(billingError(e))
     } finally { inFlight.current = false; setBusy(false) }
   }
