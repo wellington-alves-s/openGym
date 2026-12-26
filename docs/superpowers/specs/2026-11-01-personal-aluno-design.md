@@ -188,6 +188,7 @@ Cada etapa tem spec e plano próprios e termina com testes passando e algo utili
 | 6 | Acompanhamento do treino | Estatísticas ao vivo e lista de exercícios no modo foco | nada |
 | 7 | Acompanhamento pelo personal | Telas de Corpo (etapa 3) e de Histórico e Atividades (etapa 4) em leitura, engajamento, projeção filtrada | 1, 3, 4 |
 | 8 | Financeiro | Planos, faturas, link Pix, status da assinatura, painel | 1 |
+| 8b | Finanças do personal | Receitas e despesas do próprio personal, por categoria (decidido em 2026-12-26) | 8 |
 | 9 | Dieta e arquivos | Plano alimentar, check-in, arquivos | 1 |
 | 10 | Avaliações | Anamnese, medidas, listas posturais, FC máxima | 1, 3 |
 
