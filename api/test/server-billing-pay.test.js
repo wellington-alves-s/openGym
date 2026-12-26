@@ -61,7 +61,7 @@ const fileOf = (s, kind) => path.join(s.dir, 'trainers', 'coachAAA', kind, 'stud
 const auditOf = (s, ev) => fs.readFileSync(path.join(s.dir, 'audit.log'), 'utf8').trim().split('\n').map(JSON.parse).filter(e => e.ev === ev);
 
 test('pay: a good code shows the invoice and the key, and nothing about the student', async t => {
-  const open = invoice(), old = late(), paid = invoice({ status: 'paid', paid: today, method: 'cash' });
+  const open = invoice({ planId: 'p1', cycle: today }), old = late(), paid = invoice({ status: 'paid', paid: today, method: 'cash' });
   const s = await start(t, { billing: { stud0001: withInvoices(open, old, paid) } });
   const r = await pay(s, open.code);
   assert.deepEqual([r.status, r.body], [200, {
@@ -125,7 +125,7 @@ test('pay: with no Pix key there is nothing to report', async t => {
 });
 
 test('student invoices: only the caller\'s own, without the cancelled ones', async t => {
-  const inv = late(), other = invoice();
+  const inv = { ...late(), planId: 'p1', cycle: today }, other = invoice();
   const s = await start(t, { billing: { stud0001: blocked(inv, invoice({ status: 'cancelled' })), stud0002: withInvoices(other) } });
   assert.deepEqual((await mine(s, 'stud0001')).body, {
     invoices: [{ code: inv.code, amount: 7700, due: inv.due, description: 'Seeded', status: 'open', overdue: true, paid: null }],
@@ -192,6 +192,16 @@ test('block: publishing past the version limit keeps the one being served', asyn
   assert.equal((await publish(s)).body.v, 51);
   assert.deepEqual((await trainerRx(s)).versions.map(x => x.v).slice(0, 2), [1, 3]);
   assert.deepEqual((await send(s, 'GET', '/api/student/rx', undefined, 'stud0001')).body.program, program('ex1'));
+});
+
+test('block: a frozen version that is not on file is an error, never "no plan"', async t => {
+  const file = blocked(late());
+  file.block.frozen = 7;
+  const s = await start(t, { billing: { stud0001: file }, rx: { stud0001: plan(2) } });
+  const both = async () => [(await send(s, 'GET', '/api/student/rx/rev', undefined, 'stud0001')).status, (await send(s, 'GET', '/api/student/rx', undefined, 'stud0001')).status];
+  assert.deepEqual(await both(), [500, 500]);
+  fs.rmSync(fileOf(s, 'rx'));
+  assert.deepEqual(await both(), [500, 500], 'nor is a plan file that is gone');
 });
 
 test('block: a billing file that cannot be read is an error, never "no block"', async t => {

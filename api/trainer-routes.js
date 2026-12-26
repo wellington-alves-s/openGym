@@ -140,7 +140,10 @@ export function trainerRoutes({
     const g = studentAndTrainer(req, res); if (!g) return null;
     const frozen = billing.frozen(g.trainer.id, g.me.id);
     const rx = readRx(DATA, g.trainer.id, g.me.id);
-    return (rx && (frozen === undefined ? currentOf(rx) : versionOf(rx, frozen))) || { v: null };
+    const ver = rx && (frozen === undefined ? currentOf(rx) : versionOf(rx, frozen));
+    // The app reads { v: null } as "plan withdrawn" and removes it; an error leaves the plan alone.
+    if (!ver && typeof frozen === 'number') throw new Error('the frozen plan version is not on file');
+    return ver || { v: null };
   };
   // The models routes: the trainer's profile and the model the path names (null after a 404 for an
   // unknown, foreign or hostile id: a trainer only ever reads their own file). Each model has its own
