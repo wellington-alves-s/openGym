@@ -17,6 +17,8 @@ import * as coachConfig from './coach/config.js';
 import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
+import { billingKey } from './billing-routes.js';
+import { createBilling } from './billing-engine.js';
 import { isApprovedTrainer, isStudent, purgeStalePendingTrainers } from './trainer-access.js';
 import { removeTrainerDir, removeNotesEverywhere, readStudent } from './trainer-store.js';
 import { startCadence } from './coach/cadence.js';
@@ -2215,6 +2217,12 @@ function dataWritable() {
   return ok;
 }
 
+// The students' invoices (billing-engine.js). Trainer mode only, like its routes.
+const billing = TRAINER_MODE ? createBilling({
+  DATA, sendPush, langOf: id => readStateCached(id)?.lang,
+  trainerActive: id => isApprovedTrainer(db.users.find(u => u.id === id))
+}) : null;
+
 const routes = {
   // 503 rather than a flag in a 200: the container healthcheck is `wget --spider`, which reads
   // the status and nothing else, and an instance that cannot write its data directory is exactly
@@ -3005,7 +3013,7 @@ const routes = {
     PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
     putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
     requireAdmin, requireOwner, isAdmin, removeAccount,
-    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null)
+    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null), billing
   }) : {}),
 
   /* ---------- photos & videos ---------- */
@@ -3026,9 +3034,16 @@ function purgePendingTrainers() {
     }
   } catch (e) { console.error('trainer: purge of pending sign-ups failed', e); }
 }
+// Each student's failure is logged inside; this one catches a trainers folder that cannot be listed.
+function settleBilling() {
+  try { billing.settleAll(); }
+  catch (e) { console.error('billing check failed', e.message); }
+}
 if (TRAINER_MODE) {
   purgePendingTrainers();
+  settleBilling();
   setInterval(purgePendingTrainers, 3600000).unref();
+  setInterval(settleBilling, 3600000).unref();
 }
 
 /* ---------- Coach: boot recovery, notifications, scheduled reviews ---------- */
@@ -3114,7 +3129,7 @@ const server = http.createServer(async (req, res) => {
   // above stays a plain lookup, and so csrfOk and the catch-all see one name for every file.
   const mm = /^\/api\/media\/([0-9a-f]{64})$/.exec(url.pathname);
   if (mm) { key = req.method + ' /api/media/{hash}'; req.mediaHash = mm[1]; }
-  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || key;
+  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || key;
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (!csrfOk(req, key)) {

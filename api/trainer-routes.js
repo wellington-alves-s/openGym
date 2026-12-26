@@ -11,6 +11,8 @@
 import crypto from 'node:crypto';
 import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detachStudentsOf } from './trainer-access.js';
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile, readNotes, writeNotes } from './trainer-store.js';
+import { billingRoutes } from './billing-routes.js';
+import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
 import { CONSENT_TEXT, sharesOf, projectState, projectionHashes, trainingDigest, messagesOf } from './student-projection.js';
@@ -94,7 +96,7 @@ export function trainerRoutes({
   PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
   putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
   requireAdmin, requireOwner, isAdmin, removeAccount,
-  readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile
+  readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile, billing
 }) {
   const ctx = { db, DATA, saveDb };
   // Joined once, and the account has been deleted since: the notes went with it and none are taken.
@@ -314,6 +316,7 @@ export function trainerRoutes({
 
   return {
     ...joinRoutes,
+    ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentSession, addressPaused, strikeAddress }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;
@@ -344,6 +347,9 @@ export function trainerRoutes({
       const g = trainerAndStudent(req, res); if (!g) return;
       // Only a record that never went live is thrown away; one that did is history, unlinked instead.
       if (g.rec.status !== 'invited' && !(g.rec.status === 'unlinked' && !g.rec.linkedAt)) return json(res, 400, { error: 'unlink this student instead', code: 'use-unlink' });
+      // Money first: a record with an invoice not cancelled stays, and so does one whose file cannot be read (a throw).
+      if (readBillingFile(DATA, g.trainer.id, g.rec.id).invoices.some(x => x.status !== 'cancelled')) return json(res, 400, { error: 'cancel the invoices or mark this student inactive', code: 'has-invoices' });
+      removeBillingFile(DATA, g.trainer.id, g.rec.id);
       removeStudent(DATA, g.trainer.id, g.rec.id);
       if (dropStudentInvites(db, { studentId: g.rec.id })) saveDb();
       json(res, 200, { ok: true });
@@ -365,7 +371,17 @@ export function trainerRoutes({
       const next = { ...g.rec };
       if (phone !== undefined) next.phone = phone.trim().slice(0, 30) || undefined;   // empty: the key goes
       if (inactive !== undefined) next.inactive = inactive;
-      json(res, 200, { student: view(writeStudent(DATA, g.trainer.id, next)) });
+      // Billing is settled under the old mark and again under the new one: what fell due while active is
+      // billed, a pause is never charged afterwards. A billing file in trouble does not block the record.
+      const settle = () => {
+        if (inactive === undefined) return;
+        try { billing.update(g.trainer.id, g.rec.id); }
+        catch (e) { console.error('billing check failed', g.trainer.id, g.rec.id, e.message); }
+      };
+      settle();
+      const saved = writeStudent(DATA, g.trainer.id, next);
+      settle();
+      json(res, 200, { student: view(saved) });
     },
 
     // Private to the trainer: no student, admin or export route reads these.

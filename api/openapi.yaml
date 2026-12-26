@@ -3654,7 +3654,8 @@ paths:
       description: |
         Changes the trainer's own record only, whatever its status; a field left out stays
         as it is. `inactive` is the trainer's bookkeeping: the link, the plan and what the
-        trainer can read do not change, and the student is not told. Approved trainers only.
+        trainer can read do not change, and the student is not told. While inactive no invoice is
+        made from their subscription, and those days are not billed later. Approved trainers only.
       requestBody:
         required: true
         content:
@@ -3690,7 +3691,8 @@ paths:
       description: |
         Deletes the record of a student who never joined (`invited`, or `unlinked` without
         ever having been linked) together with their invite. A student who joined is history
-        and is unlinked instead (`POST /api/trainer/students/{id}/unlink`). Approved trainers
+        and is unlinked instead (`POST /api/trainer/students/{id}/unlink`). One with an invoice
+        that is not cancelled is kept; otherwise the billing data goes too. Approved trainers
         only. Another trainer's student, an unknown id and a malformed one all answer the
         same 404.
       responses:
@@ -3700,7 +3702,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Ok' }
         '400':
-          description: '`use-unlink`: the student joined, so the link has to be ended instead.'
+          description: '`use-unlink`: the student joined, so the link has to be ended instead. `has-invoices`: cancel them or mark the student inactive.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4115,6 +4117,626 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+
+  /api/trainer/billing:
+    get:
+      tags: [trainer]
+      operationId: trainerBilling
+      summary: 'Trainer: what my students owe and have paid'
+      description: |
+        Every record of the signed-in trainer with its subscription, block and invoices, brought
+        up to date first (invoices whose day has come are made). A student whose billing data
+        cannot be read is listed with `unreadable` and nothing is written over. Amounts are whole
+        centavos, dates `YYYY-MM-DD` in the trainer's zone. Approved trainers only, and like every
+        billing route the answer is `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: Settings, the day and the students.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { $ref: '#/components/schemas/BillingSettings' }
+                  today: { type: string, description: 'Today in the trainer''s zone (UTC while none is stored).' }
+                  students: { type: array, items: { $ref: '#/components/schemas/BillingStudent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/billing/settings:
+    put:
+      tags: [trainer]
+      operationId: trainerBillingSettings
+      summary: 'Trainer: set my Pix key and billing days'
+      description: |
+        Replaces the Pix key and the two day counts; plans stay as they are. `pix: null` removes
+        the key. The key is stored in the form Pix uses. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pix, advanceDays, blockDays]
+              properties:
+                pix: { oneOf: [{ $ref: '#/components/schemas/BillingPix' }, { type: 'null' }] }
+                advanceDays: { type: integer, minimum: 0, maximum: 30, description: How long before the due date an invoice is made. }
+                blockDays: { type: integer, minimum: 1, maximum: 90, description: How long overdue before a block is in force. }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { pix: { keyType: email, key: "ana@example.com", name: "Ana", city: "Recife" }, advanceDays: 5, blockDays: 7, tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { $ref: '#/components/schemas/BillingSettings' }
+        '400':
+          description: '`bad-key`, `bad-name`, `bad-city` or `bad-days`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/billing/plans:
+    post:
+      tags: [trainer]
+      operationId: trainerBillingPlanAdd
+      summary: 'Trainer: add a plan'
+      description: |
+        A price with a cycle. `monthly` and `quarterly` plans can be subscribed to; a `once` plan
+        only fills in a single invoice. Up to 50. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, amount, cycle]
+              properties:
+                name: { type: string, maxLength: 40 }
+                amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. }
+                cycle: { type: string, enum: [monthly, quarterly, once] }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { name: "Monthly", amount: 15000, cycle: monthly, tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The settings with the new plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { $ref: '#/components/schemas/BillingSettings' }
+        '400':
+          description: '`bad-name`, `bad-amount`, `bad-cycle` or `too-many-plans`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/billing/plans/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The plan id from the settings.
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerBillingPlanSave
+      summary: 'Trainer: change a plan'
+      description: |
+        A new amount applies to invoices made from now on. A plan somebody subscribes to cannot
+        become `once`. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, amount, cycle]
+              properties:
+                name: { type: string, maxLength: 40 }
+                amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. }
+                cycle: { type: string, enum: [monthly, quarterly, once] }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { name: "Monthly", amount: 15000, cycle: monthly, tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { $ref: '#/components/schemas/BillingSettings' }
+        '400':
+          description: '`bad-name`, `bad-amount`, `bad-cycle` or `plan-in-use`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    delete:
+      tags: [trainer]
+      operationId: trainerBillingPlanRemove
+      summary: 'Trainer: remove a plan'
+      description: |
+        Invoices already made stay. Approved trainers only.
+      responses:
+        '200':
+          description: The settings without the plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { $ref: '#/components/schemas/BillingSettings' }
+        '400':
+          description: '`plan-in-use`: a student subscribes to it.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/subscription:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerBillingSubscription
+      summary: 'Trainer: subscribe a student to a plan, or end it'
+      description: |
+        `planId` with `firstDue` starts billing on that day and on the same day of each later
+        cycle (the last day of a shorter month). `planId: null` ends it; invoices already made
+        stay. Sending the same request again makes no second invoice. A record of the trainer's
+        own is enough for every billing route on one student. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId]
+              properties:
+                planId: { oneOf: [{ type: string }, { type: 'null' }] }
+                firstDue: { type: string, description: '`YYYY-MM-DD`, today or later. Needed with a plan.' }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { planId: "8f0c2a91d4b7e6a53c10", firstDue: "2027-01-10", tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '400':
+          description: '`bad-plan`: unknown or `once`. `bad-date`: `firstDue` is not a date from today on.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/block:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerBillingBlock
+      summary: 'Trainer: pause new plans for a student who is overdue'
+      description: |
+        Off by default, set per student. While it is on and an invoice is more than `blockDays`
+        overdue, it is in force (`paused`). Nothing the student already has is taken away.
+        Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                on: { type: boolean }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { on: true, tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '400':
+          description: '`bad-block`: `on` is not a boolean.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceAdd
+      summary: 'Trainer: add an invoice'
+      description: |
+        A single invoice, for any record, joined or not. Up to 1000 per student. Approved
+        trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, due]
+              properties:
+                amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. }
+                due: { type: string, description: '`YYYY-MM-DD`.' }
+                description: { type: string, maxLength: 100 }
+                planId: { oneOf: [{ type: string }, { type: 'null' }], description: The plan it was filled in from. }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { amount: 15000, due: "2027-01-10", description: "Extra session", tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '400':
+          description: '`bad-amount`, `bad-date`, `bad-description`, `bad-plan` or `too-many-invoices`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceEdit
+      summary: 'Trainer: edit an open invoice'
+      description: |
+        Amount, due date and description, only while `open`. The payment link stays the same.
+        Invoices are never deleted, only cancelled. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, due]
+              properties:
+                amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. }
+                due: { type: string, description: '`YYYY-MM-DD`.' }
+                description: { type: string, maxLength: 100 }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { amount: 15000, due: "2027-01-15", description: "January", tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '400':
+          description: '`bad-amount`, `bad-date` or `bad-description`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`not-open`: the invoice is under review, paid or cancelled.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}/confirm:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceConfirm
+      summary: 'Trainer: confirm a payment the student reported'
+      description: |
+        `review` to `paid`, as a Pix payment. Repeating it answers 200 and changes nothing. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '409':
+          description: '`bad-transition`: the invoice cannot take this step. It comes back as it is, in `invoice`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-transition] }
+                  invoice: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}/deny:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceDeny
+      summary: 'Trainer: say a reported payment has not arrived'
+      description: |
+        `review` back to `open`. Repeating it answers 200 and changes nothing. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '409':
+          description: '`bad-transition`: the invoice cannot take this step. It comes back as it is, in `invoice`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-transition] }
+                  invoice: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}/pay:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoicePay
+      summary: 'Trainer: mark an invoice as paid'
+      description: |
+        `open` to `paid`, with the method it was paid by. Repeating it answers 200 and changes nothing. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [pix, cash, other] }
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { method: cash, tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '400':
+          description: '`bad-method`: not `pix`, `cash` or `other`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`bad-transition`: the invoice cannot take this step. It comes back as it is, in `invoice`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-transition] }
+                  invoice: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}/undo:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceUndo
+      summary: 'Trainer: take back a payment'
+      description: |
+        `paid` back to `open`. Repeating it answers 200 and changes nothing. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '409':
+          description: '`bad-transition`: the invoice cannot take this step. It comes back as it is, in `invoice`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-transition] }
+                  invoice: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/students/{id}/billing/invoices/{inv}/cancel:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: inv
+        in: path
+        required: true
+        description: The invoice id.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: trainerBillingInvoiceCancel
+      summary: 'Trainer: cancel an invoice'
+      description: |
+        `open` or `review` to `cancelled`. Repeating it answers 200 and changes nothing. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tz: { type: string, description: 'The trainer''s time zone, such as `America/Sao_Paulo`. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.' }
+            example: { tz: "America/Sao_Paulo" }
+      responses:
+        '200':
+          description: The student as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student: { $ref: '#/components/schemas/BillingStudent' }
+        '409':
+          description: '`bad-transition`: the invoice cannot take this step. It comes back as it is, in `invoice`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-transition] }
+                  invoice: { $ref: '#/components/schemas/Invoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
 
   /api/trainer/models:
     get:
@@ -5164,6 +5786,75 @@ components:
         linkedAt: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch; `null` before.' }
         inactive: { type: boolean, description: The trainer set this student aside. }
         gone: { type: boolean, description: 'Only when the student joined and their account was deleted since: there are no notes to read or save.' }
+
+    BillingPix:
+      type: object
+      required: [keyType, key, name, city]
+      properties:
+        keyType: { type: string, enum: [cpf, cnpj, email, phone, random] }
+        key: { type: string }
+        name: { type: string, maxLength: 25 }
+        city: { type: string, maxLength: 15 }
+
+    BillingSettings:
+      type: object
+      properties:
+        pix: { oneOf: [{ $ref: '#/components/schemas/BillingPix' }, { type: 'null' }] }
+        tz: { oneOf: [{ type: string }, { type: 'null' }], description: The trainer's time zone; UTC while null. }
+        advanceDays: { type: integer }
+        blockDays: { type: integer }
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              amount: { type: integer, description: Centavos. }
+              cycle: { type: string, enum: [monthly, quarterly, once] }
+
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string, description: The secret of the payment link. }
+        amount: { type: integer, description: Centavos. }
+        due: { type: string, description: '`YYYY-MM-DD`.' }
+        description: { type: string }
+        planId: { oneOf: [{ type: string }, { type: 'null' }] }
+        status: { type: string, enum: [open, review, paid, cancelled], description: Overdue is not stored; it is `open` with `due` before today. }
+        created: { type: string }
+        reported: { type: string, description: The day the student said they paid. }
+        paid: { type: string, description: The day it was marked paid. }
+        method: { type: string, enum: [pix, cash, other] }
+        cancelled: { type: string }
+        notified: { type: object, description: Which notices have been sent. }
+
+    BillingStudent:
+      type: object
+      description: One student's billing as their trainer sees it. With `unreadable`, only `id`, `name` and `status` come with it.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [invited, active, unlinked] }
+        inactive: { type: boolean }
+        phone: { oneOf: [{ type: string }, { type: 'null' }] }
+        gone: { type: boolean, description: Only when the student joined and their account was deleted since. }
+        subscription:
+          oneOf:
+            - type: object
+              properties:
+                planId: { type: string }
+                day: { type: integer, description: Day of the month it falls due. }
+                next: { type: string, description: The next due date to make an invoice for. }
+            - { type: 'null' }
+        block:
+          type: object
+          properties:
+            on: { type: boolean }
+            paused: { type: boolean, description: The block is in force now. }
+        invoices: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
+        unreadable: { type: boolean }
 
     TrainerProfile:
       type: object

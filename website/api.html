@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>110 endpoints</span>
+    <span>124 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -2520,7 +2520,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: change a student's phone or mark them inactive</span>
   </summary>
   <div class="ep-body">
-<p>Changes the trainer's own record only, whatever its status; a field left out stays as it is. <code>inactive</code> is the trainer's bookkeeping: the link, the plan and what the trainer can read do not change, and the student is not told. Approved trainers only.</p>
+<p>Changes the trainer's own record only, whatever its status; a field left out stays as it is. <code>inactive</code> is the trainer's bookkeeping: the link, the plan and what the trainer can read do not change, and the student is not told. While inactive no invoice is made from their subscription, and those days are not billed later. Approved trainers only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -2579,7 +2579,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: remove a student who never joined</span>
   </summary>
   <div class="ep-body">
-<p>Deletes the record of a student who never joined (<code>invited</code>, or <code>unlinked</code> without ever having been linked) together with their invite. A student who joined is history and is unlinked instead (<code>POST /api/trainer/students/{id}/unlink</code>). Approved trainers only. Another trainer's student, an unknown id and a malformed one all answer the same 404.</p>
+<p>Deletes the record of a student who never joined (<code>invited</code>, or <code>unlinked</code> without ever having been linked) together with their invite. A student who joined is history and is unlinked instead (<code>POST /api/trainer/students/{id}/unlink</code>). One with an invoice that is not cancelled is kept; otherwise the billing data goes too. Approved trainers only. Another trainer's student, an unknown id and a malformed one all answer the same 404.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -2597,7 +2597,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>use-unlink</code>: the student joined, so the link has to be ended instead.<span class="r-sig"><code>{&quot;error&quot;:&quot;unlink this student instead&quot;}</code></span></span>
+    <span class="p-desc"><code>use-unlink</code>: the student joined, so the link has to be ended instead. <code>has-invoices</code>: cancel them or mark the student inactive.<span class="r-sig"><code>{&quot;error&quot;:&quot;unlink this student instead&quot;}</code></span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -3073,6 +3073,870 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">404</span>
     <span class="p-desc">The same answer as every route here for a student that is not the caller's, or <code>no-such-version</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBilling">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/billing</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: what my students owe and have paid</span>
+  </summary>
+  <div class="ep-body">
+<p>Every record of the signed-in trainer with its subscription, block and invoices, brought up to date first (invoices whose day has come are made). A student whose billing data cannot be read is listed with <code>unreadable</code> and nothing is written over. Amounts are whole centavos, dates <code>YYYY-MM-DD</code> in the trainer's zone. Approved trainers only, and like every billing route the answer is <code>Cache-Control: no-store</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Settings, the day and the students.<span class="r-sig">{ settings: <a href="#schema-BillingSettings">BillingSettings</a>, today: string, students: <a href="#schema-BillingStudent">BillingStudent</a>[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingSettings">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/billing/settings</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: set my Pix key and billing days</span>
+  </summary>
+  <div class="ep-body">
+<p>Replaces the Pix key and the two day counts; plans stay as they are. <code>pix: null</code> removes the key. The key is stored in the form Pix uses. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">pix<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-BillingPix">BillingPix</a> | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">advanceDays<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(0&ndash;30)</span></span>
+    <span class="p-desc">How long before the due date an invoice is made.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">blockDays<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;90)</span></span>
+    <span class="p-desc">How long overdue before a block is in force.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;pix&quot;: {
+    &quot;keyType&quot;: &quot;email&quot;,
+    &quot;key&quot;: &quot;ana@example.com&quot;,
+    &quot;name&quot;: &quot;Ana&quot;,
+    &quot;city&quot;: &quot;Recife&quot;
+  },
+  &quot;advanceDays&quot;: 5,
+  &quot;blockDays&quot;: 7,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The settings as they are now.<span class="r-sig">{ settings: <a href="#schema-BillingSettings">BillingSettings</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-key</code>, <code>bad-name</code>, <code>bad-city</code> or <code>bad-days</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingPlanAdd">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/billing/plans</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: add a plan</span>
+  </summary>
+  <div class="ep-body">
+<p>A price with a cycle. <code>monthly</code> and <code>quarterly</code> plans can be subscribed to; a <code>once</code> plan only fills in a single invoice. Up to 50. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 40 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">amount<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;99999999)</span></span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">cycle<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;monthly&quot; | &quot;quarterly&quot; | &quot;once&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;name&quot;: &quot;Monthly&quot;,
+  &quot;amount&quot;: 15000,
+  &quot;cycle&quot;: &quot;monthly&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The settings with the new plan.<span class="r-sig">{ settings: <a href="#schema-BillingSettings">BillingSettings</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-name</code>, <code>bad-amount</code>, <code>bad-cycle</code> or <code>too-many-plans</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingPlanSave">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/billing/plans/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: change a plan</span>
+  </summary>
+  <div class="ep-body">
+<p>A new amount applies to invoices made from now on. A plan somebody subscribes to cannot become <code>once</code>. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The plan id from the settings.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 40 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">amount<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;99999999)</span></span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">cycle<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;monthly&quot; | &quot;quarterly&quot; | &quot;once&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;name&quot;: &quot;Monthly&quot;,
+  &quot;amount&quot;: 15000,
+  &quot;cycle&quot;: &quot;monthly&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The settings as they are now.<span class="r-sig">{ settings: <a href="#schema-BillingSettings">BillingSettings</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-name</code>, <code>bad-amount</code>, <code>bad-cycle</code> or <code>plan-in-use</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingPlanRemove">
+  <summary>
+    <span class="m delete">DELETE</span>
+    <span class="ep-path"><code>/api/trainer/billing/plans/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: remove a plan</span>
+  </summary>
+  <div class="ep-body">
+<p>Invoices already made stay. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The plan id from the settings.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The settings without the plan.<span class="r-sig">{ settings: <a href="#schema-BillingSettings">BillingSettings</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>plan-in-use</code>: a student subscribes to it.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingSubscription">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/subscription</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: subscribe a student to a plan, or end it</span>
+  </summary>
+  <div class="ep-body">
+<p><code>planId</code> with <code>firstDue</code> starts billing on that day and on the same day of each later cycle (the last day of a shorter month). <code>planId: null</code> ends it; invoices already made stay. Sending the same request again makes no second invoice. A record of the trainer's own is enough for every billing route on one student. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">planId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">firstDue</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM-DD</code>, today or later. Needed with a plan.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;planId&quot;: &quot;8f0c2a91d4b7e6a53c10&quot;,
+  &quot;firstDue&quot;: &quot;2027-01-10&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-plan</code>: unknown or <code>once</code>. <code>bad-date</code>: <code>firstDue</code> is not a date from today on.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingBlock">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/block</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: pause new plans for a student who is overdue</span>
+  </summary>
+  <div class="ep-body">
+<p>Off by default, set per student. While it is on and an invoice is more than <code>blockDays</code> overdue, it is in force (<code>paused</code>). Nothing the student already has is taken away. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">on<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;on&quot;: true,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-block</code>: <code>on</code> is not a boolean.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceAdd">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: add an invoice</span>
+  </summary>
+  <div class="ep-body">
+<p>A single invoice, for any record, joined or not. Up to 1000 per student. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">amount<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;99999999)</span></span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">due<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM-DD</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string <span class="p-hint">(&le; 100 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">planId</span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc">The plan it was filled in from.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;amount&quot;: 15000,
+  &quot;due&quot;: &quot;2027-01-10&quot;,
+  &quot;description&quot;: &quot;Extra session&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-amount</code>, <code>bad-date</code>, <code>bad-description</code>, <code>bad-plan</code> or <code>too-many-invoices</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceEdit">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: edit an open invoice</span>
+  </summary>
+  <div class="ep-body">
+<p>Amount, due date and description, only while <code>open</code>. The payment link stays the same. Invoices are never deleted, only cancelled. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">amount<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;99999999)</span></span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">due<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM-DD</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string <span class="p-hint">(&le; 100 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;amount&quot;: 15000,
+  &quot;due&quot;: &quot;2027-01-15&quot;,
+  &quot;description&quot;: &quot;January&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-amount</code>, <code>bad-date</code> or <code>bad-description</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>not-open</code>: the invoice is under review, paid or cancelled.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceConfirm">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}/confirm</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: confirm a payment the student reported</span>
+  </summary>
+  <div class="ep-body">
+<p><code>review</code> to <code>paid</code>, as a Pix payment. Repeating it answers 200 and changes nothing. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceDeny">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}/deny</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: say a reported payment has not arrived</span>
+  </summary>
+  <div class="ep-body">
+<p><code>review</code> back to <code>open</code>. Repeating it answers 200 and changes nothing. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoicePay">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}/pay</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: mark an invoice as paid</span>
+  </summary>
+  <div class="ep-body">
+<p><code>open</code> to <code>paid</code>, with the method it was paid by. Repeating it answers 200 and changes nothing. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">method<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;pix&quot; | &quot;cash&quot; | &quot;other&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;method&quot;: &quot;cash&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-method</code>: not <code>pix</code>, <code>cash</code> or <code>other</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceUndo">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}/undo</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: take back a payment</span>
+  </summary>
+  <div class="ep-body">
+<p><code>paid</code> back to <code>open</code>. Repeating it answers 200 and changes nothing. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerBillingInvoiceCancel">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/billing/invoices/{inv}/cancel</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: cancel an invoice</span>
+  </summary>
+  <div class="ep-body">
+<p><code>open</code> or <code>review</code> to <code>cancelled</code>. Repeating it answers 200 and changes nothing. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inv <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The invoice id.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The trainer's time zone, such as <code>America/Sao_Paulo</code>. A zone the server knows, at most 64 characters, is stored in the settings before anything works out today; any other is ignored.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The student as they are now.<span class="r-sig">{ student: <a href="#schema-BillingStudent">BillingStudent</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
   </div>
     </div>
   </div>
@@ -5701,6 +6565,248 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">gone</span>
     <span class="p-type">boolean</span>
     <span class="p-desc">Only when the student joined and their account was deleted since: there are no notes to read or save.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-BillingPix">
+  <summary>
+    <span class="sch-name"><code>BillingPix</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">keyType<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;cpf&quot; | &quot;cnpj&quot; | &quot;email&quot; | &quot;phone&quot; | &quot;random&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">key<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 25 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">city<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 15 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-BillingSettings">
+  <summary>
+    <span class="sch-name"><code>BillingSettings</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">pix</span>
+    <span class="p-type"><a href="#schema-BillingPix">BillingPix</a> | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc">The trainer's time zone; UTC while null.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">advanceDays</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">blockDays</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans[].id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans[].name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans[].amount</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans[].cycle</span>
+    <span class="p-type">&quot;monthly&quot; | &quot;quarterly&quot; | &quot;once&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-Invoice">
+  <summary>
+    <span class="sch-name"><code>Invoice</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">code</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The secret of the payment link.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">amount</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Centavos.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">due</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM-DD</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">planId</span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">status</span>
+    <span class="p-type">&quot;open&quot; | &quot;review&quot; | &quot;paid&quot; | &quot;cancelled&quot;</span>
+    <span class="p-desc">Overdue is not stored; it is <code>open</code> with <code>due</code> before today.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">created</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">reported</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The day the student said they paid.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">paid</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The day it was marked paid.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">method</span>
+    <span class="p-type">&quot;pix&quot; | &quot;cash&quot; | &quot;other&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">cancelled</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">notified</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">Which notices have been sent.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-BillingStudent">
+  <summary>
+    <span class="sch-name"><code>BillingStudent</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One student's billing as their trainer sees it.</span>
+  </summary>
+  <div class="ep-body">
+<p>With <code>unreadable</code>, only <code>id</code>, <code>name</code> and <code>status</code> come with it.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">status</span>
+    <span class="p-type">&quot;invited&quot; | &quot;active&quot; | &quot;unlinked&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">inactive</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">phone</span>
+    <span class="p-type">string | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">gone</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Only when the student joined and their account was deleted since.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">subscription</span>
+    <span class="p-type">object | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">block</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">block.on</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">block.paused</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">The block is in force now.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">invoices</span>
+    <span class="p-type"><a href="#schema-Invoice">Invoice</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">unreadable</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
   </div>
 </div>
   </div>

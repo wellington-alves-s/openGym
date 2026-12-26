@@ -16,7 +16,7 @@ export const EMPTY_FILE = () => ({ subscription: null, block: { on: false }, inv
 
 const CYCLES = ['monthly', 'quarterly', 'once'];
 const MONTHS = { monthly: 1, quarterly: 3 };   // the cycles that recur
-const METHODS = ['pix', 'cash', 'other'];
+export const METHODS = ['pix', 'cash', 'other'];
 
 export function clockIn(tz, now = Date.now()) {
   try {

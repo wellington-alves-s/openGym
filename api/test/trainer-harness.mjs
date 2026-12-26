@@ -6,6 +6,7 @@
  *   const r = await s.call('/api/me', { as: 'u1' });          // { status, body, headers }
  *   const p = await s.call('/api/x', { method: 'POST', body: {}, as: 'u1' });
  *   s.db()                                                    // db.json as it is on disk now
+ *   s.log()                                                   // what the server printed so far
  *
  * `as` is the uid of the caller (no `as`: not signed in). The child is killed, and waited for, when
  * the test ends, then the directory goes. */
@@ -62,5 +63,5 @@ export async function startServer(t, { env = {}, users = [], seed = {}, files = 
     return { status: r.status, body: parsed, headers: r.headers };
   };
   const db = () => JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
-  return { base, dir, call, mint, db };
+  return { base, dir, call, mint, db, log: () => log };
 }
