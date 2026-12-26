@@ -33,7 +33,7 @@ export default function PublishSheet({ sid, empty, noStart, paused, latestRev, o
   }
   return <div>
     <h3 style={{ marginBottom: 8 }}>{t('Publish')}</h3>
-    <div className="muted small" style={{ marginBottom: 10, lineHeight: 1.5 }}>{t('Your student gets this plan the next time they open the app.')}</div>
+    {!paused && <div className="muted small" style={{ marginBottom: 10, lineHeight: 1.5 }}>{t('Your student gets this plan the next time they open the app.')}</div>}
     {paused && <div className="card small" role="note" style={{ marginBottom: 10 }}>{t('New training plans are paused for this student.')}</div>}
     {noStart && <div className="card small" role="note" style={{ marginBottom: 10 }}>{t('Pick a start date so the months can turn by themselves')}</div>}
     <TextArea placeholder={t('Note (optional)')} aria-label={t('Note (optional)')} maxLength={200} rows={3}
