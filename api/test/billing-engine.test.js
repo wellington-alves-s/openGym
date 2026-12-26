@@ -82,7 +82,7 @@ test('update generates and notifies once', () => {
   billing.update(T, S);
   assert.equal(file.invoices.length, 1);
   assert.deepEqual(readBillingFile(dir, T, S), file);
-  assert.deepEqual(sent, [[S, invoicePush('en', 'new')]]);
+  assert.deepEqual(sent, [[S, invoicePush('en', 'new', file.invoices[0].id)]]);
 });
 
 test('update: no record, nothing to write, and a throwing change', () => {
@@ -104,8 +104,10 @@ test('a change is written, its value comes back, and it notifies', () => {
     return 'done';
   });
   assert.equal(result, 'done');
-  assert.equal(readBillingFile(dir, T, S).invoices.length, 1);
-  assert.deepEqual(sent, [[S, invoicePush('en', 'new')]]);
+  const { invoices } = readBillingFile(dir, T, S);
+  assert.equal(invoices.length, 1);
+  assert.deepEqual(sent, [[S, invoicePush('en', 'new', invoices[0].id)]]);
+  assert.ok(!JSON.stringify(sent).includes(invoices[0].code));
 });
 
 test('an invoice the change cancels is not announced', () => {
@@ -121,7 +123,7 @@ test('a push that fails leaves the file written and nothing thrown', async t => 
     const { dir, billing } = setup({ send });
     writeBillingFile(dir, T, S, SUB());
     assert.equal(billing.update(T, S).file.invoices.length, 1);
-    billing.reported(T, 'Ana');
+    billing.reported(T, 'inv-1', 'Ana');
     assert.equal(readBillingFile(dir, T, S).invoices.length, 1);
   }
   await new Promise(r => setImmediate(r));   // an unhandled rejection would fail the run here
@@ -129,8 +131,8 @@ test('a push that fails leaves the file written and nothing thrown', async t => 
 
 test('reported tells the trainer', () => {
   const { billing, sent } = setup();
-  billing.reported(T, 'Ana');
-  assert.deepEqual(sent, [[T, invoicePush('en', 'reported', 'Ana')]]);
+  billing.reported(T, 'inv-1', 'Ana');
+  assert.deepEqual(sent, [[T, invoicePush('en', 'reported', 'inv-1', 'Ana')]]);
 });
 
 test('settleAll goes on past a damaged file', t => {

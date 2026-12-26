@@ -50,11 +50,11 @@ test('leaves a literal emoji alone and falls back for anything else', () => {
 });
 
 test('invoice notices, in English and pt-BR', () => {
-  assert.deepEqual(invoicePush('en', 'new'), { title: 'New invoice', body: 'Your trainer sent you an invoice.', tag: 'invoice' });
-  assert.deepEqual(invoicePush('pt-BR', 'new'), { title: 'Nova fatura', body: 'Seu personal enviou uma fatura.', tag: 'invoice' });
-  assert.deepEqual(invoicePush('en', 'due'), { title: 'Invoice due today', body: 'Open openGym to pay with Pix.', tag: 'invoice' });
-  assert.deepEqual(invoicePush('pt-BR', 'due'), { title: 'Fatura vence hoje', body: 'Abra o openGym para pagar com Pix.', tag: 'invoice' });
-  assert.deepEqual(invoicePush('en', 'reported', 'Ana'), { title: 'Payment to confirm', body: 'Ana says they paid.', tag: 'invoice' });
-  assert.deepEqual(invoicePush('pt-BR', 'reported', 'Ana'), { title: 'Pagamento a confirmar', body: 'Ana disse que pagou.', tag: 'invoice' });
-  assert.equal(invoicePush('fr', 'reported', 'A$&').body, 'A$& says they paid.');
+  assert.deepEqual(invoicePush('en', 'new', 'i1'), { title: 'New invoice', body: 'Your trainer sent you an invoice.', tag: 'invoice-new-i1' });
+  assert.deepEqual(invoicePush('pt-BR', 'new', 'i1'), { title: 'Nova fatura', body: 'Seu personal enviou uma fatura.', tag: 'invoice-new-i1' });
+  assert.deepEqual(invoicePush('en', 'due', 'i1'), { title: 'Invoice due today', body: 'Open openGym to pay with Pix.', tag: 'invoice-due-i1' });
+  assert.deepEqual(invoicePush('pt-BR', 'due', 'i1'), { title: 'Fatura vence hoje', body: 'Abra o openGym para pagar com Pix.', tag: 'invoice-due-i1' });
+  assert.deepEqual(invoicePush('en', 'reported', 'i1', 'Ana'), { title: 'Payment to confirm', body: 'Ana says they paid.', tag: 'invoice-reported-i1' });
+  assert.deepEqual(invoicePush('pt-BR', 'reported', 'i1', 'Ana'), { title: 'Pagamento a confirmar', body: 'Ana disse que pagou.', tag: 'invoice-reported-i1' });
+  assert.equal(invoicePush('fr', 'reported', 'i1', 'A$&').body, 'A$& says they paid.');
 });

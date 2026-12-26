@@ -73,9 +73,10 @@ export function dayReminderPush(lang, routine) {
 }
 
 // Billing (billing-engine.js): 'new' and 'due' go to the student, 'reported' to the trainer, with the student's name.
-export function invoicePush(lang, kind, name = '') {
+// One tag per notice: a push replaces the one shown with the same tag (sw.js).
+export function invoicePush(lang, kind, invoiceId, name = '') {
   const [title, body] = copyFor(lang).invoice[kind];
-  return { title, body: body.replace('{0}', () => name), tag: 'invoice' };
+  return { title, body: body.replace('{0}', () => name), tag: `invoice-${kind}-${invoiceId}` };
 }
 
 // The missed-workout nudge (nudge.js). Its copy is translated in the frontend packs and generated

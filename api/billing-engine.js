@@ -9,8 +9,8 @@ import { invoicePush } from './push-messages.js';
 
 export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Date.now }) {
   // Best effort, and never awaited: the file is already written, and a failed send must not fail the request.
-  async function push(userId, kind, name) {
-    try { await sendPush(userId, invoicePush(langOf(userId), kind, name)); }
+  async function push(userId, kind, invoiceId, name) {
+    try { await sendPush(userId, invoicePush(langOf(userId), kind, invoiceId, name)); }
     catch (e) { console.error('billing push failed', userId, e.message); }
   }
 
@@ -31,14 +31,14 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
 
     for (const { kind, invoice } of [...before.notices, ...after.notices]) {
       // `fn` may have paid or cancelled what the first pass was about to announce.
-      if (after.file.invoices.find(x => x.id === invoice.id)?.status === 'open') push(studentId, kind);
+      if (after.file.invoices.find(x => x.id === invoice.id)?.status === 'open') push(studentId, kind, invoice.id);
     }
     return { file: after.file, result };
   }
 
   return {
     update,
-    reported: (trainerId, studentName) => { push(trainerId, 'reported', studentName); },
+    reported: (trainerId, invoiceId, studentName) => { push(trainerId, 'reported', invoiceId, studentName); },
     settings: trainerId => readSettings(DATA, trainerId),
     saveSettings: (trainerId, patch) => writeSettings(DATA, trainerId, { ...readSettings(DATA, trainerId), ...patch }),
     // undefined: no block in force; else the plan version served (null: none). It throws when a file cannot be

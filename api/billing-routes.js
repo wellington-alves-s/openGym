@@ -135,7 +135,7 @@ export function billingRoutes({ json, readBody, audit, db, DATA, billing, traine
       const { trainerId, studentId, invoiceId } = done.hit;
       const rec = readStudent(DATA, trainerId, studentId);
       audit(req, 'pay.reported', { target: rec, msg: invoiceId });   // no `user`: anyone with the link can say so
-      billing.reported(trainerId, rec.name);
+      billing.reported(trainerId, invoiceId, rec.name);
     },
 
     'GET /api/student/invoices': async (req, res) => {
