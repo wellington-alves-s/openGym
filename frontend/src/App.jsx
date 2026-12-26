@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { hideBoot } from './lib/boot.js'
-import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
@@ -44,7 +44,8 @@ import { openDeviceLinkRedeem } from './components/Passkeys.jsx'
 import { useAnimPacksBoot } from './components/Animations.jsx'
 import Login from './views/Login.jsx'
 import Join from './views/Join.jsx'
-import { joinTokenFromSearch, stripJoinFromUrl } from './lib/student-link.js'
+import Pay from './views/Pay.jsx'
+import { joinTokenFromSearch, payTokenFromSearch, stripJoinFromUrl } from './lib/student-link.js'
 import TrainerPending from './views/TrainerPending.jsx'
 import TrainerHome from './views/trainer/TrainerHome.jsx'
 import Students from './views/trainer/Students.jsx'
@@ -122,6 +123,9 @@ function applyPrefs(theme, accent) {
   if (meta) meta.content = de.dataset.theme === 'light' ? '#f2f2f7' : '#000000'
   if (MOBILE) setSystemBarsLight(de.dataset.theme === 'light')
 }
+
+// One of the student's invoices, inside the app.
+const InvoiceRoute = () => <Pay code={useParams().code} />
 
 function Shell() {
   const navigate = useNavigate()
@@ -223,6 +227,9 @@ function Shell() {
   // for good once somebody is in, so signing out later does not bring back a spent invite.
   const [joinCode, setJoinCode] = useState(() => joinTokenFromSearch(window.location.search))
   useEffect(() => { stripJoinFromUrl() }, [])
+  // A payment link (?pay=): the payment page whoever is here, and it stays in the address, so a
+  // reload shows it again.
+  const [payCode] = useState(() => payTokenFromSearch(window.location.search))
   // Told once when the invite is dropped unseen; not after the Join screen itself signed them in.
   const joinShown = useRef(false)
   useEffect(() => {
@@ -315,7 +322,7 @@ function Shell() {
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
   const pending = isPendingTrainer(user)
-  const noTabs = inWorkout || loc.pathname === '/coach' || ((needsMobileOnboarding || permSteps) && !isApprovedTrainer(user)) || pending
+  const noTabs = !!payCode || inWorkout || loc.pathname === '/coach' || ((needsMobileOnboarding || permSteps) && !isApprovedTrainer(user)) || pending
 
   const authed = user || isGuest
   // The boot screen in index.html covers the start; it goes once there is something to show.
@@ -329,7 +336,7 @@ function Shell() {
   )
 
   // A trainer waiting for the owner has one route; every other link sends them to it.
-  const view = l => (!authed ? (joinCode ? <Join code={joinCode} /> : <Login />) : pending ? (
+  const view = l => (payCode ? <Pay code={payCode} standalone /> : !authed ? (joinCode ? <Join code={joinCode} /> : <Login />) : pending ? (
     <Routes location={l}>
       <Route path="/pending" element={<TrainerPending />} />
       <Route path="*" element={<Navigate to={homeFor(user)} replace />} />
@@ -382,6 +389,7 @@ function Shell() {
       <Route path="/structural-balance" element={<StructuralBalance />} />
       <Route path="/progress-photos" element={<ProgressPhotos />} />
       <Route path="/body" element={<Body />} />
+      <Route path="/invoices/:code" element={<InvoiceRoute />} />
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />

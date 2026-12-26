@@ -2305,6 +2305,16 @@ export const PT_BR_OVERRIDES = {
   'WhatsApp for students': 'WhatsApp para alunos',
   'Newcomer': 'Novo',
   'This number cannot open WhatsApp. Include the country code.': 'Este número não abre o WhatsApp. Inclua o código do país.',
+  'Due {0}': 'Vence em {0}',
+  'Was due {0}': 'Venceu em {0}',
+  'Paid on {0}': 'Paga em {0}',
+  'Copy Pix code': 'Copiar código Pix',
+  'Pix code copied': 'Código Pix copiado',
+  'I have paid': 'Já paguei',
+  'Waiting for your trainer to confirm.': 'Aguardando o personal confirmar.',
+  'This link is no longer valid.': 'Este link não vale mais.',
+  'Arrange the payment with your trainer.': 'Combine o pagamento com seu personal.',
+  'Go to the app': 'Ir para o app',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
