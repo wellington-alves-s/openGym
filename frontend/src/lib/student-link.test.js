@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { joinLinkUrl, joinTokenFromSearch, stripJoinFromUrl } from './student-link.js'
+import { joinLinkUrl, joinTokenFromSearch, payLinkUrl, payTokenFromSearch, stripJoinFromUrl } from './student-link.js'
 
 describe('joinTokenFromSearch', () => {
   it('reads ?join= from the query string', () => {
@@ -30,6 +30,15 @@ describe('joinLinkUrl', () => {
       .toBe('https://example.com/gym/?join=AB-12')
     expect(joinLinkUrl('A B+1', { origin: 'https://example.com', pathname: '/gym/' }))
       .toBe('https://example.com/gym/?join=A%20B%2B1')
+  })
+})
+
+describe('payment links', () => {
+  it('puts the code on the app’s own address as ?pay=, and reads it back', () => {
+    const url = payLinkUrl('a_B-1', { origin: 'https://example.com', pathname: '/gym/' })
+    expect(url).toBe('https://example.com/gym/?pay=a_B-1')
+    expect(payTokenFromSearch(new URL(url).search)).toBe('a_B-1')
+    expect(payTokenFromSearch('?join=X')).toBe('')
   })
 })
 

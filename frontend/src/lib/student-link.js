@@ -1,9 +1,11 @@
 // The invite a trainer gives a student is origin + ?join=CODE, the twin of lib/device-link.js's
-// ?link=. HashRouter never sees that query, so we read window.location.search directly.
+// ?link=. A payment link is the same with ?pay=. HashRouter never sees that query, so we read
+// window.location.search directly.
+import { shareBase } from './share-base.js'
 
-export function joinTokenFromSearch(search) {
-  return new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('join') || ''
-}
+const param = (search, name) => new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get(name) || ''
+export const joinTokenFromSearch = search => param(search, 'join')
+export const payTokenFromSearch = search => param(search, 'pay')
 
 export function stripJoinFromUrl() {
   if (typeof window === 'undefined') return
@@ -14,7 +16,12 @@ export function stripJoinFromUrl() {
   history.replaceState({}, '', u.pathname + (q ? '?' + q : '') + u.hash)
 }
 
-// This app's own address, a subpath deployment included (the server knows its ORIGIN, not the path).
+// On the server's address (share-base.js), a subpath deployment included (the server knows its
+// ORIGIN, not the path).
 export function joinLinkUrl(code, loc = window.location) {
-  return loc.origin + loc.pathname + '?join=' + encodeURIComponent(code)
+  return shareBase(loc) + '?join=' + encodeURIComponent(code)
+}
+
+export function payLinkUrl(code, loc = window.location) {
+  return shareBase(loc) + '?pay=' + encodeURIComponent(code)
 }
