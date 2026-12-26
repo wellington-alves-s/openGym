@@ -251,7 +251,8 @@ For more admins (or on an instance that existed before `FIRST_USER_ADMIN`), copy
 **Settings → Account → Account ID** (tap it to copy; it is also in `./data/db.json` under
 `users[].id`) and put it in `ADMIN_UIDS`. The same row is how anyone on your instance tells you
 which account is theirs when they need help. Admins get an **Admin dashboard** link in Settings → Account: who's training
-right now, each user's workout history and body weight, the ability to disable an account (signed
+right now, each user's workout history and body weight (not a student's, see
+[Trainer mode](#trainer-mode-optional)), the ability to disable an account (signed
 out and locked out everywhere until you re-enable it), and — with `INVITE_ONLY=1` — generating and
 revoking invite codes. Existing accounts keep working when you switch invite-only on. Admin access
 is gated by your passkey and enforced server-side, so it needs no separate login.
@@ -505,9 +506,21 @@ TRAINER_MODE=1             # personal trainers and their students
   their own and cannot be invited again; to link again, the trainer adds a new student. When a
   student deletes their own account, the trainer's record of them (the name, phone and e-mail the
   trainer typed) stays in the trainer's folder, marked unlinked, until the trainer's account is
-  deleted.
-- **Privacy.** A trainer can only see what the student agrees to share. This first stage shares
-  nothing yet: it sets up the accounts and the link, and the data sharing comes later.
+  deleted. The trainer's private notes on them are deleted right away.
+- **Privacy.** A linked trainer reads the student's data but cannot change it. Workouts (earlier ones
+  included), routines, body weight and its goal, and the exercises the student created are always
+  shared, and so are the messages to the trainer, on workouts from the day of the link on. The student
+  can also share body measurements (with sex, birth date and height) and progress photos (with the
+  photos and videos of workouts and own exercises), and change that at any time under
+  **Settings → My trainer**. A student who joined before the app named what is in brackets confirms it
+  there first; until then it stays private. The diet switch shares nothing yet. The student's own
+  notes are never sent to the trainer. The admin dashboard leaves out a student's workouts, routines
+  and weight, linked or not. Whoever can open the files in `./data` can still read everything.
+- **Following students.** The trainer's Home counts students by how regularly they train and lists who
+  needs attention. The trainer can keep private notes on a student, which the app shows to nobody
+  else, and set a student aside as inactive, which changes nothing for the student. The WhatsApp
+  buttons open a `wa.me` link in the browser; the server sends nothing to WhatsApp. Students only get
+  the number the trainer types in **Settings** for them, not the one from the sign-up.
 - **Prescribing training.** A trainer opens a student and edits that student's plan with the usual
   routine editor. The edits are a draft that only the trainer sees. **Publish** turns the draft into a
   numbered version (with an optional note), and the trainer can look at older versions and restore one
@@ -529,8 +542,8 @@ TRAINER_MODE=1             # personal trainers and their students
   round. Each trainer keeps up to 100 models, only they can see them.
 - **Before a second month.** Update every student's app before you publish a program with more
   than one month: an older app only understands a one-month plan.
-- **Backups.** Back up `trainers/<id>/profile.json` (the models) and `trainers/<id>/rx/` (the plans)
-  with the rest of `./data`.
+- **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans) and
+  `trainers/<id>/notes/` (the private notes) with the rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
@@ -774,7 +787,8 @@ Anyone signed in can give an exercise they made one photo, GIF or short video (a
 a link, which the server never fetches), and attach up to six photos or videos to a logged
 workout — a progress photo, a form-check clip. Both kinds share one quota and one set of limits.
 The file is uploaded to this server and stored under
-`./data/uploads/<profile id>/`, named by its SHA-256. Only its owner can download it again — no
+`./data/uploads/<profile id>/`, named by its SHA-256. Only its owner can download it again (and, in
+[trainer mode](#trainer-mode-optional), the trainer of a student who shares photos) — no
 admin route, no Coach and no shared plan reads it. It is on by default, with these limits, all
 set in `.env`:
 

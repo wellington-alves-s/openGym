@@ -69,8 +69,8 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 a
 **Telas (`views/`)**: `Home`, `Workout`, `Plan`, `RoutineEdit`, `History`, `Stats`, `Muscles`,
 `StructuralBalance`, `Library`, `CheckIn`, `Measurements`, `ProgressPhotos`, `Settings`, `WatchSettings`,
 `GymReminder`, `Login`, `MobileOnboarding`, `PermissionSteps`, `FocusView`, `CoachChat`, `CoachIntake`,
-`CoachSetup`, `Admin`, `AdminCoach`. O modo personal tem as suas em `views/trainer/` (`Students`,
-`StudentDetail`, `PrescriptionPlan`, `PrescriptionWorkspace`, `ProgramView`, `Models`, `ModelWorkspace`).
+`CoachSetup`, `Admin`, `AdminCoach`. O modo personal tem as suas em `views/trainer/` (`TrainerHome`, `Students`,
+`StudentPages`, `StudentSummary`, `StudentDetail`, `PrescriptionPlan`, `PrescriptionWorkspace`, `ProgramView`, `Models`, `ModelWorkspace`).
 
 **Componentes (`components/`)**, por tema:
 - Atividades (as abas Atividades, Histórico e Corpo): `ActivityTabs`, `ActivityOverview`, `MonthCalendar`
@@ -132,6 +132,7 @@ de backup, Health Connect, impressão, scan), `sideload` e `play` (as duas varia
 | `passkeys-store.js`, `password.js`, `recover.js`, `device-link.js`, `verify-error.js` | Autenticação (WebAuthn, senha opcional, recuperação, pareamento de celular) |
 | `trainer-routes.js`, `trainer-access.js`, `trainer-store.js`, `student-invite.js` | Modo personal (`TRAINER_MODE`, desligado por padrão): rotas de personal e alunos, permissões, registros dos alunos em `DATA_DIR/trainers/` e convites de uso único |
 | `rx.js` | A ficha prescrita de um aluno (rascunho mais versões numeradas, cada uma um programa: data de início e fases, um mês cada; lê também as fichas da etapa 2a), funções puras; o arquivo fica em `DATA_DIR/trainers/` via `trainer-store.js`, que guarda também os modelos do personal em `profile.json` |
+| `student-projection.js` | O que o personal pode ler do documento de um aluno, montado campo a campo conforme as autorizações, funções puras |
 | `sync-stamps.js` | Cópia manual de `lib/sync-merge.js` (há teste de paridade) |
 | `media.js` | Fotos e vídeos de exercícios próprios em `DATA_DIR/uploads` |
 | `push-messages.js`, `nudge.js`, `nudge-copy.js`, `queue.js` | Web Push e lembretes (`nudge.js` e `queue.js` espelham o front) |

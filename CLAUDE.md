@@ -202,7 +202,24 @@ that is denied answers 404, like an unknown student. The published plan reaches 
 `lib/program.js` (`phaseAt`, pure, `today` is a parameter) picks it from the program kept in a local cache
 (`lib/prescription-cache.js`), `lib/prescription.js` applies it, and `lib/prescription-sync.js` decides when to
 download or re-check (so the month turns offline too). The trainer's editors share `lib/draft-session.js` (one
-draft session per program or model, saved by itself, a phase at a time). New modules the image needs go in the
+draft session per program or model, saved by itself, a phase at a time).
+
+Following a student is read only. `student-projection.js` builds what leaves the server field by field from
+allowlists, under the consent of that very call: **a new field one of these screens reads must be added there**, or
+the trainer never gets it (`lib/student-projection-parity.test.js` compares the numbers of the projection with the
+original). Notes and heart rate never leave; sex, birth date, height and the media of workouts and own exercises also
+need consent to the current text (`CONSENT_TEXT`). The routes are `GET .../students/{id}/data`, `.../media/{hash}` (only
+a file the projection names) and `/api/trainer/engagement` (days, plan calendars, the week's messages), all `no-store`.
+On the client the data lives in memory only (`lib/student-session.js`, one student at a time), never in `useStore`,
+`localStorage` or the media store. `views/trainer/StudentPages.jsx` hands it to Stats, History, Body, ProgressPhotos and
+their sheets as a `view` prop (`lib/student-view.js`). With a `view` a screen writes nothing and shows nothing of the
+trainer's: read the state with `useViewS(view)`, pass `view` on to every sheet opened, and leave a new write control
+out (not disabled). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
+the session note, and goes only for workouts from the day of the link on. Engagement levels are worked out on the
+client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
+(`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, and `inactive` on the
+student's record is only the trainer's filing. The admin routes leave training and body data out for every account
+with the student role, `TRAINER_MODE` on or not. New modules the image needs go in the
 `Dockerfile` COPY list (`dockerfile-copy.test.js` checks it).
 
 ### Sync
@@ -218,7 +235,9 @@ The API image cannot import the frontend, so some rules are hand-copied. Change 
 together: `lib/sync-merge.js` and `api/sync-stamps.js` (parity test; both list the stamped maps
 such as `bodyNotes`), `lib/glyphs.js` and
 `api/coach/core/glyphs.js` (parity test), `lib/nudge.js` and `api/nudge.js`, `lib/queue.js` and
-`api/queue.js` (mirrored test cases only, nothing compares the code). The other way round,
+`api/queue.js` (mirrored test cases only, nothing compares the code), `CONSENT_TEXT` in
+`components/ShareChoices.jsx` and `api/student-projection.js`, and the measurement keys of
+`lib/measurements.js` in `api/student-projection.js`. The other way round,
 `lib/coach-local.js` imports `api/coach/core/` directly so the phones run the same coach pipeline.
 
 ### MCP server (`mcp/src`)
