@@ -15,6 +15,13 @@ export const pathBefore = () => (idxNow() > 0 ? pathAt.get(idxNow() - 1)?.path |
  *  edge swipe back is that entry's page, and a view keyed on its entry (Settings' search) reads it. */
 export const keyBefore = path => { const e = idxNow() > 0 ? pathAt.get(idxNow() - 1) : null; return e && e.path === path ? e.key : null }
 
+// Where a trainer opened a student from (Home, or the list with its filters), for the arrow of that
+// student's pages: tabs, gallery and plan come and go in between. In memory, so a reload or a direct
+// address goes to the list.
+let opened = null
+export const openedStudentFrom = (sid, path) => { opened = { sid, path } }
+export const studentBack = sid => (opened?.sid === sid ? opened.path : '/students')
+
 // Every open sheet sits on a history entry of its own (Modals.jsx), and closing it walks back
 // only while the page is still where the sheet opened. A sheet that closes and moves to another
 // page at once left that entry behind: back from the new page landed on it, the same page with

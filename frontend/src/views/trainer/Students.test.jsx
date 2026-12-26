@@ -127,12 +127,14 @@ describe('Students', () => {
     expect(mocks.listStudents).toHaveBeenCalledTimes(2)
   })
 
-  it('an invited or a linked student row opens their page; one who left opens nothing', async () => {
-    mocks.listStudents.mockResolvedValue([ana, bia, caio])
+  it('a student row opens their page, one who left included; one whose account is gone opens nothing', async () => {
+    mocks.listStudents.mockResolvedValue([ana, bia, caio, { ...caio, id: 'd4', name: 'Davi', gone: true }])
     const host = mount(<Students />)
     await settle()
     expect(row(host, 'Ana').querySelector('[role="button"]')).not.toBeNull()
-    expect(row(host, 'Caio').querySelector('[role="button"]')).toBeNull()
+    expect(row(host, 'Caio').querySelector('[role="button"]')).not.toBeNull()
+    expect(row(host, 'Davi').textContent).toContain('Unlinked')
+    expect(row(host, 'Davi').querySelector('[role="button"]')).toBeNull()
     act(() => row(host, 'Bia').querySelector('[role="button"]').click())
     expect(host.textContent).toContain('student page')
   })

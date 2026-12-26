@@ -25,7 +25,7 @@ function shut() {
   closeView()
   closeView = null
 }
-const end = status => { shut(); put({ status, view: null }) }
+const end = (status, student = snap.student) => { shut(); put({ status, student, view: null }) }
 
 async function load(sid) {
   const mine = request = {}
@@ -34,7 +34,8 @@ async function load(sid) {
   try {
     student = (await listStudents()).find(s => s.id === sid)
     if (late()) return
-    if (!student || student.status === 'unlinked') { end('gone'); return }
+    if (!student || student.gone) { end('gone'); return }
+    if (student.status === 'unlinked') { end('unlinked', student); return }   // the private notes are all there is
     if (student.status === 'invited') { put({ status: 'invited', student }); return }
     put({ student })
     const answer = await getStudentData(sid)
@@ -76,7 +77,7 @@ export function reloadStudentSession() {
 /** The record a PUT returned, for the header and the options. */
 export const setStudentRecord = student => { if (snap?.sid === student.id) put({ student }) }
 
-/** → { status: 'loading' | 'ready' | 'invited' | 'failed' | 'gone', student, view } */
+/** → { status: 'loading' | 'ready' | 'invited' | 'unlinked' | 'failed' | 'gone', student, view } */
 export const useStudentSession = sid => useSyncExternalStore(watch, () => (snap?.sid === sid ? snap : LOADING))
 
 /** The view open now, or null. For App: what a view changes outside React is not reactive. */

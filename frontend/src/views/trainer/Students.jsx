@@ -6,6 +6,7 @@ import { useUI } from '../../store/useUI.js'
 import { t, tn } from '../../lib/i18n.js'
 import { fmtDate, isoOf, todayISO } from '../../lib/format.js'
 import { LEVELS } from '../../lib/engagement.js'
+import { openedStudentFrom } from '../../lib/nav.js'
 import { roster } from '../../lib/roster.js'
 import { getEngagement, listStudents, newInvite, removeStudent, unlinkStudent } from '../../lib/trainer-api.js'
 import { confirmSheet } from '../../sheets.jsx'
@@ -72,6 +73,7 @@ export default function Students() {
     return next
   }, { replace: true })
   const chip = (key, value, on, label) => <button key={value} className={'chip nocap' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle(key, value)}>{label}</button>
+  const open = s => { openedStudentFrom(s.id, '/students' + (params.size ? '?' + params : '')); nav('/students/' + s.id) }
   const byId = new Map(linked.map(s => [s.id, s]))
   const shown = Array.isArray(list) ? list.map(s => byId.get(s.id) || s).filter(s =>
     (show === 'inactive' ? s.inactive : !s.inactive && (show !== 'active' || s.status === 'active')) && (!level || s.level === level)) : []
@@ -117,8 +119,9 @@ export default function Students() {
         : !!linked.length && <LoadFailed load={load} levels />}
       {!shown.length ? <div className="card muted">{t('No match')}</div> : <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('Students')}>
         {shown.map((s, i) => <li key={s.id} style={{ padding: '12px 14px', borderTop: i ? '1px solid var(--separator, rgba(128,128,128,.2))' : 'none' }}>
-          {/* An invited or linked student's name opens their page; the buttons below keep their own taps. */}
-          <div {...(s.status !== 'unlinked' ? tappable(() => nav('/students/' + s.id)) : {})}>
+          {/* The name opens the student's page, only the notes for one who left. An account that is gone took
+              those too. The buttons below keep their own taps. */}
+          <div {...(s.gone ? {} : tappable(() => open(s)))}>
             <div className="row between">
               <strong>{s.name}</strong>
               {s.level ? <LevelChip level={s.level} /> : <span className="small dim">{s.inactive && s.status === 'active' ? '' : STATUS[s.status]?.()}</span>}

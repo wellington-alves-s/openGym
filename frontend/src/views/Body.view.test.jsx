@@ -190,7 +190,7 @@ describe('Body with a view', () => {
     await settle()
     expect(page.querySelector('.sub').textContent).toBe('2 photos')
     expect(page.querySelector('input')).toBeNull()
-    expect(labels(page)).toEqual(['Body', 'Compare', ...PHOTOS.slice(1)])
+    expect(labels(page)).toEqual(['Compare', ...PHOTOS.slice(1)])
     click(page.querySelector('.wmedia-item'))
     expect(labels(topSheet())).toEqual(['Close'])
 
@@ -202,10 +202,7 @@ describe('Body with a view', () => {
     expect(compare.textContent).toContain('12 days apart')
     expect(labels(compare)).toEqual(['Close'])
     expect(net.apiBlob.mock.calls.every(([p]) => p.includes('/students/s1/'))).toBe(true)
-
-    expect(page.querySelector('[data-back]').getAttribute('data-back')).toBe('/students/s1/body')
-    click(button(page, 'Body'))
-    expect(where.pathname).toBe('/students/s1/body')
+    expect(page.querySelector('[data-back]')).toBeNull()   // the student's page has the arrow and the name
   })
 
   it('says what is not shared, and keeps the weight', () => {
@@ -222,7 +219,7 @@ describe('Body with a view', () => {
     }
     const gallery = render(<ProgressPhotos view={view} />)
     expect(gallery.textContent).toBe('Progress photos' + NOT_SHARED)
-    expect(labels(gallery)).toEqual(['Body'])
+    expect(labels(gallery)).toEqual([])
   })
 
   it('keeps apart what waits for the new consent text: profile, workout photos', () => {
@@ -259,7 +256,7 @@ describe('Body with a view', () => {
     gallery.querySelectorAll('.wmedia-item').forEach(click)
     gallery.draw(<ProgressPhotos view={open(none)} />)
     expect(gallery.querySelector('.wmedia-item')).toBeNull()
-    expect(labels(gallery)).toEqual(['Body'])
+    expect(labels(gallery)).toEqual([])
     expect(gallery.textContent).not.toContain('Pick two')
   })
 

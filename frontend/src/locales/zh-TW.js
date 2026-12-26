@@ -3210,4 +3210,6 @@ export default {
   'Includes photos and videos of workouts and exercises.': 'Includes photos and videos of workouts and exercises.',
   'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.',
   'WhatsApp for students': 'WhatsApp for students',
+  'Newcomer': 'Newcomer',
+  'This number cannot open WhatsApp. Include the country code.': 'This number cannot open WhatsApp. Include the country code.',
 }

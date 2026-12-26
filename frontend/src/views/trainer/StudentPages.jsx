@@ -7,6 +7,7 @@ import { todayISO, weekStartOf } from '../../lib/format.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { engagementOf } from '../../lib/engagement.js'
 import { engagementInput } from '../../lib/roster.js'
+import { studentBack } from '../../lib/nav.js'
 import { reloadStudentSession, useStudentSession } from '../../lib/student-session.js'
 import { whatsappLink } from '../../lib/whatsapp.js'
 import { Button, Segmented } from '../../components/ui.jsx'
@@ -30,18 +31,22 @@ export default function StudentPage({ tab = '', Screen }) {
   if (status === 'gone') return under ? null : <Navigate to="/students" replace />
 
   const base = '/students/' + sid
-  const gallery = tab === 'photos'   // has a back button of its own, to Body
-  const whatsapp = whatsappLink(student?.phone)
+  const gallery = tab === 'photos' && !!view   // one step deeper: its arrow goes to Body
+  const recordOnly = status === 'invited' || status === 'unlinked'   // nothing of the student to read
+  const wide = Screen && tab !== 'history' && !recordOnly   // as the screen below: History is a .narrow page itself
+  const back = gallery ? view.paths.body : studentBack(sid)
+  const backPath = back.split('?')[0]   // data-back is a bare path (App.jsx previewLoc)
+  const whatsapp = status !== 'unlinked' && whatsappLink(student?.phone)
   return <>
-    <div className="narrow">
+    <div className={wide ? undefined : 'narrow'}>
       <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
-        {!gallery && <button className="iconbtn" data-back="/students" onClick={() => nav('/students')} aria-label={t('Students')}><Icon name="chevronLeft" /></button>}
+        <button className="iconbtn" data-back={backPath} onClick={() => nav(back)} aria-label={gallery ? t('Body') : backPath === '/home' ? t('Home') : t('Students')}><Icon name="chevronLeft" /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{student?.name}</h2>
           <div className="row small dim" style={{ gap: 8 }}>
             {engagement && <LevelChip level={engagement.level} />}
             {view && tab && <span>{t('Read only')}</span>}
-            {status === 'invited' && STATUS.invited()}
+            {recordOnly && STATUS[status]()}
           </div>
         </div>
         {whatsapp && <Button size="sm" icon="chat" style={{ flex: 'none' }} onClick={() => openExternal(whatsapp)}>WhatsApp</Button>}
@@ -54,7 +59,7 @@ export default function StudentPage({ tab = '', Screen }) {
         <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load')}</div>
         <Button size="sm" icon="reset" onClick={reloadStudentSession}>{t('Try again')}</Button>
       </div>}
-      {(status === 'invited' || (view && !Screen)) && <StudentSummary key={sid} student={student} view={view} input={input} engagement={engagement} />}
+      {(recordOnly || (view && !Screen)) && <StudentSummary key={sid} student={student} view={view} input={input} engagement={engagement} />}
     </div>
     {view && Screen && <Screen key={sid} view={view} />}
   </>

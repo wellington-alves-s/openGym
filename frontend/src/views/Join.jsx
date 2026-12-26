@@ -84,7 +84,8 @@ export default function Join({ code }) {
 
   return <div className="narrow" style={{ paddingTop: 24 }}>
     <h3>{t('{0} will see your workouts', info.trainerName)}</h3>
-    <ShareChoices trainer={info.trainerName} consent={consent} onFlip={key => setConsent(c => ({ ...c, [key]: !c[key] }))} />
+    <ShareChoices trainer={info.trainerName} consent={consent} busy={busy}
+      onFlip={key => { if (!busy) setConsent(c => ({ ...c, [key]: !c[key] })) }} />
     <div style={{ height: 14 }} />
     {pwOn && passkeyOn && <>
       <Segmented options={[{ value: 'passkey', label: t('Passkey'), icon: 'fingerprint' }, { value: 'password', label: t('Password'), icon: 'key' }]}

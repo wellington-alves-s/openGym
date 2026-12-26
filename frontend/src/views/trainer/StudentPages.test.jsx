@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listStudents: vi.fn(), getStudentData: vi.fn(), getNotes: vi.fn(), saveNotes: vi.fn(), updateStudent: vi.fn(), unlinkStudent: vi.fn(),
-  getRx: vi.fn(), publishRx: vi.fn(),
+  getRx: vi.fn(), publishRx: vi.fn(), getEngagement: vi.fn(),
 }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...mocks }))
 vi.mock('../../lib/api.js', async load => ({ ...(await load()), api: vi.fn(async () => ({})), apiBlob: vi.fn(async () => { throw new Error('offline') }), beacon: vi.fn() }))
@@ -46,6 +46,7 @@ const answer = (who = 'Bia') => ({ data: student(who), shares: { measures: true,
   versions: [{ v: 1, at: at('2026-06-01'), start: null, phases: [{ weeks: 0, days: [0, 1, 3, 5] }] }] })
 const bia = { id: 'b', name: 'Bia', status: 'active', phone: '11 98765-4321', inactive: false, created: at('2026-06-01'), linkedAt: at('2026-06-01') }
 const caio = { ...bia, id: 'c', name: 'Caio', phone: null }
+const dora = { ...bia, id: 'd', name: 'Dora', status: 'unlinked' }
 const ana = { id: 'a', name: 'Ana', status: 'invited', phone: null, inactive: false, created: at('2026-09-01'), linkedAt: null }
 const rx = { _rev: 4, current: 1, versions: [{ v: 1, at: at('2026-06-01'), note: '' }],
   draft: { updated: 1, program: { start: null, phases: [{ id: 'p1', name: '', weeks: 0, bundle: { opengym_plan: 1, unit: 'kg', week: {}, customEx: [], routines: [{ id: 'r', name: 'Push', ex: [{ id: LIFT }] }] } }] } } }
@@ -91,6 +92,7 @@ beforeEach(() => {
   mocks.unlinkStudent.mockResolvedValue({ ok: true })
   mocks.getRx.mockResolvedValue({ rx })
   mocks.publishRx.mockResolvedValue({ rx, v: 2 })
+  mocks.getEngagement.mockResolvedValue({ students: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -175,6 +177,101 @@ describe('the tabs', () => {
     await until(() => text().includes('Progress photos'))
     expect(page().querySelector('h2').textContent).toBe('Bia')
     expect([...page().querySelectorAll('[data-back]')].map(b => b.getAttribute('data-back'))).toEqual(['/students/b/body'])
+    expect(page().querySelectorAll('h1, .hdr')).toHaveLength(0)
+    await press('Body')
+    expect(path()).toBe('/students/b/body')
+  })
+
+  it('the gallery has a way back to the list while it has nothing to show', async () => {
+    const back = () => [...page().querySelectorAll('[data-back]')].map(b => b.getAttribute('data-back'))
+    let fail
+    mocks.getStudentData.mockImplementationOnce(() => new Promise((_, no) => { fail = no }))
+    await start('/students/b/photos')
+    expect(back()).toEqual(['/students'])
+    await act(async () => fail(new Error('offline'))); await settle()
+    expect(page().querySelector('[role="alert"]')).not.toBeNull()
+    expect(back()).toEqual(['/students'])
+    await go('/students/a/photos')
+    await until(notes)
+    expect(back()).toEqual(['/students'])
+  })
+
+  it('the header is as wide as the screen under it', async () => {
+    await start('/students/b')
+    await until(() => card('Training'))
+    const narrow = () => !!page().querySelector('h2').closest('.narrow')
+    expect(narrow()).toBe(true)
+    await press('Body')
+    expect(narrow()).toBe(false)
+    await press('History')
+    expect(narrow()).toBe(true)
+  })
+})
+
+describe('the back arrow', () => {
+  const arrow = () => page().querySelector('[data-back]')
+  const row = name => [...page().querySelectorAll('[role="button"]')].find(r => r.textContent.includes(name))
+  const open = async name => { await until(() => row(name)); await act(async () => row(name).click()); await until(() => card('Training')) }
+  const engaged = { students: [{ id: 'b', linkedAt: at('2026-06-01'), trained: [{ d: '2026-08-30', start: null, end: null }], versions: [], messages: [] }] }
+
+  it('goes back to Home, after other tabs and the gallery too', async () => {
+    mocks.getEngagement.mockResolvedValue(engaged)
+    await start('/home')
+    await open('Bia')
+    expect(arrow().getAttribute('data-back')).toBe('/home')
+    await press('Body')
+    await go('/students/b/photos')
+    await press('Body')
+    expect([arrow().getAttribute('data-back'), arrow().getAttribute('aria-label')]).toEqual(['/home', 'Home'])
+    await act(async () => arrow().click()); await settle()
+    expect(path()).toBe('/home')
+  })
+
+  it('goes back to the list as it was filtered; the page under a swipe is the list', async () => {
+    mocks.getEngagement.mockResolvedValue(engaged)
+    await start('/students?show=active')
+    await open('Bia')
+    // A bare path: App draws the page under the swipe from it.
+    expect(arrow().getAttribute('data-back')).toBe('/students')
+    await act(async () => { window.dispatchEvent(new CustomEvent(BACK_PREVIEW_EVENT, { detail: { path: '/students' } })) }); await settle()
+    expect(host.querySelector('.page.under').textContent).toContain('New student')
+    expect(path()).toBe('/students/b')
+    await act(async () => arrow().click()); await settle()
+    expect(path()).toBe('/students?show=active')
+  })
+
+  it('goes to the list from a direct address, whoever was opened before', async () => {
+    mocks.getEngagement.mockResolvedValue(engaged)
+    await start('/home')
+    await open('Bia')
+    await go('/students/c')
+    expect(arrow().getAttribute('data-back')).toBe('/students')
+  })
+})
+
+describe('an unlinked student', () => {
+  beforeEach(() => mocks.listStudents.mockResolvedValue([ana, bia, dora]))
+
+  it.each(['/students/d', '/students/d/body', '/students/d/photos'])('%s has the name, the status and the notes, and asks for nothing else', async to => {
+    await start(to)
+    await until(notes)
+    expect(page().querySelector('h2').textContent).toBe('Dora')
+    expect(text()).toContain('Unlinked')
+    expect(notes().value).toBe('bad knee')
+    expect([...page().querySelectorAll('.card h2')].map(e => e.textContent)).toEqual(['Private notes'])
+    expect([...page().querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Students'])
+    expect(text()).not.toContain('not joined')
+    expect(mocks.getStudentData).not.toHaveBeenCalled()
+    expect(mocks.getRx).not.toHaveBeenCalled()
+    type(notes(), 'came back?'); await blur(notes())
+    expect(mocks.saveNotes.mock.calls).toEqual([['d', 'came back?', 2]])
+  })
+
+  it('whose account is gone has no page', async () => {
+    mocks.listStudents.mockResolvedValue([{ ...dora, gone: true }])
+    await start('/students/d')
+    await until(() => path() === '/students')
+    expect(mocks.getNotes).not.toHaveBeenCalled()
   })
 })
 

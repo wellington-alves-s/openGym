@@ -1,5 +1,6 @@
 // The first tab of a student's page (spec section 8): the week, the last workout, the messages, the
 // private notes, the plan and the options. An invited student has no `view`: the notes and the phone.
+// One who left has only the notes.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
@@ -71,7 +72,7 @@ function PrivateNotes({ sid }) {
     <h2>{t('Private notes')}</h2>
     <div className="small muted" style={{ marginBottom: 8 }}>{t('Only you can see these.')}</div>
     {n?.status === 'failed' ? problem(t('Could not load'), openNotes)
-      : n && n.status !== 'loading' && <TextArea rows={4} maxLength={NOTES_MAX} aria-label={t('Private notes')} value={n.text}
+      : n && n.status !== 'loading' && <TextArea style={{ background: 'var(--surface-2)' }} rows={4} maxLength={NOTES_MAX} aria-label={t('Private notes')} value={n.text}
         onChange={e => typeNotes(sid, e.target.value)} onBlur={() => flushNotes(sid)} />}
     {n?.status === 'unsaved' && problem(t('Could not save. Try again.'), flushNotes)}
   </div>
@@ -98,7 +99,7 @@ function Options({ student }) {
   return <div className="card">
     <h2>{t('Options')}</h2>
     <form className="row" noValidate onSubmit={e => { e.preventDefault(); save({ phone: phone.trim() }) }}>
-      <input className="input" style={{ flex: 1, minWidth: 0 }} type="tel" name="tel" autoComplete="off" inputMode="tel" placeholder={t('Phone (optional)')}
+      <input className="input" style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)' }} type="tel" name="tel" autoComplete="off" inputMode="tel" placeholder={t('Phone (optional)')}
         aria-label={t('Phone (optional)')} maxLength={30} value={phone} onChange={e => setPhone(e.target.value)} />
       <Button size="sm" style={{ flex: 'none' }} type="submit" aria-disabled={busy}>{t('Save')}</Button>
     </form>
@@ -111,6 +112,7 @@ function Options({ student }) {
 }
 
 export default function StudentSummary({ student, view, input, engagement }) {
+  if (student.status === 'unlinked') return <PrivateNotes sid={student.id} />
   if (!view) return <><StudentDetail student={student} /><Options student={student} /><PrivateNotes sid={student.id} /></>
   return <>
     <Week input={input} engagement={engagement} />

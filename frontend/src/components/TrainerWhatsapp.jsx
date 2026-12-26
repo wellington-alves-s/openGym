@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { getTrainerProfile, saveTrainerProfile } from '../lib/trainer-api.js'
+import { whatsappLink } from '../lib/whatsapp.js'
 import { Button } from './ui.jsx'
 
 export default function TrainerWhatsapp() {
@@ -22,8 +23,9 @@ export default function TrainerWhatsapp() {
     if (inFlight.current) return
     inFlight.current = true; setBusy(true)
     try {
-      await saveTrainerProfile({ whatsapp: phone.trim() })
-      useUI.getState().toast(t('Saved'))
+      const whatsapp = phone.trim()
+      await saveTrainerProfile({ whatsapp })
+      useUI.getState().toast(whatsapp && !whatsappLink(whatsapp) ? t('This number cannot open WhatsApp. Include the country code.') : t('Saved'))
     } catch (err) { useUI.getState().toast(err?.data?.error || err?.message || t('Could not save. Try again.')) } finally { inFlight.current = false; setBusy(false) }
   }
   return <div className="card">
@@ -35,7 +37,7 @@ export default function TrainerWhatsapp() {
     </div>}
     {state === 'ready' && <>
       <form className="row" noValidate onSubmit={save}>
-        <input className="input" style={{ flex: 1, minWidth: 0 }} type="tel" name="tel" autoComplete="tel" inputMode="tel"
+        <input className="input" style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)' }} type="tel" name="tel" autoComplete="tel" inputMode="tel"
           aria-label={t('WhatsApp for students')} maxLength={30} value={phone} onChange={e => setPhone(e.target.value)} />
         <Button size="sm" style={{ flex: 'none' }} type="submit" aria-disabled={busy}>{t('Save')}</Button>
       </form>

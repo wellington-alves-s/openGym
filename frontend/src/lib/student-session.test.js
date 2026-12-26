@@ -108,7 +108,7 @@ describe('the session of a student', () => {
     expect(api.getStudentData).not.toHaveBeenCalled()
   })
 
-  it.each([[[]], [[rec('a', { status: 'unlinked' })]]])('is gone without a linked record, and asks for no data', async list => {
+  it.each([[[]], [[rec('a', { status: 'unlinked', gone: true })]]])('is gone without a record, or with one whose account was deleted, and asks for no data', async list => {
     api.listStudents.mockResolvedValue(list)
     await go('/students/a')
     expect(now('a').status).toBe('gone')
@@ -120,6 +120,18 @@ describe('the session of a student', () => {
     await go('/students/a')
     expect(now('a')).toMatchObject({ status: 'invited', student: { name: 'Name a' }, view: null })
     expect(api.getStudentData).not.toHaveBeenCalled()
+  })
+
+  it('is unlinked, without asking for data, also when a reload finds it out', async () => {
+    api.listStudents.mockResolvedValueOnce([rec('a', { status: 'unlinked' })])
+    await go('/students/a')
+    expect(now('a')).toMatchObject({ status: 'unlinked', student: { name: 'Name a' }, view: null })
+    expect(api.getStudentData).not.toHaveBeenCalled()
+    await go('/students'); await go('/students/a')
+    expect(now('a').status).toBe('ready')
+    api.listStudents.mockResolvedValueOnce([rec('a', { status: 'unlinked' })])
+    act(() => reloadStudentSession()); await settle()
+    expect([now('a').status, now('a').student.status, now('a').view, guests(), studentViewOpen()]).toEqual(['unlinked', 'unlinked', null, [], false])
   })
 
   it('a 404 for the data is gone; any other failure can be tried again', async () => {

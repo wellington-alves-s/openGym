@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../../lib/program.js'
-import { todayISO } from '../../lib/format.js'
+import { fmtDate, todayISO } from '../../lib/format.js'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import TrainerHome from './TrainerHome.jsx'
@@ -93,6 +93,13 @@ describe("the trainer's home", () => {
     expect(host.textContent).not.toContain('Hidden')
     act(() => rows('Messages this week')[1].click())
     expect(where()).toBe('/students/Steady')
+  })
+
+  it('a message on a workout with no date has the local day of its start', async () => {
+    const start = new Date(ago(2) + 'T23:30:00').getTime()
+    person('Late', [2], { messages: [{ ...message('Trained late', 0), d: null, start }] }); answer()
+    await mount()
+    expect(rows('Messages this week').find(r => r.textContent.includes('Trained late')).textContent).toContain(fmtDate(ago(2), true))
   })
 
   it('keeps nothing of the students in the store or on the device', async () => {

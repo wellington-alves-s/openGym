@@ -12,7 +12,7 @@ export default {
   'On': 'Sim',
   'Off': 'Não',
   'Skip': 'Saltar',
-  'New': 'Novo',
+  'New': 'Nova',
   'Log': 'Registar',
   'Goal': 'Meta',
   'Plan': 'Plano',
@@ -3217,4 +3217,6 @@ export default {
   'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
   'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'O que partilhas mudou. O sexo, a data de nascimento, a altura e as fotos de treinos e exercícios só são enviados depois de confirmares.',
   'WhatsApp for students': 'WhatsApp para alunos',
+  'Newcomer': 'Novo',
+  'This number cannot open WhatsApp. Include the country code.': 'Este número não abre o WhatsApp. Inclui o indicativo do país.',
 }

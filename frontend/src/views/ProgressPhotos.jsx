@@ -292,17 +292,20 @@ export default function ProgressPhotos({ view }) {
     cancelCompare()
     if (a && b) openProgressCompare(a, b)
   }
-  const home = view ? view.paths.body : '/body'
   const withheld = !!view && photosWithheld(view, photos)
 
+  const count = !withheld && <div className={'sub' + (view ? ' small dim' : '')}>{tn('{0} photo', '{0} photos', photos.length)}</div>
+  const compare = photos.length >= 2 && (comparing
+    ? <Button size="sm" variant="ghost" onClick={cancelCompare}>{t('Cancel')}</Button>
+    : <Button size="sm" variant="tinted" onClick={() => setComparing(true)}>{t('Compare')}</Button>)
+
   return <>
-    <div className="hdr"><button className="iconbtn" data-back={home} onClick={() => nav(home)} aria-label={t('Body')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('Progress photos')}</h1>
-        {!withheld && <div className="sub">{tn('{0} photo', '{0} photos', photos.length)}</div>}</div>
-      {photos.length >= 2 && (comparing
-        ? <Button size="sm" variant="ghost" onClick={cancelCompare}>{t('Cancel')}</Button>
-        : <Button size="sm" variant="tinted" onClick={() => setComparing(true)}>{t('Compare')}</Button>)}
-    </div>
+    {/* A student's page has its own header, with the name and the way back (views/trainer/StudentPages.jsx). */}
+    {view ? <div className="row between" style={{ marginBottom: 16 }}>
+      <div style={{ minWidth: 0 }}><h3 style={{ margin: 0 }}>{t('Progress photos')}</h3>{count}</div>{compare}
+    </div> : <div className="hdr"><button className="iconbtn" data-back="/body" onClick={() => nav('/body')} aria-label={t('Body')}><Icon name="chevronLeft" /></button>
+      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('Progress photos')}</h1>{count}</div>{compare}
+    </div>}
 
     {!view && <AddPhotos hidden={comparing} />}
 

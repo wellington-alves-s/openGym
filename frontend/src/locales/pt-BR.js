@@ -2293,7 +2293,6 @@ export const PT_BR_OVERRIDES = {
   'Reactivate': 'Reativar',
   'Include the country code, e.g. +55.': 'Inclua o código do país, ex. +55.',
   'These notes changed on another device. The newer text is shown.': 'Estas anotações mudaram em outro aparelho. O texto mais novo está aqui.',
-  'New': 'Novo',
   'Needs attention': 'Precisa de atenção',
   'Messages this week': 'Recados da semana',
   'Inactive': 'Inativos',
@@ -2304,6 +2303,8 @@ export const PT_BR_OVERRIDES = {
   'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
   'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'O que você compartilha mudou. Sexo, data de nascimento, altura e as fotos de treinos e exercícios só são enviados depois que você confirmar.',
   'WhatsApp for students': 'WhatsApp para alunos',
+  'Newcomer': 'Novo',
+  'This number cannot open WhatsApp. Include the country code.': 'Este número não abre o WhatsApp. Inclua o código do país.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

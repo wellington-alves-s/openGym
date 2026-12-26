@@ -42,6 +42,7 @@ vi.mock('../lib/trainer-api.js', () => ({
 vi.mock('../sheets.jsx', () => ({ askAddDeviceData: vi.fn() }))
 
 const fail = (status, data) => Object.assign(new Error(data?.error || 'HTTP ' + status), { status, data })
+const fail500 = () => fail(500, { error: 'down' })
 const mounted = []
 function mount(el) {
   const host = document.createElement('div')
@@ -108,6 +109,22 @@ describe('Join', () => {
     expect(mocks.joinWithPassword).toHaveBeenCalledWith('AAAA-BBBB-CCCC', {
       name: 'Bob', password: 'correct horse battery', consent: { measures: true, photos: false, diet: false, text: 2 } })
     expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
+  })
+
+  it('a switch does not move while the account is being made, and does again after a failure', async () => {
+    let fail
+    mocks.joinWithPassword.mockImplementationOnce(() => new Promise((_, no) => { fail = no }))
+    const page = await open()
+    fillPassword(page)
+    await submit(page)
+    const photos = () => sw(page, 'Progress photos')
+    expect(photos().getAttribute('aria-disabled')).toBe('true')
+    act(() => photos().click())
+    expect(photos().getAttribute('aria-checked')).toBe('false')
+    await act(async () => fail(fail500())); await settle()
+    act(() => photos().click())
+    expect(photos().getAttribute('aria-checked')).toBe('true')
+    expect(photos().getAttribute('aria-disabled')).toBe('false')
   })
 
   it('a wrong, used or expired code is one message and no form', async () => {

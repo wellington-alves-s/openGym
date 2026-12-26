@@ -7,7 +7,7 @@ const LEVEL = {
   returned: { label: () => t('Back again'), color: 'var(--teal)' },
   wavering: { label: () => t('Wavering'), color: 'var(--yellow)' },
   engaged: { label: () => t('Engaged'), color: 'var(--acc)' },
-  new: { label: () => t('New') },
+  new: { label: () => t('Newcomer') },
   noplan: { label: () => t('No plan') },
 }
 export const levelLabel = level => LEVEL[level]?.label() || ''

@@ -3,6 +3,8 @@
 import { useNavigate } from 'react-router-dom'
 import { t } from '../../lib/i18n.js'
 import { fmtDate } from '../../lib/format.js'
+import { workoutDay } from '../../lib/history.js'
+import { openedStudentFrom } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -17,7 +19,8 @@ export default function TrainerHome() {
   const students = linked.filter(s => !s.inactive)
   const attention = students.filter(s => s.level === 'lapsed' || s.level === 'risk').sort((a, b) => b.stopped - a.stopped)
   const messages = students.flatMap(s => s.messages.map(m => ({ ...m, student: s }))).sort((a, b) => b.at - a.at)
-  const row = (key, student, children) => <div key={key} className="row" style={{ padding: '8px 0' }} {...tappable(() => nav('/students/' + student.id))}>
+  const open = sid => { openedStudentFrom(sid, '/home'); nav('/students/' + sid) }
+  const row = (key, student, children) => <div key={key} className="row" style={{ padding: '8px 0' }} {...tappable(() => open(student.id))}>
     <div style={{ flex: 1, minWidth: 0 }}>
       <strong style={{ overflowWrap: 'anywhere' }}>{student.name}</strong>
       {children}
@@ -51,7 +54,7 @@ export default function TrainerHome() {
           <h2>{t('Messages this week')}</h2>
           {messages.map((m, i) => row(i, m.student, <>
             <div style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.text}</div>
-            <div className="small dim">{fmtDate(m.d, true)}</div>
+            <div className="small dim">{fmtDate(workoutDay(m), true)}</div>
           </>))}
         </div>}
       </>}

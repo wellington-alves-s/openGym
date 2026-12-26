@@ -80,11 +80,20 @@ describe('WhatsApp for students', () => {
     expect(mocks.toast).toHaveBeenCalledWith('Saved')
   })
 
+  it('a number that opens no WhatsApp is saved, and says so', async () => {
+    await open()
+    type('91234-5678')
+    await save()
+    expect(mocks.saveTrainerProfile).toHaveBeenCalledWith({ whatsapp: '91234-5678' })
+    expect(mocks.toast.mock.calls).toEqual([['This number cannot open WhatsApp. Include the country code.']])
+  })
+
   it('an emptied field is saved as empty, which takes the number away', async () => {
     await open()
     type('')
     await save()
     expect(mocks.saveTrainerProfile).toHaveBeenCalledWith({ whatsapp: '' })
+    expect(mocks.toast.mock.calls).toEqual([['Saved']])
   })
 
   it('a refused save says so and keeps what was typed', async () => {
