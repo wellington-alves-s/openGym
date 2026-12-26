@@ -76,14 +76,14 @@ diante; o `day` sai dela. Plano `once` apenas preenche uma fatura avulsa.
 
 **Fatura:** `id` (20 letras e números), `code` (o do link, 128 bits aleatórios), `amount`, `due`
 (`AAAA-MM-DD`), `description` (até 100), `planId`, `status`, e as datas `created`, `reported`, `paid`
-(`AAAA-MM-DD`), `cancelled`; `method` (`pix`, `cash`, `other`) quando paga. O código fica legível para o
+(`AAAA-MM-DD`), `cancelled`; `method` (`pix`, `cash`, `other`) quando paga; e `notified`, com os avisos já enviados. O código fica legível para o
 mesmo link poder ser reenviado.
 
 `status`: `open`, `review` (o aluno disse que pagou), `paid`, `cancelled`. **Vencida não é gravada:** é
 `open` com `due` anterior a hoje.
 
-"Hoje" é sempre a data no fuso `tz`, que o app do personal envia ao salvar os ajustes (UTC enquanto não
-houver).
+"Hoje" é sempre a data no fuso `tz`, que o app do personal envia em toda gravação financeira (ajustes,
+plano, fatura, assinatura), para quem cobra sem configurar o Pix não ficar em UTC.
 
 ## 7. Estados
 
@@ -215,17 +215,25 @@ Por Web Push, para quem ativou notificações, em inglês e pt-BR como os demais
 - Aluno: fatura nova; no dia do vencimento a partir das 9h (fuso `tz`), se ainda `open`.
 - Personal: "{nome} disse que pagou".
 
-Cada aviso sai uma vez. Falha de envio não muda a fatura.
+Cada aviso sai uma vez, mesmo com o servidor reiniciado (marca em `notified`). Falha de envio não muda a
+fatura.
 
 ## 14. Bloqueio
 
 Desligado por padrão, ligado aluno a aluno. Entra em vigor quando há fatura `open` vencida há mais de
 `blockDays` (padrão 7, de 1 a 90).
 
-Enquanto vale, as rotas de ficha do aluno entregam **a última versão publicada antes de o bloqueio
-começar**. O app do aluno não muda: a ficha que ele tem continua, a virada de mês continua, e um aparelho
-novo recebe essa mesma versão. Se não havia ficha publicada antes, continua sem ficha. Se o limite de
-versões já descartou a antiga, vai a mais antiga guardada.
+Enquanto vale, as rotas de ficha do aluno entregam a **versão congelada**: a que estava publicada no
+momento em que o bloqueio entrou em vigor, guardada no arquivo financeiro (`block.frozen`; vazia se não
+havia nenhuma, e o aluno continua sem ficha). Quando o bloqueio termina, a marca é apagada; se voltar,
+congela de novo na versão daquele momento. Assim o aluno **nunca recebe uma versão anterior à que já pode
+ter baixado**, nem quando o "Não recebi" desfaz um "Já paguei", nem quando o personal liga o bloqueio de
+quem já está muito atrasado.
+
+O bloqueio é avaliado na verificação de hora em hora e ao subir o servidor, em cada ação financeira, nas
+rotas de ficha do aluno e ao publicar ou restaurar uma ficha, **antes** de a versão atual mudar. O limite
+de versões guardadas nunca descarta a congelada. O app do aluno não muda: a ficha que ele tem continua, a
+virada de mês continua, e um aparelho novo recebe essa mesma versão.
 
 Nada mais é afetado: treinar, registrar, sincronizar, ver histórico e o recado ao personal seguem iguais.
 "Já paguei", confirmar, marcar como paga ou cancelar encerra o bloqueio na hora. A tela de publicar do
@@ -237,10 +245,13 @@ personal toca em "Não recebi".
 ## 15. Exclusões
 
 - **Aluno exclui a conta:** as faturas ficam com o personal (nome do cadastro, valores, datas,
-  descrição), a assinatura termina e os links continuam valendo. É o controle financeiro do personal;
+  descrição), a assinatura termina e os links continuam valendo. O aviso de exclusão do aluno passa a dizer
+  isso, e o personal continua abrindo o Financeiro desse cadastro para confirmar ou cancelar o que ficou
+  (as anotações seguem recusadas, como hoje). É o controle financeiro do personal;
   quanto tempo guardar é decisão dele (isto não é orientação jurídica nem fiscal).
-- **Personal remove um cadastro:** com alguma fatura paga, o servidor recusa e sugere inativar. Sem
-  nenhuma, o arquivo financeiro vai junto.
+- **Personal remove um cadastro:** só se não houver fatura ou se todas estiverem canceladas; aí o arquivo
+  financeiro vai junto. Com alguma aberta, a confirmar ou paga, o servidor recusa e sugere cancelar ou
+  inativar.
 - **Personal exclui a própria conta:** as faturas vão junto, e o aviso de exclusão passa a dizer isso.
 
 ## 16. Restrições
@@ -265,7 +276,9 @@ personal toca em "Não recebi".
 - Totais do painel e situação do aluno (funções puras), incluindo a virada de mês.
 - Permissões: outro personal, aluno em outro aluno, administrador, modo desligado; link cancelado e
   código errado respondem igual; limite de tentativas.
-- Bloqueio: antes e depois do prazo, versão entregue, sem versão anterior, fim do bloqueio.
+- Bloqueio: antes e depois do prazo, versão congelada, sem versão publicada, fim do bloqueio; "Já paguei",
+  baixar a versão nova e "Não recebi" não volta a ficha; ligar o bloqueio em quem já está muito atrasado
+  também não; publicar e restaurar durante o bloqueio.
 - Arquivo ilegível: a rota falha e nada é sobrescrito.
 - Exclusões da secção 15.
 - Telas: painel, página de pagamento em cada situação, aviso no Início, link no app pareado.
