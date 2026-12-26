@@ -75,7 +75,6 @@ export function detachTrainer(ctx, trainerId) {
 }
 
 const NOT_FOUND = { error: 'not found' };   // the dispatcher's own, so a refusal looks like no route
-const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone || null, created: r.created, linkedAt: r.linkedAt || null, inactive: r.inactive === true });
 
 // What a trainer lets a student share; workouts always, the rest by the student's consent.
 const SHARES = ['workouts', 'measures', 'photos', 'diet'];
@@ -98,6 +97,9 @@ export function trainerRoutes({
   readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile
 }) {
   const ctx = { db, DATA, saveDb };
+  // Joined once, and the account has been deleted since: the notes went with it and none are taken.
+  const accountGone = r => !!r.linkedAt && !db.users.some(u => u.id === r.id);
+  const view = r => ({ id: r.id, name: r.name, status: r.status, phone: r.phone || null, created: r.created, linkedAt: r.linkedAt || null, inactive: r.inactive === true, ...(accountGone(r) ? { gone: true } : {}) });
   // readSession hands back the live db.users record, so the role checks see the current one.
   const trainerGuard = (req, res) => {
     const user = readSession(req);
@@ -164,6 +166,12 @@ export function trainerRoutes({
     const trainer = trainerGuard(req, res); if (!trainer) return null;
     const rec = studentGuard(req, res, trainer, req.studentId, ownFolder); if (!rec) return null;
     return { trainer, rec };
+  };
+  // The notes work on any record, unless its account was deleted.
+  const notesGuard = (req, res) => {
+    const g = trainerAndStudent(req, res); if (!g) return null;
+    if (accountGone(g.rec)) { json(res, 404, NOT_FOUND); return null; }
+    return g;
   };
   // The prescription routes work on a student who has joined, and on nobody else.
   const rxGuard = (req, res) => {
@@ -362,14 +370,14 @@ export function trainerRoutes({
 
     // Private to the trainer: no student, admin or export route reads these.
     'GET /api/trainer/students/{id}/notes': async (req, res) => {
-      const g = trainerAndStudent(req, res); if (!g) return;
+      const g = notesGuard(req, res); if (!g) return;
       const { text: notes, _rev } = readNotes(DATA, g.trainer.id, g.rec.id);
       json(res, 200, { text: notes, _rev });
     },
 
     'PUT /api/trainer/students/{id}/notes': async (req, res) => {
       const body = await readBody(req);
-      const g = trainerAndStudent(req, res); if (!g) return;
+      const g = notesGuard(req, res); if (!g) return;
       if (!Number.isInteger(body._rev)) return json(res, 400, { error: '_rev must be a whole number', code: 'bad-rev' });
       if (typeof body.text !== 'string') return json(res, 400, { error: 'text must be text', code: 'bad-notes' });
       const cur = readNotes(DATA, g.trainer.id, g.rec.id);

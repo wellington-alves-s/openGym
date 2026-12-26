@@ -92,7 +92,8 @@ const MEASURES = {
   customMeasurements: list(record(keys('id name enabled unit'))),
   measurementEnabled: value,
 };
-const PROFILE = keys('sex birthDate heightCm');
+// body, the figure of the muscle map, says the sex too.
+const PROFILE = keys('sex birthDate heightCm body');
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const day = v => (typeof v === 'string' || (Array.isArray(v) && v.every(x => typeof x === 'string')) ? value(v) : undefined);
@@ -105,7 +106,7 @@ const dayPhotos = v => (!isObj(v) ? undefined : Object.fromEntries(Object.entrie
 })));
 
 const STATE = {
-  ...keys('unit speedUnit oneRmFormula volumeWarmups effort showRir weekStart wdec body targetW scheduleMode'),
+  ...keys('unit speedUnit oneRmFormula volumeWarmups effort showRir weekStart wdec targetW scheduleMode'),
   rateGoal: record(keys('dir by lo hi')),
   bodyweight: list(record(keys(`d w t ${UNIT}`))),
   routines: list(record(ROUTINE)),
@@ -123,9 +124,17 @@ const STATE = {
 // A time as the app stores it (a number, or digits in old records), else null.
 const ms = v => ((typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : null);
 
-// `d`, else the date of `start`, else nothing.
+// `d` when it is a real date (2026-02-31 rolls over, so it differs), else null.
+function dateOf(w) {
+  const d = typeof w.d === 'string' && ISO.test(w.d) ? new Date(w.d + 'T00:00:00Z') : null;
+  return d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === w.d ? w.d : null;
+}
+
+// `d`, else the UTC date of `start`, else nothing. Only for choosing and sorting here: what is sent is
+// dateOf, so that the app works out the local day of `start` itself.
 function dayOf(w) {
-  if (typeof w.d === 'string' && ISO.test(w.d)) return w.d;
+  const d = dateOf(w);
+  if (d) return d;
   const start = new Date(ms(w.start) ?? NaN);
   return Number.isNaN(start.getTime()) ? null : start.toISOString().slice(0, 10);
 }
@@ -163,14 +172,15 @@ export function projectState(state, shares, linkedDay) {
 /** Every media hash of a projection, posters included: the files the trainer may ask for. */
 export const projectionHashes = data => referencedHashes(data);
 
-/** `[{ d, start, end }]`: the workouts from `sinceDay` on, plus the latest one before it. */
+/** `[{ d, start, end }]`: the workouts from `sinceDay` on, plus the latest one before it. `d` is null
+    for one with no date of its own. */
 export function trainingDigest(state, sinceDay) {
   const all = workoutsOf(state)
-    .map(w => ({ d: dayOf(w), start: ms(w.start), end: ms(w.end) }))
-    .filter(w => w.d)
-    .sort((a, b) => a.d.localeCompare(b.d) || a.start - b.start);
-  const first = all.findIndex(w => w.d >= sinceDay);
-  return all.slice(Math.max(0, (first < 0 ? all.length : first) - 1));
+    .map(w => ({ day: dayOf(w), row: { d: dateOf(w), start: ms(w.start), end: ms(w.end) } }))
+    .filter(w => w.day)
+    .sort((a, b) => a.day.localeCompare(b.day) || a.row.start - b.row.start);
+  const first = all.findIndex(w => w.day >= sinceDay);
+  return all.slice(Math.max(0, (first < 0 ? all.length : first) - 1)).map(w => w.row);
 }
 
 /** The messages written since `sinceMs` on workouts since the link, newest first. */
@@ -179,6 +189,6 @@ export function messagesOf(state, linkedDay, sinceMs) {
     const { text, at } = isObj(w.toTrainer) ? w.toTrainer : {};
     if (!sinceLink(w, linkedDay) || typeof text !== 'string' || !text.trim() || typeof at !== 'number' || !(at >= sinceMs)) return [];
     const str = v => (typeof v === 'string' ? v : null);
-    return [{ workoutId: str(w.id), d: dayOf(w), start: ms(w.start), name: str(w.name), text, at }];
+    return [{ workoutId: str(w.id), d: dateOf(w), start: ms(w.start), name: str(w.name), text, at }];
   }).sort((a, b) => b.at - a.at);
 }

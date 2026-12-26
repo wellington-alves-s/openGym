@@ -89,6 +89,25 @@ test('notes: deleting a student account removes them everywhere, linked or unlin
   }
 });
 
+test('notes: once the account is gone nobody reads or writes them, and the list says so', async t => {
+  const linked = (id, status, linkedAt) => ({ [`trainers/coachAAA/students/${id}.json`]: JSON.stringify({ id, name: id, status, created: 1, linkedAt, _rev: 1 }) });
+  const s = await startServer(t, { ...ON, files: { ...FILES, ...linked('stud0001', 'active', 2), ...linked('gone0001', 'unlinked', 2), ...linked('never001', 'unlinked') } });
+  const row = async id => (await s.call('/api/trainer/students', { as: 'coachAAA' })).body.students.find(x => x.id === id);
+  assert.equal((await save(s, { text: 'kept', _rev: 1 }, 'gone0001')).status, 200, 'unlinked, the account still there');
+  assert.equal((await save(s, { text: 'x', _rev: 0 })).status, 200);
+  for (const id of ['stud0001', 'gone0001']) {
+    assert.equal('gone' in await row(id), false);
+    assert.equal((await s.call('/api/admin/user/delete', { method: 'POST', as: 'owner001', body: { id } })).status, 200);
+    const got = await read(s, id), put = await save(s, { text: 'written back', _rev: 0 }, id);
+    assert.deepEqual([got.status, got.body, put.status, put.body], [404, NOT_FOUND, 404, NOT_FOUND], id);
+    assert.equal(fs.existsSync(notesPath(s, 'coachAAA', id)), false, id);
+    assert.equal((await row(id)).gone, true);
+  }
+  // Never had an account: the notes from before the invite are still the trainer's.
+  assert.equal((await save(s, { text: 'x', _rev: 0 }, 'never001')).status, 200);
+  assert.equal('gone' in await row('never001'), false);
+});
+
 test('notes: deleting a student account removes them with TRAINER_MODE off too', async t => {
   const s = await startServer(t, { ...ON, env: {} });
   assert.equal(fs.existsSync(notesPath(s, 'coachBBB', 'stud0001')), true);

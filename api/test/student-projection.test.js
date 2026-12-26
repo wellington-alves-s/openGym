@@ -124,7 +124,7 @@ test('each group leaves only with its consent', () => {
     const out = projectState(fixture(), { measures, photos, extras }, LINKED);
     const why = JSON.stringify({ measures, photos, extras });
     for (const k of ['measurements', 'customMeasurements', 'measurementEnabled']) assert.equal(k in out, measures, `${k} ${why}`);
-    for (const k of ['sex', 'birthDate', 'heightCm']) assert.equal(k in out, measures && extras, `${k} ${why}`);
+    for (const k of ['sex', 'birthDate', 'heightCm', 'body']) assert.equal(k in out, measures && extras, `${k} ${why}`);
     assert.equal('dayPhotos' in out, photos, why);
     assert.equal('media' in out.workouts[0], photos && extras, why);
     assert.equal('media' in out.customEx[0], photos && extras, why);
@@ -202,6 +202,18 @@ test('trainingDigest keeps the latest workout before the window', () => {
   assert.equal(trainingDigest(state, '2025-01-01').length, 4);
   assert.deepEqual(trainingDigest(null, '2026-03-01'), []);
   assert.deepEqual(trainingDigest({ workouts: [{ d: '2026-03-02', start: { hr: 1 } }] }, '2026-03-01'), [{ d: '2026-03-02', start: null, end: null }]);
+});
+
+test('a workout with no real date is sent without one, for the app to take the local day of its start', () => {
+  const late = Date.parse('2026-03-10T23:30:00-03:00');   // the 11th in UTC
+  const toTrainer = { text: 'hi', at: 5 };
+  for (const d of [undefined, null, 'x', '2026-02-31', '2026-13-01']) {
+    const state = { workouts: [{ id: 'a', d: '2026-03-12', start: late + 1, toTrainer }, { id: 'b', d, start: late, toTrainer }] };
+    assert.deepEqual(trainingDigest(state, '2026-03-11'), [{ d: null, start: late, end: null }, { d: '2026-03-12', start: late + 1, end: null }], String(d));
+    assert.deepEqual(messagesOf(state, '2026-03-11', 0).map(m => [m.workoutId, m.d]), [['a', '2026-03-12'], ['b', null]], String(d));
+    assert.deepEqual(messagesOf(state, '2026-03-12', 0).map(m => m.workoutId), ['a'], String(d));
+  }
+  assert.deepEqual(trainingDigest({ workouts: [{ d: '2026-02-31' }] }, '2026-01-01'), []);
 });
 
 test('the input is not mutated', () => {

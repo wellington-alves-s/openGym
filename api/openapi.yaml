@@ -3364,8 +3364,8 @@ paths:
         A filtered copy of the student's document, built field by field: workouts, routines,
         body weight, own exercises and the settings that change the numbers, always;
         measurements and progress photos by the student's consent at the moment of the call;
-        sex, birth date, height and the media of workouts and exercises only once the student
-        accepted the current consent text. Never a note. Messages (`toTrainer`) only on
+        sex, birth date, height, the muscle map figure and the media of workouts and exercises
+        only once the student accepted the current consent text. Never a note. Messages (`toTrainer`) only on
         workouts since the link. Approved trainers only, and only for their own joined
         student; anyone else's, an unknown id and a disabled account answer the same 404.
         Every read is audited.
@@ -3492,7 +3492,7 @@ paths:
                           items:
                             type: object
                             properties:
-                              d: { type: string, description: YYYY-MM-DD }
+                              d: { oneOf: [{ type: string }, { type: 'null' }], description: 'YYYY-MM-DD; `null` when the workout has no valid date, and the day is then that of `start`.' }
                               start: { oneOf: [{ type: integer }, { type: 'null' }] }
                               end: { oneOf: [{ type: integer }, { type: 'null' }] }
                         versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
@@ -3503,7 +3503,7 @@ paths:
                             type: object
                             properties:
                               workoutId: { oneOf: [{ type: string }, { type: 'null' }] }
-                              d: { type: string }
+                              d: { oneOf: [{ type: string }, { type: 'null' }], description: 'As in `trained`.' }
                               start: { oneOf: [{ type: integer }, { type: 'null' }] }
                               name: { oneOf: [{ type: string }, { type: 'null' }] }
                               text: { type: string }
@@ -3722,8 +3722,8 @@ paths:
       summary: 'Trainer: read my private notes on a student'
       description: |
         Free text only this trainer sees: no student route, export or admin route returns
-        it. It stays after the link ends and goes when the student's account is deleted.
-        Approved trainers only.
+        it. It stays after the link ends and goes when the student's account is deleted; from
+        then on reading and saving answer 404. Approved trainers only.
       responses:
         '200':
           description: The text, empty with `_rev` 0 when there is none.
@@ -3740,7 +3740,8 @@ paths:
       summary: 'Trainer: save my private notes on a student'
       description: |
         `_rev` is the one last read, so two tabs cannot write over each other. The text is
-        cut to 4000 characters. Approved trainers only.
+        cut to 4000 characters. A student whose account was deleted answers 404. Approved
+        trainers only.
       requestBody:
         required: true
         content:
@@ -5162,6 +5163,7 @@ components:
         created: { type: integer, description: Ms since epoch. }
         linkedAt: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch; `null` before.' }
         inactive: { type: boolean, description: The trainer set this student aside. }
+        gone: { type: boolean, description: 'Only when the student joined and their account was deleted since: there are no notes to read or save.' }
 
     TrainerProfile:
       type: object
