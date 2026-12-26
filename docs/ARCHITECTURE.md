@@ -140,8 +140,9 @@ imported. When you change one side, change the other in the same pull request:
 | `lib/glyphs.js` | `api/coach/core/glyphs.js` | `lib/coach-parity.test.js` |
 | `lib/nudge.js` | `api/nudge.js` | mirrored cases in `lib/nudge.test.js` and `api/test/nudge.test.js` |
 | `lib/queue.js` | `api/queue.js` | mirrored cases in `lib/queue.test.js` and `api/test/queue.test.js` |
+| `lib/billing.js` (`isOverdue`) | `api/billing.js` | each side has its own test |
 
-The last two have no test that compares the code itself, so a change on one side only is not
+The last three have no test that compares the code itself, so a change on one side only is not
 caught automatically.
 
 The Coach goes the other way: `frontend/src/lib/coach-local.js` imports `api/coach/core/` directly,
@@ -170,6 +171,22 @@ trainer's Home and list work out how regularly each student trains in the app
 (`lib/engagement.js`, `lib/roster.js`) from days, plan calendars and recent messages. The trainer's
 private notes on a student (`trainers/<id>/notes/`) go to no student or admin route; they outlive the
 link, but not the student's account.
+
+A trainer can also charge students. No money passes through the app: the server keeps plans and
+invoices, the page shows a static Pix code built on the device (`lib/pix.js`), the payer says they
+paid and the trainer confirms it. `api/billing.js` holds the pure rules (invoice states, billing
+cycles, the block) and `billing-routes.js` the routes. Each trainer has `billing-settings.json` (Pix
+key, time zone, days, plans) and one `billing/<studentId>.json` per student (subscription, block,
+invoices); amounts are integer centavos, and only a missing file reads as empty
+(`billing-store.js`). The engine (`billing-engine.js`) is the one way a student's file changes: each
+route and an hourly check go through `update`, which is synchronous from read to write and issues
+the invoices that are due, applies the block and sends the push notices. The block is optional per
+student: once an invoice is overdue long enough, the plan version published at that moment is
+frozen in the file and the student's plan routes serve it until the invoice is settled, so nothing
+they already have is taken away. `?pay=CODE` opens the payment page with or without a session
+(`GET /api/pay/{code}` and `POST /api/pay/{code}/reported`); the code is kept out of the API's and
+nginx's logs. The app keeps no financial data on the device. `data/` therefore holds financial
+records and belongs in the backup.
 
 ## Exercise media
 

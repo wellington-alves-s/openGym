@@ -63,14 +63,16 @@ Arquivos da raiz: `index.html`, `vite.config.js`, `capacitor.config.json`, `pack
 | `exercise-names/`, `exercise-desc/`, `instr/` | Nomes, descrições e instruções dos exercícios por idioma. **Gerados** de `catalogue/`, não edite |
 | `seasonal/` | Temas sazonais |
 
-Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 arquivos, a maioria testes.
+Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 1.037 arquivos, a maioria testes.
 `test-setup.js` configura o vitest.
 
 **Telas (`views/`)**: `Home`, `Workout`, `Plan`, `RoutineEdit`, `History`, `Stats`, `Muscles`,
 `StructuralBalance`, `Library`, `CheckIn`, `Measurements`, `ProgressPhotos`, `Settings`, `WatchSettings`,
 `GymReminder`, `Login`, `MobileOnboarding`, `PermissionSteps`, `FocusView`, `CoachChat`, `CoachIntake`,
-`CoachSetup`, `Admin`, `AdminCoach`. O modo personal tem as suas em `views/trainer/` (`TrainerHome`, `Students`,
-`StudentPages`, `StudentSummary`, `StudentDetail`, `PrescriptionPlan`, `PrescriptionWorkspace`, `ProgramView`, `Models`, `ModelWorkspace`).
+`CoachSetup`, `Admin`, `AdminCoach`, `Pay` (a página de pagamento, pública em `?pay=` e dentro do app) e
+`Invoices` (as faturas do aluno). O modo personal tem as suas em `views/trainer/` (`TrainerHome`, `Students`,
+`StudentPages`, `StudentSummary`, `StudentDetail`, `StudentFinance`, `Finance`, `PrescriptionPlan`,
+`PrescriptionWorkspace`, `ProgramView`, `Models`, `ModelWorkspace`).
 
 **Componentes (`components/`)**, por tema:
 - Atividades (as abas Atividades, Histórico e Corpo): `ActivityTabs`, `ActivityOverview`, `MonthCalendar`
@@ -79,11 +81,12 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 a
 - Gestos e navegação: `SwipeCards`, `SwipeRow`, `TabBar`
 - Conta e sincronização: `Passkeys`, `PasswordAuth`, `LostAccess`, `DeleteAccount`, `ServerSync`, `SyncBanner`, `BackupFolderRow`, `PrescriptionSync`
 - Modo personal: `PublishSheet`, `VersionsSheet`, `ProgramCard` (o mês e o andamento, para o aluno), `ModelPickerSheet`, `SaveModelSheet`
+- Cobrança (modo personal): `InvoiceNotice` (o aviso no Início do aluno), `InvoiceRow`, `InvoiceSheet`, `PlansSheet`, `PixSheet`
 - Mídia e câmera: `Media`, `Animations`, `CustomMedia`, `CustomMediaField`, `CameraScan`, `QrCanvas`
 - Coach e exportação: `ChatInput`, `CoachConsentSheet`, `CsvExportSheet`, `ReportSheet`
 - Base: `ui.jsx`, `Icon`, `Modals`, `Toast`, `ErrorBoundary`, `Seasonal`, `AppIconRow`, `ExerciseAliases`, `ExerciseViewToggle`
 
-**Lógica (`lib/`)**, por tema (431 arquivos contando testes):
+**Lógica (`lib/`)**, por tema (507 arquivos contando testes):
 - Progressão e força: `progression`, `onerm`, `pyramid`, `backoff`, `rep-range`, `effort`, `plates`, `relative-strength`, `rotation`
 - Treino em andamento: `workout-model`, `supersetFlow`, `superset-meta`, `finish-workout`, `finish-compare`, `session-*`, `workout-*`, `per-set`, `queue`
 - Recuperação e equilíbrio: `recovery`, `recovery-view`, `structuralBalance*`, `muscles`, `exercise-muscle-*`
@@ -92,6 +95,7 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 848 a
 - Atividades: `activity` (totais por período, regiões e tipos de exercício)
 - Sincronização: `api` (único ponto que fala com o backend), `sync-merge`, `sync-changes`, `sync-legacy`, `remote`, `device-link`, `device-auth`
 - Treino prescrito (modo personal): `prescription` (aplica a ficha publicada como rotinas `rx-` somente leitura), `prescription-sync` (decide quando buscar), `workspace` (o store que o editor de rotinas usa, para o personal editar o rascunho do aluno), `program` (qual fase e semana do programa vale hoje, função pura), `prescription-cache` (o último programa baixado, no aparelho do aluno, para o mês virar sem rede), `draft-session` (a sessão de rascunho dos editores do personal, para um programa ou um modelo), `trainer-api`
+- Cobrança (modo personal): `billing` (situação do aluno e totais do mês, funções puras, e o texto das recusas do servidor), `billing-api`, `money` (centavos para `R$` e de volta), `pix` (o código Pix copia e cola e o CRC16), `share-base` (o endereço do servidor nos links de convite e de pagamento, `student-link`)
 - Pontes nativas: `mobile`, `channel`, `capacitor-fetch`, `watch-sync`, `widgets`, `live-activity`, `health-sync`, `health-read`, `health-connect`, `gym-reminder`, `rest-alert`, `push`, `anim-quality`, `anim-packs`
 - Coach: `coach`, `coach-api`, `coach-local`, `coach-context`, `coach-insights`, `coach-schedule`, `coach-secrets`, `coach-consent`
 - Importar e exportar: `import-csv`, `import-hevy`, `export-csv`, `fit-export`, `plan-share`, `zip`, `report`, `report-print`, `print-doc`
@@ -126,20 +130,21 @@ de backup, Health Connect, impressão, scan), `sideload` e `play` (as duas varia
 
 | Caminho | Função |
 |---|---|
-| `server.js` | Servidor `node:http`; as rotas ficam num objeto `routes` com chaves `'METHOD /path'` (cerca de 3.100 linhas) |
+| `server.js` | Servidor `node:http`; as rotas ficam num objeto `routes` com chaves `'METHOD /path'` (cerca de 3.200 linhas) |
 | `openapi.yaml` | Documenta toda rota; um teste compara com `routes` |
 | `durable.js` | Escrita temp-depois-rename |
 | `passkeys-store.js`, `password.js`, `recover.js`, `device-link.js`, `verify-error.js` | Autenticação (WebAuthn, senha opcional, recuperação, pareamento de celular) |
 | `trainer-routes.js`, `trainer-access.js`, `trainer-store.js`, `student-invite.js` | Modo personal (`TRAINER_MODE`, desligado por padrão): rotas de personal e alunos, permissões, registros dos alunos em `DATA_DIR/trainers/` e convites de uso único |
 | `rx.js` | A ficha prescrita de um aluno (rascunho mais versões numeradas, cada uma um programa: data de início e fases, um mês cada; lê também as fichas da etapa 2a), funções puras; o arquivo fica em `DATA_DIR/trainers/` via `trainer-store.js`, que guarda também os modelos do personal em `profile.json` |
 | `student-projection.js` | O que o personal pode ler do documento de um aluno, montado campo a campo conforme as autorizações, funções puras |
+| `billing.js`, `billing-store.js`, `billing-engine.js`, `billing-routes.js` | Cobrança dos alunos por Pix (só no modo personal; o dinheiro não passa pelo app): as regras puras (estados da fatura, ciclos, bloqueio); os arquivos `billing-settings.json` e `billing/<aluno>.json` em `DATA_DIR/trainers/<personal>/`, em centavos inteiros; o motor, único caminho que altera o arquivo de um aluno (gera as faturas do plano, aplica o bloqueio e manda os avisos, também de hora em hora); e as rotas, incluindo as públicas `/api/pay/{código}`. Com o bloqueio em vigor o aluno recebe a versão congelada da ficha |
 | `sync-stamps.js` | Cópia manual de `lib/sync-merge.js` (há teste de paridade) |
 | `media.js` | Fotos e vídeos de exercícios próprios em `DATA_DIR/uploads` |
 | `push-messages.js`, `nudge.js`, `nudge-copy.js`, `queue.js` | Web Push e lembretes (`nudge.js` e `queue.js` espelham o front) |
 | `rate-limit.js`, `admin-socket.js` | Limite de requisições e socket de administração |
 | `coach/` | Coach de IA opcional (abaixo) |
 | `scripts/` | `build-nudge-copy.mjs`, `check-core-loadable.mjs` |
-| `test/` | 88 arquivos, `node --test` |
+| `test/` | 110 arquivos, `node --test` |
 | `Dockerfile`, `package.json` | Três dependências: `@simplewebauthn/server`, `undici`, `web-push` (mais o SDK do Claude como opcional) |
 
 **`api/coach/`**: `routes.js`, `jobs.js`, `config.js`, `cadence.js`, `cohort.js`, `handle.js`, `warmup.js`;
@@ -211,8 +216,10 @@ separadamente. `assets/`: banner, imagem social, badges e screenshots usados no 
 ## `data/` (runtime, não versionado)
 Criada pelo servidor e dona do usuário: `db.json` (usuários, credenciais, inscrições push, convites),
 `state-<uid>.json` (um por usuário), `secret` (chave HMAC da sessão), `vapid.json` (chaves Web Push),
-`audit.log`, `uploads/`. Contém segredos: nunca commite.
+`audit.log`, `uploads/` e, no modo personal, `trainers/` (cadastros dos alunos, fichas, modelos, anotações e
+os **dados financeiros**: chave Pix, planos e faturas). Contém segredos: nunca commite, e faça backup.
 
 ## Código que existe em duas cópias (mudar os dois lados)
 `lib/sync-merge.js` e `api/sync-stamps.js`; `lib/glyphs.js` e `api/coach/core/glyphs.js`;
-`lib/nudge.js` e `api/nudge.js`; `lib/queue.js` e `api/queue.js`. A imagem da API não importa o front.
+`lib/nudge.js` e `api/nudge.js`; `lib/queue.js` e `api/queue.js`; `isOverdue` em `lib/billing.js` e
+`api/billing.js`. A imagem da API não importa o front.

@@ -501,13 +501,16 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Ending a link.** Either side can unlink at any time. The student keeps their account and data,
   and the trainer loses access to them. Deleting or disabling a trainer unlinks all their students,
   and enabling the account again does not bring the links back. Deleting a trainer account also
-  deletes the trainer's folder of student records.
+  deletes the trainer's folder of student records, invoices and billing history included. Unlinking
+  ends the student's billing plan; the invoices already issued stay with the trainer, and their
+  payment links keep working.
 - **Leaving is for good, for now.** A student who leaves their trainer keeps a plain account of
   their own and cannot be invited again; to link again, the trainer adds a new student. The trainer
-  can still open and change their private notes on a student who left. When a student deletes their
-  own account, the trainer's record of them (the name, phone and e-mail the
-  trainer typed) stays in the trainer's folder, marked unlinked, until the trainer's account is
-  deleted. The trainer's private notes on them are deleted right away.
+  can still open and change their private notes and the invoices of a student who left. When a
+  student deletes their own account, the trainer's record of them (the name, phone and e-mail the
+  trainer typed) stays in the trainer's folder, marked unlinked, with their invoices, until the
+  trainer's account is deleted. The trainer's private notes on them are deleted right away. How long
+  to keep those records is the trainer's decision.
 - **Privacy.** A linked trainer reads the student's data but cannot change it. Workouts (earlier ones
   included), routines, body weight and its goal, and the exercises the student created are always
   shared, and so are the messages to the trainer, on workouts from the day of the link on. The student
@@ -517,8 +520,8 @@ TRAINER_MODE=1             # personal trainers and their students
   confirms it there first; until then it stays private, and so does the figure picked for the muscle map,
   which goes along with those three. The diet switch shares nothing yet. The
   student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
-  workouts, routines and weight, linked or not. Whoever can open the files in `./data` can still read
-  everything.
+  workouts, routines and weight, linked or not, and shows nothing financial. Whoever can open the
+  files in `./data` can still read everything.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
   else, and set a student aside as inactive, which changes nothing for the student. The WhatsApp
@@ -543,14 +546,31 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Models.** A trainer can save a month of a plan as a model and start another plan from one. A
   model is a copy: changing a model does not change plans already published, and the other way
   round. Each trainer keeps up to 100 models, only they can see them.
+- **Charging students.** A trainer can set up billing plans, issue invoices and send each one as a
+  link with a Pix code and its QR code. No money passes through openGym: the student pays in their
+  bank app, taps "I have paid", and the trainer checks the bank and confirms. Nothing is confirmed
+  automatically. Per student, the trainer can pause new training plans once an invoice is overdue:
+  the student keeps the plan they have and everything they recorded. "I have paid" lifts the pause
+  until the trainer says the money did not arrive. Due dates follow the trainer's time zone. The
+  server checks every hour, and when it starts, for invoices to issue. Whoever turned notifications
+  on hears of a new invoice and on its due day, and the trainer when a student says they paid.
+- **Payment links.** Anyone with a link (`?pay=CODE`) sees that invoice and the Pix key, without
+  signing in, so a random Pix key is the safest choice. As with invite codes, the bundled nginx
+  leaves the code out of its access log (`?pay=CODE` and `/api/pay/CODE`); a reverse proxy, tunnel
+  or log collector of your own should do the same. The page must also stay reachable without a proxy
+  sign-in. It is the app itself, so `/`, its static files, `/api/config`, `/api/me` and `/api/pay/`
+  all have to get through; behind a proxy that asks for a login on the whole site, payment links
+  work only for people that proxy lets in.
 - **Before a second month.** Update every student's app before you publish a program with more
   than one month: an older app only understands a one-month plan.
-- **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans) and
-  `trainers/<id>/notes/` (the private notes) with the rest of `./data`.
+- **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans),
+  `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json` and
+  `trainers/<id>/billing/` (the invoices) with the rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
-  every student has an up-to-date app: an older build lets them edit the prescribed routines.
+  every student has an up-to-date app: an older build lets them edit the prescribed routines. While
+  it is off, payment links stop working and no invoice is issued; the billing files stay.
 - **For developers.** The routes are in [`api/openapi.yaml`](../api/openapi.yaml) under the
   `trainer` tag and the `admin` routes that mention trainers.
 
@@ -850,8 +870,9 @@ tar czf opengym-backup-$(date +%F).tar.gz data/
 ```
 
 That archive contains all profiles, passkeys and workout history — and, if the activity log is
-on, `audit.log` with everyone's sign-in times. Worth knowing before you ship the archive to a
-backup service you don't run. Restore by unpacking it back into the project folder. (Individual
+on, `audit.log` with everyone's sign-in times. With [trainer mode](#trainer-mode-optional) it also
+holds financial records: trainers' Pix keys and every invoice. Worth knowing before you ship the
+archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 
 The photos and videos of custom exercises are in `data/uploads/`, and they are most of what makes

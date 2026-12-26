@@ -217,11 +217,20 @@ trainer's: read the state with `useViewS(view)`, pass `view` on to every sheet o
 out (not disabled). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
 the session note, and goes only for workouts from the day of the link on. Engagement levels are worked out on the
 client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
-(`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, stay readable after an unlink (the student's page is then the notes
-only) and are refused once the account is deleted (`gone` in the list answer), and `inactive` on the
+(`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, stay readable after an unlink (the student's page is then the money
+and the notes) and are refused once the account is deleted (`gone` in the list answer; the page then shows the money only), and `inactive` on the
 student's record is only the trainer's filing. The admin routes leave training and body data out for every account
 with the student role, `TRAINER_MODE` on or not. New modules the image needs go in the
 `Dockerfile` COPY list (`dockerfile-copy.test.js` checks it).
+
+Billing (a trainer charges students by Pix; no money passes through the app) is `api/billing.js` (pure rules),
+`billing-store.js`, `billing-engine.js` and `billing-routes.js`, per trainer in `billing-settings.json` and
+`billing/<studentId>.json`. Money is integer centavos, and only a missing file reads as empty. A student's file
+changes only through `billing.update`, synchronous from read to write: it issues the due invoices (also on an hourly
+check), applies the block and sends the push notices. While a block is in force `block.frozen` holds the plan version
+the student's rx routes serve. `?pay=CODE` (`views/Pay.jsx`, `/api/pay/{code}`) is the public payment page; the Pix
+code is built on the client (`lib/pix.js`). A payment code never reaches a log or the audit, billing answers are
+`no-store`, and nothing financial goes into `useStore` or `localStorage`.
 
 ### Sync
 
@@ -236,7 +245,8 @@ The API image cannot import the frontend, so some rules are hand-copied. Change 
 together: `lib/sync-merge.js` and `api/sync-stamps.js` (parity test; both list the stamped maps
 such as `bodyNotes`), `lib/glyphs.js` and
 `api/coach/core/glyphs.js` (parity test), `lib/nudge.js` and `api/nudge.js`, `lib/queue.js` and
-`api/queue.js` (mirrored test cases only, nothing compares the code), `CONSENT_TEXT` in
+`api/queue.js` (mirrored test cases only, nothing compares the code), `isOverdue` in `lib/billing.js` and
+`api/billing.js` (nothing compares them either), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js`, and the measurement keys of
 `lib/measurements.js` in `api/student-projection.js`. The other way round,
 `lib/coach-local.js` imports `api/coach/core/` directly so the phones run the same coach pipeline.
