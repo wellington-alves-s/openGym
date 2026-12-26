@@ -62,7 +62,7 @@ Em `DATA_DIR/trainers/<trainerId>/`:
 
 - `billing-settings.json`: `pix` (`keyType`, `key`, `name`, `city`), `tz`, `advanceDays`, `blockDays`,
   `plans[]`.
-- `billing/<studentId>.json`: `subscription` (ou nenhuma), `block` (ligado ou não) e `invoices[]`.
+- `billing/<studentId>.json`: `subscription` (ou nenhuma), `block` (ligado ou não, e a versão congelada) e `invoices[]`.
 
 Gravação com `atomicWrite` (modo 0600). Só arquivo inexistente vale como vazio; qualquer outra falha de
 leitura é erro, como nas anotações, para a gravação seguinte não apagar nada.
