@@ -115,6 +115,17 @@ describe("the trainer's home", () => {
 })
 
 describe('the money', () => {
+  it('lists the payments to confirm even when the levels could not be read', async () => {
+    person('Gone', [60])
+    answer()
+    api.getEngagement.mockRejectedValue(new Error('offline'))
+    getBilling.mockResolvedValue({ settings: { advanceDays: 5 }, today: '2026-12-26', students: [bill('Gone', inv('review', '2026-12-10'))] })
+    await mount()
+    expect(tiles()).toEqual([])
+    expect(button('Try again')).toBeTruthy()
+    expect(names('To confirm')).toEqual(['Gone'])
+  })
+
   const inv = (status, due, amount = 100) => ({ id: status + due, status, due, amount })
   const bill = (id, ...invoices) => ({ id, name: id, invoices, subscription: null })
   const names = title => rows(title).map(r => r.querySelector('strong').textContent)

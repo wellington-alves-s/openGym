@@ -37,6 +37,11 @@ export default function TrainerHome() {
     <Icon name="chevronRight" className="chev" />
   </div>
 
+  const toConfirm = !!review.length && <div className="card">
+    <h2>{t('To confirm')}</h2>
+    {review.map(({ student, invoice }) => row(student.id + invoice.id, student, <div className="small dim">{fmtBRL(invoice.amount)}</div>))}
+  </div>
+
   return <div className="narrow">
     <h2 style={{ margin: '8px 0 16px' }}>{t('Home')}</h2>
     {list === null ? null
@@ -45,7 +50,7 @@ export default function TrainerHome() {
         <div className="muted" style={{ marginBottom: 10 }}>{t('No students yet. Add your first student to send them an invite link.')}</div>
         <Button variant="primary" size="sm" icon="plus" onClick={() => newStudentSheet(load)}>{t('New student')}</Button>
       </div>
-      : !levelsKnown ? <LoadFailed load={load} levels />
+      : !levelsKnown ? <><LoadFailed load={load} levels />{toConfirm}</>
       : <>
         <div className="tiles">
           {COUNTED.map(level => <div key={level} className="tile tappable" {...tappable(() => nav('/students?level=' + level))}>
@@ -53,10 +58,7 @@ export default function TrainerHome() {
             <div className="v">{students.filter(s => s.level === level).length}</div>
           </div>)}
         </div>
-        {!!review.length && <div className="card">
-          <h2>{t('To confirm')}</h2>
-          {review.map(({ student, invoice }) => row(student.id + invoice.id, student, <div className="small dim">{fmtBRL(invoice.amount)}</div>))}
-        </div>}
+        {toConfirm}
         {!!attention.length && <div className="card">
           <h2>{t('Needs attention')}</h2>
           {attention.map(s => row(s.id, s, <div className="row small dim" style={{ gap: 8, flexWrap: 'wrap' }}>
