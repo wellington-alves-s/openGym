@@ -78,7 +78,8 @@ export function saveDraft(rx, program, now) {
   return { ...clone(rx), draft: { program: clone(program), updated: now } };
 }
 
-export function publishDraft(rx, note, now) {
+// `keep`: a version the pruning must leave, the one a billing block serves.
+export function publishDraft(rx, note, now, keep) {
   const program = programOf(rx.draft);
   const bad = checkProgram(program);
   if (bad) throw fail(bad);
@@ -88,7 +89,7 @@ export function publishDraft(rx, note, now) {
   const v = (next.versions.at(-1)?.v || 0) + 1;
   next.versions.push({ v, at: now, note: typeof note === 'string' ? note.trim().slice(0, 200) : '', program });
   next.current = v;
-  while (next.versions.length > RX_LIMITS.versions) next.versions.splice(next.versions.findIndex(x => x.v !== next.current), 1);
+  while (next.versions.length > RX_LIMITS.versions) next.versions.splice(next.versions.findIndex(x => x.v !== next.current && x.v !== keep), 1);
   return next;
 }
 

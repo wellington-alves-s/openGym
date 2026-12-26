@@ -9,6 +9,11 @@ const COPY = {
     dayFallbackTitle: 'Workout planned today',
     dayRoutineSuffix: 'today',
     dayBody: "It's on your plan. Let's go 💪",
+    invoice: {
+      new: ['New invoice', 'Your trainer sent you an invoice.'],
+      due: ['Invoice due today', 'Open openGym to pay with Pix.'],
+      reported: ['Payment to confirm', '{0} says they paid.'],
+    },
   },
   'pt-BR': {
     restTitle: 'Descanso terminado 💪',
@@ -17,6 +22,11 @@ const COPY = {
     dayFallbackTitle: 'Treino planejado para hoje',
     dayRoutineSuffix: 'hoje',
     dayBody: 'Está no seu plano. Bora treinar 💪',
+    invoice: {
+      new: ['Nova fatura', 'Seu personal enviou uma fatura.'],
+      due: ['Fatura vence hoje', 'Abra o openGym para pagar com Pix.'],
+      reported: ['Pagamento a confirmar', '{0} disse que pagou.'],
+    },
   },
 };
 
@@ -60,6 +70,12 @@ export function dayReminderPush(lang, routine) {
     body: copy.dayBody,
     tag: 'day-reminder',
   };
+}
+
+// Billing (billing-engine.js): 'new' and 'due' go to the student, 'reported' to the trainer, with the student's name.
+export function invoicePush(lang, kind, name = '') {
+  const [title, body] = copyFor(lang).invoice[kind];
+  return { title, body: body.replace('{0}', () => name), tag: 'invoice' };
 }
 
 // The missed-workout nudge (nudge.js). Its copy is translated in the frontend packs and generated

@@ -72,6 +72,14 @@ describe('saveDraft', () => {
 });
 
 describe('publishDraft', () => {
+  it('pruning never removes the version it is told to keep', () => {
+    let rx = emptyRx();
+    for (let i = 1; i <= 60; i++) rx = publishDraft(saveBundle(rx, bundle(), i), '', i, 1);
+    assert.equal(rx.versions.length, RX_LIMITS.versions);
+    assert.equal(rx.versions[0].v, 1);
+    assert.equal(rx.current, 60);
+  });
+
   const publish = (rx, note, now) => publishDraft(saveBundle(rx, bundle({ routines: [routine('r1', 1 + (now % 3))] }), now), note, now);
 
   it('numbers 1, 2, 3 and sets current', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayReminderPush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
+import { dayReminderPush, invoicePush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
 
 test('localizes every server-generated notification in pt-BR', () => {
   assert.deepEqual(restTimerPush('pt-BR'), {
@@ -47,4 +47,14 @@ test('leaves a literal emoji alone and falls back for anything else', () => {
   assert.equal(routineEmoji('trophy'), '🏋️');
   assert.equal(routineEmoji(''), '🏋️');
   assert.equal(routineEmoji(undefined), '🏋️');
+});
+
+test('invoice notices, in English and pt-BR', () => {
+  assert.deepEqual(invoicePush('en', 'new'), { title: 'New invoice', body: 'Your trainer sent you an invoice.', tag: 'invoice' });
+  assert.deepEqual(invoicePush('pt-BR', 'new'), { title: 'Nova fatura', body: 'Seu personal enviou uma fatura.', tag: 'invoice' });
+  assert.deepEqual(invoicePush('en', 'due'), { title: 'Invoice due today', body: 'Open openGym to pay with Pix.', tag: 'invoice' });
+  assert.deepEqual(invoicePush('pt-BR', 'due'), { title: 'Fatura vence hoje', body: 'Abra o openGym para pagar com Pix.', tag: 'invoice' });
+  assert.deepEqual(invoicePush('en', 'reported', 'Ana'), { title: 'Payment to confirm', body: 'Ana says they paid.', tag: 'invoice' });
+  assert.deepEqual(invoicePush('pt-BR', 'reported', 'Ana'), { title: 'Pagamento a confirmar', body: 'Ana disse que pagou.', tag: 'invoice' });
+  assert.equal(invoicePush('fr', 'reported', 'A$&').body, 'A$& says they paid.');
 });
