@@ -25,7 +25,7 @@ const line = i => ({ padding: '12px 14px', borderTop: i ? '1px solid var(--separ
 const bare = { listStyle: 'none', margin: 0, padding: 0 }
 
 export default function Finance() {
-  const { data, load, apply } = useBilling()
+  const { data, load, apply, saved } = useBilling()
   const [picked, setPicked] = useState(null)
   const [filter, setFilter] = useState('open')
   const title = <h2 style={{ margin: '8px 0 16px' }}>{t('Finance')}</h2>
@@ -46,7 +46,7 @@ export default function Finance() {
   const rows = list => list.map(({ student, invoice }, i) => <li key={student.id + invoice.id} style={line(i)}>
     <InvoiceRow student={student} invoice={invoice} today={today} onChanged={onChanged} showName />
   </li>)
-  const openSheet = Sheet => useUI.getState().openSheet(close => <Sheet settings={settings} onSaved={load} close={close} />)
+  const openSheet = Sheet => useUI.getState().openSheet(close => <Sheet settings={settings} onSaved={saved} close={close} />)
   const figure = (key, label, cents, extra, color) => <div data-fig={key} style={{ marginBottom: 10 }}>
     <div className="row between">
       <span className="small muted">{label}</span>

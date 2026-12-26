@@ -207,6 +207,20 @@ describe('Finance', () => {
     expect(sheet().textContent).toContain('Anyone with a payment link sees this key')
   })
 
+  it('keeps saved settings even when reading again fails', async () => {
+    mocks.saveBillingSettings.mockResolvedValue({ settings: SETTINGS })
+    const host = await open({ settings: { ...SETTINGS, pix: null } })
+    mocks.getBilling.mockRejectedValue(new Error('offline'))
+    await press(host, 'Pix settings')
+    const form = sheet()
+    type(labelled(form, 'Pix key'), PIX.key)
+    await submit(form)
+    expect(mocks.getBilling).toHaveBeenCalledTimes(2)
+    expect(host.textContent).not.toContain('Set up Pix so your students can pay from the link.')
+    await press(host, 'Pix settings')
+    expect(labelled(sheet(1), 'Pix key').value).toBe(PIX.key)
+  })
+
   it('names a student whose file cannot be read', async () => {
     const host = await open({ students: [...students, { id: 's4', name: 'Dora', status: 'active', unreadable: true }] })
     expect(host.textContent).toContain('Could not load: Dora')
@@ -288,6 +302,16 @@ describe('PixSheet', () => {
     expect(close).not.toHaveBeenCalled()
   })
 
+  it('changes a day count without saving yet', async () => {
+    mocks.saveBillingSettings.mockResolvedValue({ settings: SETTINGS })
+    const host = mount(<PixSheet settings={SETTINGS} onSaved={vi.fn()} close={vi.fn()} />)
+    act(() => labelled(host, 'Increase Create invoices this many days before').click())
+    await settle()
+    expect(mocks.saveBillingSettings).not.toHaveBeenCalled()
+    await submit(host)
+    expect(mocks.saveBillingSettings).toHaveBeenCalledWith({ pix: PIX, advanceDays: 6, blockDays: 7 })
+  })
+
   it('saves the days alone, with no key', async () => {
     mocks.saveBillingSettings.mockResolvedValue({ settings: SETTINGS })
     const host = mount(<PixSheet settings={{ ...SETTINGS, pix: null }} onSaved={vi.fn()} close={vi.fn()} />)
@@ -306,6 +330,17 @@ describe('PlansSheet', () => {
     await submit(host)
     expect(host.querySelector('[role="alert"]').textContent).toBe('Enter an amount like 100,00')
     expect(mocks.createPlan).not.toHaveBeenCalled()
+  })
+
+  it('picks a cycle without saving yet', async () => {
+    mocks.createPlan.mockResolvedValue({ settings: SETTINGS })
+    const host = mount(<PlansSheet settings={SETTINGS} onSaved={vi.fn()} />)
+    type(labelled(host, 'Plan name'), 'Online')
+    type(labelled(host, 'Amount (R$)'), '150')
+    await press(host, 'Quarterly')
+    expect(mocks.createPlan).not.toHaveBeenCalled()
+    await submit(host)
+    expect(mocks.createPlan).toHaveBeenCalledWith({ name: 'Online', amount: 15000, cycle: 'quarterly' })
   })
 
   it('adds, changes and deletes a plan, showing what the server answered', async () => {
