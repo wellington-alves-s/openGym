@@ -57,7 +57,7 @@ export default function Pay({ code, standalone }) {
     const note = text => <div className="card small muted" role="status">{text}</div>
     return <>
       <div className="card">
-        <h2 style={{ overflowWrap: 'anywhere' }}>{info.trainerName}</h2>
+        <h3 style={{ overflowWrap: 'anywhere' }}>{info.trainerName}</h3>
         {info.description && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{info.description}</div>}
         <div style={{ fontSize: 34, fontWeight: 700, margin: '8px 0 2px' }}>{fmtBRL(info.amount)}</div>
         {info.status !== 'paid' && <div className="small" style={{ color: info.overdue ? 'var(--red)' : 'var(--label-2)' }}>
@@ -90,7 +90,7 @@ export default function Pay({ code, standalone }) {
       </div>
       : invoice()}
     {standalone && <div style={{ textAlign: 'center', marginTop: 20 }}>
-      <a className="small" style={{ color: 'var(--accent)' }} href={window.location.pathname}>{t('Go to the app')}</a>
+      <a className="small" style={{ color: 'var(--acc)' }} href={window.location.pathname}>{t('Go to the app')}</a>
     </div>}
   </div>
 }
