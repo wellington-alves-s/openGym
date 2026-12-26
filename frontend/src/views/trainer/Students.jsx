@@ -26,7 +26,8 @@ export const STATUS = {
 /** Unlinked, or the account was deleted: only the trainer's own records of them are left. */
 export const hasLeft = s => s.status === 'unlinked' || !!s.gone
 const when = s => fmtDate(isoOf(new Date(s.linkedAt || s.created)), false, true)
-export const say = e => useUI.getState().toast(e?.data?.error || e?.message || t('Could not save. Try again.'))
+export const say = e => useUI.getState().toast(e?.data?.code === 'has-invoices' ? t('This student has invoices. Cancel them or make the student inactive.')
+  : e?.data?.error || e?.message || t('Could not save. Try again.'))
 export const askUnlink = (s, onConfirm) => confirmSheet({
   title: t('Unlink {0}?', s.name), message: t('You will no longer see their workouts. They keep their own account and data.'),
   confirmText: t('Unlink'), danger: true, onConfirm,

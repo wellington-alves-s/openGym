@@ -2372,6 +2372,7 @@ export const PT_BR_OVERRIDES = {
   'Pause new training plans when overdue': 'Pausar fichas novas se atrasar',
   'New training plans are paused for this student.': 'As fichas novas deste aluno estão pausadas.',
   'Invoices': 'Faturas',
+  'This student has invoices. Cancel them or make the student inactive.': 'Este aluno tem faturas. Cancele-as ou inative o aluno.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

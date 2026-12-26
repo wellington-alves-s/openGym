@@ -3333,4 +3333,5 @@ export default {
   'Pause new training plans when overdue': 'Pause new training plans when overdue',
   'New training plans are paused for this student.': 'New training plans are paused for this student.',
   'Invoices': 'Invoices',
+  'This student has invoices. Cancel them or make the student inactive.': 'This student has invoices. Cancel them or make the student inactive.',
 }

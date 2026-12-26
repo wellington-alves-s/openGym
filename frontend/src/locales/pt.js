@@ -3286,4 +3286,5 @@ export default {
   'Pause new training plans when overdue': 'Pausar novos planos de treino em caso de atraso',
   'New training plans are paused for this student.': 'Os novos planos de treino deste aluno estão em pausa.',
   'Invoices': 'Faturas',
+  'This student has invoices. Cancel them or make the student inactive.': 'Este aluno tem faturas. Cancela-as ou desativa o aluno.',
 }

@@ -16,7 +16,12 @@ export default function InvoiceSheet({ sid, plans = [], invoice, onChanged, clos
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
 
-  const fill = p => { setPlanId(p.id); setAmount(centsText(p.amount)); setDescription(p.name); setErr(null) }
+  // A second tap lets go of the plan and keeps the fields: with its planId, an invoice stands in for the
+  // subscription's own on the same due date (api/billing.js), which a separate charge must not.
+  const pick = p => {
+    if (planId === p.id) { setPlanId(null); return }
+    setPlanId(p.id); setAmount(centsText(p.amount)); setDescription(p.name); setErr(null)
+  }
   const submit = async ev => {
     ev.preventDefault()
     if (inFlight.current) return
@@ -37,7 +42,7 @@ export default function InvoiceSheet({ sid, plans = [], invoice, onChanged, clos
   return <form onSubmit={submit} noValidate>
     <h3 style={{ marginBottom: 12 }}>{invoice ? t('Edit invoice') : t('New invoice')}</h3>
     {!invoice && !!plans.length && <div className="chips" style={{ marginBottom: 10 }}>
-      {plans.map(p => <button key={p.id} type="button" className={'chip nocap' + (planId === p.id ? ' on' : '')} aria-pressed={planId === p.id} onClick={() => fill(p)}>{p.name}</button>)}
+      {plans.map(p => <button key={p.id} type="button" className={'chip nocap' + (planId === p.id ? ' on' : '')} aria-pressed={planId === p.id} onClick={() => pick(p)}>{p.name}</button>)}
     </div>}
     <input className="input" inputMode="decimal" autoComplete="off" placeholder={t('Amount (R$)')} aria-label={t('Amount (R$)')}
       value={amount} onChange={e => setAmount(e.target.value)} />

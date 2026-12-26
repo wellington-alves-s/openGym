@@ -165,6 +165,22 @@ describe('StudentFinance', () => {
     expect(mocks.createInvoice).toHaveBeenCalledWith('s1', { amount: plan.amount, due: '2027-01-05', description: plan.name, planId: plan.id })
   })
 
+  it('a second tap on the plan lets go of it and keeps the fields, so the charge is not taken for the plan\'s own', async () => {
+    mocks.createInvoice.mockResolvedValue({ student: entry() })
+    const host = show()
+    await press(host, 'New invoice')
+    const form = sheet()
+    await press(form, 'Online')
+    expect(button(form, 'Online').getAttribute('aria-pressed')).toBe('true')
+    type(field(form, 'Amount (R$)'), '30')
+    type(field(form, 'Description'), 'T-shirt')
+    type(field(form, 'Due date'), '2027-01-05')
+    await press(form, 'Online')
+    expect(button(form, 'Online').getAttribute('aria-pressed')).toBe('false')
+    act(() => { submit(form) }); await settle()
+    expect(mocks.createInvoice.mock.calls).toEqual([['s1', { amount: 3000, due: '2027-01-05', description: 'T-shirt' }]])
+  })
+
   it.each([[{ status: 'unlinked' }], [{ status: 'active', gone: true }]])('one who left keeps the invoices, with no plan and no block to set', rec => {
     const host = show({ invoices: [inv('a', 'open', '2026-12-05')] }, rec)
     expect(listed(host)).toEqual(['a'])

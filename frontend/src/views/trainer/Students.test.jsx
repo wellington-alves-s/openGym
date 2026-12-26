@@ -116,6 +116,16 @@ describe('Students', () => {
     expect(host.textContent).toContain('No students yet.')
   })
 
+  it('says why an invite with invoices cannot be removed', async () => {
+    mocks.listStudents.mockResolvedValue([ana])
+    mocks.removeStudent.mockRejectedValue(Object.assign(new Error('x'), { status: 400, data: { error: 'cancel the invoices or mark this student inactive', code: 'has-invoices' } }))
+    const host = mount(<Students />)
+    await settle()
+    press(row(host, 'Ana'), 'Remove invite')
+    await act(async () => { await mocks.confirmSheet.mock.calls[0][0].onConfirm() })
+    expect(mocks.toast).toHaveBeenCalledWith('This student has invoices. Cancel them or make the student inactive.')
+  })
+
   it('"Unlink" asks first, and unlinks only once confirmed', async () => {
     mocks.listStudents.mockResolvedValue([bia])
     const host = mount(<Students />)
