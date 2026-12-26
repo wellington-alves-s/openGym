@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { t, tn } from '../../lib/i18n.js'
 import { fmtDate, isoOf, todayISO } from '../../lib/format.js'
-import { isOverdue } from '../../lib/billing.js'
+import { billingError, isOverdue } from '../../lib/billing.js'
 import { LEVELS } from '../../lib/engagement.js'
 import { openedStudentFrom } from '../../lib/nav.js'
 import { roster } from '../../lib/roster.js'
@@ -26,8 +26,7 @@ export const STATUS = {
 /** Unlinked, or the account was deleted: only the trainer's own records of them are left. */
 export const hasLeft = s => s.status === 'unlinked' || !!s.gone
 const when = s => fmtDate(isoOf(new Date(s.linkedAt || s.created)), false, true)
-export const say = e => useUI.getState().toast(e?.data?.code === 'has-invoices' ? t('This student has invoices. Cancel them or make the student inactive.')
-  : e?.data?.error || e?.message || t('Could not save. Try again.'))
+export const say = e => useUI.getState().toast(billingError(e))
 export const askUnlink = (s, onConfirm) => confirmSheet({
   title: t('Unlink {0}?', s.name), message: t('You will no longer see their workouts. They keep their own account and data.'),
   confirmText: t('Unlink'), danger: true, onConfirm,

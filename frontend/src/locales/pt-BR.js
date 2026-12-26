@@ -2379,6 +2379,10 @@ export const PT_BR_OVERRIDES = {
   'You have no invoices.': 'Você não tem faturas.',
   'Your trainer keeps the invoices they issued you.': 'Seu personal continua com as faturas que emitiu para você.',
   'Your students’ invoices and billing history are deleted too.': 'As faturas e o histórico financeiro dos seus alunos também são apagados.',
+  'Check the Pix key for the type you picked.': 'Confira se a chave Pix é do tipo escolhido.',
+  'Enter a city': 'Informe a cidade',
+  'A student is on this plan. Stop their billing plan first.': 'Há um aluno neste plano. Desligue o plano dele primeiro.',
+  'The invoice changed somewhere else': 'A fatura mudou em outro lugar',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

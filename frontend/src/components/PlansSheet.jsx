@@ -2,6 +2,7 @@
 // A sheet keeps the props it was opened with, so the list lives here, taken from each answer.
 import { useRef, useState } from 'react'
 import { createPlan, deletePlan, updatePlan } from '../lib/billing-api.js'
+import { billingError } from '../lib/billing.js'
 import { centsText, fmtBRL, parseBRL } from '../lib/money.js'
 import { t } from '../lib/i18n.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -29,7 +30,7 @@ export default function PlansSheet({ settings, onSaved }) {
       const { settings: next } = await write()
       setPlans(next.plans); done?.(); onSaved(next)
     } catch (e) {
-      setErr(e?.data?.error || e?.message || t('Could not save. Try again.'))
+      setErr(billingError(e))
     } finally { inFlight.current = false; setBusy(false) }
   }
   const submit = ev => {

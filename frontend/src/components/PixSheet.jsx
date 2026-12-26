@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { saveBillingSettings } from '../lib/billing-api.js'
+import { billingError } from '../lib/billing.js'
 import { t } from '../lib/i18n.js'
 import { Button, Stepper } from './ui.jsx'
 
@@ -28,7 +29,7 @@ export default function PixSheet({ settings, onSaved, close }) {
       useUI.getState().toast(t('Saved'))
       onSaved(next); close()
     } catch (e) {
-      setErr(e?.data?.error || e?.message || t('Could not save. Try again.'))
+      setErr(billingError(e))
     } finally { inFlight.current = false; setBusy(false) }
   }
   const field = (label, value, set, props) => <>

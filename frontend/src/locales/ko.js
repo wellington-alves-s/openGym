@@ -3293,4 +3293,8 @@ export default {
   'You have no invoices.': 'You have no invoices.',
   'Your trainer keeps the invoices they issued you.': 'Your trainer keeps the invoices they issued you.',
   'Your students’ invoices and billing history are deleted too.': 'Your students’ invoices and billing history are deleted too.',
+  'Check the Pix key for the type you picked.': 'Check the Pix key for the type you picked.',
+  'Enter a city': 'Enter a city',
+  'A student is on this plan. Stop their billing plan first.': 'A student is on this plan. Stop their billing plan first.',
+  'The invoice changed somewhere else': 'The invoice changed somewhere else',
 }

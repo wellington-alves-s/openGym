@@ -278,11 +278,11 @@ describe('InvoiceSheet', () => {
   })
 
   it('keeps the form on a bad value, and leaves it when the invoice moved on', async () => {
-    mocks.editInvoice.mockRejectedValueOnce(refused(400, 'bad date')).mockRejectedValueOnce(refused(409, 'not open'))
+    mocks.editInvoice.mockRejectedValueOnce(refused(400, 'bad date', { code: 'bad-date' })).mockRejectedValueOnce(refused(409, 'not open'))
     const onChanged = vi.fn(), close = vi.fn()
     const host = mount(<InvoiceSheet sid="s1" invoice={ana.invoices[0]} onChanged={onChanged} close={close} />)
     await submit(host)
-    expect(host.querySelector('[role="alert"]').textContent).toBe('bad date')
+    expect(host.querySelector('[role="alert"]').textContent).toBe('Choose a valid date')
     expect(close).not.toHaveBeenCalled()
     await submit(host)
     expect(mocks.toast).toHaveBeenCalledWith('not open')
@@ -307,11 +307,11 @@ describe('PixSheet', () => {
   })
 
   it('shows what the server refused', async () => {
-    mocks.saveBillingSettings.mockRejectedValue(refused(400, 'bad key'))
+    mocks.saveBillingSettings.mockRejectedValue(refused(400, 'bad key', { code: 'bad-key' }))
     const close = vi.fn()
     const host = mount(<PixSheet settings={SETTINGS} onSaved={vi.fn()} close={close} />)
     await submit(host)
-    expect(host.querySelector('[role="alert"]').textContent).toBe('bad key')
+    expect(host.querySelector('[role="alert"]').textContent).toBe('Check the Pix key for the type you picked.')
     expect(close).not.toHaveBeenCalled()
   })
 
@@ -359,7 +359,7 @@ describe('PlansSheet', () => {
   it('adds, changes and deletes a plan, showing what the server answered', async () => {
     mocks.createPlan.mockResolvedValue({ settings: { ...SETTINGS, plans: [plan] } })
     mocks.updatePlan.mockResolvedValue({ settings: { ...SETTINGS, plans: [{ ...plan, amount: 20000 }] } })
-    mocks.deletePlan.mockRejectedValueOnce(refused(400, 'plan in use')).mockResolvedValue({ settings: SETTINGS })
+    mocks.deletePlan.mockRejectedValueOnce(refused(400, 'plan in use', { code: 'plan-in-use' })).mockResolvedValue({ settings: SETTINGS })
     const onSaved = vi.fn()
     const host = mount(<PlansSheet settings={SETTINGS} onSaved={onSaved} />)
     type(labelled(host, 'Plan name'), 'Online')
@@ -378,7 +378,7 @@ describe('PlansSheet', () => {
     await press(host, 'Delete')
     act(() => { mocks.confirmSheet.mock.calls[0][0].onConfirm() })
     await settle()
-    expect(host.querySelector('[role="alert"]').textContent).toBe('plan in use')
+    expect(host.querySelector('[role="alert"]').textContent).toBe('A student is on this plan. Stop their billing plan first.')
     await press(host, 'Delete')
     act(() => { mocks.confirmSheet.mock.calls[1][0].onConfirm() })
     await settle()

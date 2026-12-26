@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useUI } from '../../store/useUI.js'
 import { setBlock, setSubscription } from '../../lib/billing-api.js'
-import { billingStatus } from '../../lib/billing.js'
+import { billingError, billingStatus } from '../../lib/billing.js'
 import { fmtBRL } from '../../lib/money.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
@@ -36,7 +36,7 @@ function AssignPlanSheet({ sid, plans, planId, onChanged, close }) {
     try {
       onChanged((await setSubscription(sid, { planId: picked, firstDue })).student); close()
     } catch (e) {
-      setErr(e?.data?.error || e?.message || t('Could not save. Try again.'))
+      setErr(billingError(e))
     } finally { inFlight.current = false; setBusy(false) }
   }
   return <form onSubmit={submit} noValidate>

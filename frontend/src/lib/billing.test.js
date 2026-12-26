@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billingStatus, isOverdue, monthTotals } from './billing.js'
+import { billingError, billingStatus, isOverdue, monthTotals } from './billing.js'
 
 const today = '2026-12-26'
 const inv = (status, due, amount, more) => ({ id: status + due, status, due, amount, ...more })
@@ -52,5 +52,21 @@ describe('monthTotals', () => {
       overdue: 32 + 64,
       review: [{ student: ana, invoice: ana.invoices[7] }, { student: bia, invoice: bia.invoices[0] }]
     })
+  })
+})
+
+describe('billingError', () => {
+  const refused = (code, error) => Object.assign(new Error(error), { status: 400, data: { error, code } })
+  it('says what the server refused in words, and leaves anything else as it came', () => {
+    expect(billingError(refused('bad-key', 'bad key'))).toBe('Check the Pix key for the type you picked.')
+    expect(billingError(refused('bad-name', 'bad name'))).toBe('Enter a name')
+    expect(billingError(refused('bad-city', 'bad city'))).toBe('Enter a city')
+    expect(billingError(refused('bad-date', 'bad date'))).toBe('Choose a valid date')
+    expect(billingError(refused('plan-in-use', 'plan in use'))).toBe('A student is on this plan. Stop their billing plan first.')
+    for (const code of ['bad-transition', 'not-open']) expect(billingError(refused(code, code))).toBe('The invoice changed somewhere else')
+    expect(billingError(refused('has-invoices', 'x'))).toBe('This student has invoices. Cancel them or make the student inactive.')
+    expect(billingError(refused(undefined, 'disk full'))).toBe('disk full')
+    expect(billingError(new Error('Failed to fetch'))).toBe('Failed to fetch')
+    expect(billingError()).toBe('Could not save. Try again.')
   })
 })

@@ -2,6 +2,7 @@
 // `plans`: the trainer's, to fill in a new one from.
 import { useRef, useState } from 'react'
 import { createInvoice, editInvoice } from '../lib/billing-api.js'
+import { billingError } from '../lib/billing.js'
 import { centsText, parseBRL } from '../lib/money.js'
 import { t } from '../lib/i18n.js'
 import { say } from '../views/trainer/Students.jsx'
@@ -36,7 +37,7 @@ export default function InvoiceSheet({ sid, plans = [], invoice, onChanged, clos
     } catch (e) {
       // Paid, cancelled or gone meanwhile: there is nothing left to change here.
       if (e?.status === 409 || e?.status === 404) { say(e); onChanged(); close() }
-      else setErr(e?.data?.error || e?.message || t('Could not save. Try again.'))
+      else setErr(billingError(e))
     } finally { inFlight.current = false; setBusy(false) }
   }
   return <form onSubmit={submit} noValidate>
