@@ -7,7 +7,7 @@ import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { weightDecimals } from './lib/format.js'
 import { openStudentView, studentView } from './lib/student-view.js'
-import { getModel, getRx, saveRxDraft } from './lib/trainer-api.js'
+import { getModel, getRx, listStudents, saveRxDraft } from './lib/trainer-api.js'
 import { dropSession } from './views/trainer/PrescriptionWorkspace.jsx'
 import { dropSession as dropModel } from './views/trainer/ModelWorkspace.jsx'
 
@@ -23,7 +23,7 @@ const month = (id, name) => ({ id, name: '', weeks: 4, bundle: { opengym_plan: 1
   routines: [{ id: 'r1', name, emoji: 'dumbbell', ex: [{ id: '0025', sets: 3, reps: 5, weight: 60 }] }] } })
 const draftRx = { _rev: 3, current: null, versions: [], draft: { updated: 1, program: { start: null, phases: [month('p1', 'Draft push day'), month('p2', 'Draft pull day')] } } }
 vi.mock('./lib/trainer-api.js', () => ({
-  listStudents: vi.fn(async () => []), studentRxRev: vi.fn(async () => ({ v: null })), studentRx: vi.fn(),
+  listStudents: vi.fn(async () => []), getEngagement: vi.fn(async () => ({ students: [] })), studentRxRev: vi.fn(async () => ({ v: null })), studentRx: vi.fn(),
   getRx: vi.fn(async () => ({ rx: draftRx })), saveRxDraft: vi.fn(async () => ({ rx: draftRx })),
   getModel: vi.fn(async () => ({ model: { id: 'm1', name: 'Base', _rev: 1, updated: 1, bundle: { opengym_plan: 1, unit: 'kg', week: {}, customEx: [],
     routines: [{ id: 'r1', name: 'Model day', emoji: 'dumbbell', ex: [{ id: '0025', sets: 3, reps: 5, weight: 60 }] }] } } })),
@@ -53,14 +53,15 @@ const signIn = (user, extra = {}) => useStore.setState({ S: structuredClone(DEF)
 const approved = { id: 't1', name: 'Carla', role: 'trainer', trainerStatus: 'approved' }
 const open = async hash => { window.location.hash = hash; await act(async () => root.render(<App />)) }
 
-/* An approved trainer reaches the students and their own settings; any other link lands on the
-   students. Nobody else's routes change. */
+/* An approved trainer reaches the students and their own settings; any other link lands on
+   their own Home. Nobody else's routes change. */
 describe('an approved trainer', () => {
-  it.each(['#/home', '#/stats', '#/workout', '#/plan', '#/library', '#/admin', '#/pending', '#/nowhere'])('%s lands on /students', async hash => {
+  it.each(['#/home', '#/stats', '#/workout', '#/plan', '#/library', '#/admin', '#/pending', '#/nowhere'])('%s lands on the trainer’s home', async hash => {
     signIn(approved)
     await open(hash)
-    expect(window.location.hash).toBe('#/students')
+    expect(window.location.hash).toBe('#/home')
     expect(host.textContent).toContain('No students yet.')
+    expect(host.querySelector('#tabbar button.on').textContent).toBe('Home')
   })
 
   it('keeps /settings, and a settings page', async () => {
@@ -105,10 +106,10 @@ describe('an approved trainer', () => {
     expect(host.querySelector('#tabbar button.on').textContent).toBe('Models')
   })
 
-  it('has the three-tab bar, and skips the lifter onboarding and permission steps', async () => {
+  it('has the four-tab bar, and skips the lifter onboarding and permission steps', async () => {
     signIn(approved, { needsMobileOnboarding: true, permSteps: true })
     await open('#/students')
-    expect([...host.querySelectorAll('#tabbar button')].map(b => b.textContent)).toEqual(['Students', 'Models', 'Profile'])
+    expect([...host.querySelectorAll('#tabbar button')].map(b => b.textContent)).toEqual(['Home', 'Students', 'Models', 'Profile'])
     expect(host.textContent).toContain('No students yet.')
   })
 })
@@ -118,10 +119,13 @@ describe('everyone else', () => {
     ['a student', { id: 's1', name: 'Lee', role: 'student' }],
     ['an account without a role', { id: 'u1', name: 'Lee' }],
   ])('%s never sees /students', async (_, user) => {
+    listStudents.mockClear()
     signIn(user)
     await open('#/students')
     expect(window.location.hash).toBe('#/home')
     expect(host.querySelectorAll('#tabbar button')).toHaveLength(5)
+    expect(host.textContent).not.toContain('No students yet.')
+    expect(listStudents).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -144,10 +148,10 @@ describe('an approved trainer and the admin dashboard', () => {
     expect(window.location.hash).toBe('#/admin')
   })
 
-  it('who is not the owner is sent to /students', async () => {
+  it('who is not the owner is sent home', async () => {
     signIn(approved)
     await open('#/admin')
-    expect(window.location.hash).toBe('#/students')
+    expect(window.location.hash).toBe('#/home')
   })
 })
 

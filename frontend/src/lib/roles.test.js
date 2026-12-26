@@ -37,16 +37,17 @@ describe('role predicates', () => {
 })
 
 describe('homeFor', () => {
-  it('sends an approved trainer to the students, a pending one to the waiting page, the rest home', () => {
-    expect(homeFor(users.approved)).toBe('/students')
+  it('sends a pending trainer to the waiting page, everyone else home', () => {
+    expect(homeFor(users.approved)).toBe('/home')
     expect(homeFor(users.pending)).toBe('/pending')
     for (const k of ['nobody', 'plain', 'student', 'disabled']) expect(homeFor(users[k])).toBe('/home')
   })
 })
 
 describe('tabsFor', () => {
-  it('gives an approved trainer a students tab, a models tab and a profile tab, in that order', () => {
+  it('gives an approved trainer a home, a students, a models and a profile tab, in that order', () => {
     expect(tabsFor(users.approved)).toEqual([
+      { key: 'home', path: '/home', icon: 'house', label: 'Home' },
       { key: 'students', path: '/students', icon: 'person', label: 'Students' },
       { key: 'models', path: '/models', icon: 'clipboard', label: 'Models' },
       { key: 'profile', path: '/settings', icon: 'gear', label: 'Profile' }

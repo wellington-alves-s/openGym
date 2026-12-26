@@ -46,6 +46,7 @@ import Login from './views/Login.jsx'
 import Join from './views/Join.jsx'
 import { joinTokenFromSearch, stripJoinFromUrl } from './lib/student-link.js'
 import TrainerPending from './views/TrainerPending.jsx'
+import TrainerHome from './views/trainer/TrainerHome.jsx'
 import Students from './views/trainer/Students.jsx'
 import StudentPage from './views/trainer/StudentPages.jsx'
 import PrescriptionWorkspace from './views/trainer/PrescriptionWorkspace.jsx'
@@ -334,9 +335,10 @@ function Shell() {
       <Route path="*" element={<Navigate to={homeFor(user)} replace />} />
     </Routes>
   ) : isApprovedTrainer(user) ? (
-    // The trainer's whole app: the students and their own settings (the Profile tab). Placed before
+    // The trainer's whole app: their Home, the students, the models and their own settings (the Profile tab). Placed before
     // the lifter's first-launch steps, which are not theirs.
     <Routes location={l}>
+      <Route path="/home" element={<TrainerHome />} />
       <Route path="/students" element={<Students />} />
       <Route path="/students/:sid" element={<StudentPage />} />
       <Route path="/students/:sid/activity" element={<StudentPage tab="activity" Screen={Stats} />} />

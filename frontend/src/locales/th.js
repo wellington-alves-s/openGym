@@ -3219,4 +3219,8 @@ export default {
   'Reactivate': 'Reactivate',
   'Include the country code, e.g. +55.': 'Include the country code, e.g. +55.',
   'These notes changed on another device. The newer text is shown.': 'These notes changed on another device. The newer text is shown.',
+  'Needs attention': 'Needs attention',
+  'Messages this week': 'Messages this week',
+  'Inactive': 'Inactive',
+  'Could not load your students’ levels.': 'Could not load your students’ levels.',
 }

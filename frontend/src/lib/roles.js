@@ -8,9 +8,10 @@ export const isApprovedTrainer = user => isTrainer(user) && user.trainerStatus =
 export const isPendingTrainer = user => isTrainer(user) && user.trainerStatus === 'pending'
 export const isStudent = user => roleOf(user) === 'student'
 
-// Where a signed-in account lands. A disabled trainer is neither approved nor pending.
+// Where a signed-in account lands: /home is the trainer's own for an approved one (App.jsx). A
+// disabled trainer is neither approved nor pending.
 export function homeFor(user) {
-  return isApprovedTrainer(user) ? '/students' : isPendingTrainer(user) ? '/pending' : '/home'
+  return isPendingTrainer(user) ? '/pending' : '/home'
 }
 
 // The bottom bar of an approved trainer, labels as English source keys (the bar translates them).
@@ -18,6 +19,7 @@ export function homeFor(user) {
 export function tabsFor(user) {
   if (!isApprovedTrainer(user)) return []
   return [
+    { key: 'home', path: '/home', icon: 'house', label: 'Home' },
     { key: 'students', path: '/students', icon: 'person', label: 'Students' },
     { key: 'models', path: '/models', icon: 'clipboard', label: 'Models' },
     { key: 'profile', path: '/settings', icon: 'gear', label: 'Profile' }

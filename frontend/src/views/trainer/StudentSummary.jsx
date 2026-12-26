@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
-import { t, tn } from '../../lib/i18n.js'
+import { t } from '../../lib/i18n.js'
 import { DAYN, DAYS, fmtDate, fmtNum } from '../../lib/format.js'
 import { workoutDay } from '../../lib/history.js'
 import { weekOf } from '../../lib/engagement.js'
@@ -16,7 +16,7 @@ import { workoutDetailSheet } from '../../sheets.jsx'
 import { Button, TextArea } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import StudentDetail from './StudentDetail.jsx'
-import { askUnlink, say } from './Students.jsx'
+import { askUnlink, lastWorkoutText, say } from './Students.jsx'
 
 const NOTES_MAX = 4000   // the server's own limit (api/trainer-routes.js)
 const MARK = {
@@ -39,8 +39,7 @@ function Week({ input, engagement: { sinceLast, perWeek } }) {
         </div>
       })}
     </div>
-    <div>{sinceLast === null ? t('Never trained') : sinceLast === 0 ? t('Trained today')
-      : tn('{0} day since the last workout', '{0} days since the last workout', sinceLast)}</div>
+    <div>{lastWorkoutText(sinceLast)}</div>
     <div className="small muted">{t('{0} per week on average', fmtNum(perWeek))}</div>
   </div>
 }

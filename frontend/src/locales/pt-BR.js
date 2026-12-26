@@ -2295,6 +2295,10 @@ export const PT_BR_OVERRIDES = {
   'Include the country code, e.g. +55.': 'Inclua o código do país, ex. +55.',
   'These notes changed on another device. The newer text is shown.': 'Estas anotações mudaram em outro aparelho. O texto mais novo está aqui.',
   'New': 'Novo',
+  'Needs attention': 'Precisa de atenção',
+  'Messages this week': 'Recados da semana',
+  'Inactive': 'Inativos',
+  'Could not load your students’ levels.': 'Não foi possível carregar os níveis dos seus alunos.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

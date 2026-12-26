@@ -75,7 +75,8 @@ export function engagementOf({ today, linkedDay, trained, versions }) {
               : adherence >= ENGAGEMENT.engaged ? 'engaged'
                 : 'wavering'
 
-  return { level, adherence, sinceLast, perWeek }
+  // `stopped`: days since the last workout or the link, the later one.
+  return { level, adherence, sinceLast, stopped, perWeek }
 }
 
 /** The seven days of the week `today` falls in, from the student's first weekday. */

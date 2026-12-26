@@ -3208,4 +3208,8 @@ export default {
   'Reactivate': 'Reativar',
   'Include the country code, e.g. +55.': 'Inclui o indicativo do país, por ex. +351.',
   'These notes changed on another device. The newer text is shown.': 'Estas notas mudaram noutro dispositivo. É mostrado o texto mais recente.',
+  'Needs attention': 'Precisa de atenção',
+  'Messages this week': 'Mensagens da semana',
+  'Inactive': 'Inativos',
+  'Could not load your students’ levels.': 'Não foi possível carregar os níveis dos teus alunos.',
 }

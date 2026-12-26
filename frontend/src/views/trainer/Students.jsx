@@ -1,13 +1,16 @@
 // The trainer's students: who was invited, who is linked, who left. A new invite link is shown by a
 // sheet (components/NewStudentSheet.jsx) and is not kept here.
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
-import { t } from '../../lib/i18n.js'
-import { fmtDate, isoOf } from '../../lib/format.js'
-import { listStudents, newInvite, removeStudent, unlinkStudent } from '../../lib/trainer-api.js'
+import { t, tn } from '../../lib/i18n.js'
+import { fmtDate, isoOf, todayISO } from '../../lib/format.js'
+import { LEVELS } from '../../lib/engagement.js'
+import { roster } from '../../lib/roster.js'
+import { getEngagement, listStudents, newInvite, removeStudent, unlinkStudent } from '../../lib/trainer-api.js'
 import { confirmSheet } from '../../sheets.jsx'
 import { Button } from '../../components/ui.jsx'
+import LevelChip, { levelLabel } from '../../components/LevelChip.jsx'
 import NewStudentSheet, { InviteLinkSheet } from '../../components/NewStudentSheet.jsx'
 import { joinLinkUrl } from '../../lib/student-link.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
@@ -24,21 +27,60 @@ export const askUnlink = (s, onConfirm) => confirmSheet({
   confirmText: t('Unlink'), danger: true, onConfirm,
 })
 
-export default function Students() {
-  const nav = useNavigate()
-  // null while loading, 'failed' when the list could not be read, else the students.
-  const [list, setList] = useState(null)
+export const lastWorkoutText = sinceLast => (sinceLast === null ? t('Never trained') : sinceLast === 0 ? t('Trained today')
+  : tn('{0} day since the last workout', '{0} days since the last workout', sinceLast))
+export const newStudentSheet = onCreated => useUI.getState().openSheet(() => <NewStudentSheet onCreated={onCreated} />)
+
+/** The students and their levels, for this screen and the trainer's Home.
+    `list`: null while loading, 'failed' when it could not be read, else every record.
+    `linked`: the active records with their level (lib/roster.js), all without one unless `levelsKnown`. */
+export function useStudents() {
+  const [{ list, engagement }, setLoaded] = useState({ list: null, engagement: null })
+  const latest = useRef(0)
   const load = useCallback(async () => {
-    try { setList(await listStudents()) } catch { setList(prev => (Array.isArray(prev) ? prev : 'failed')) }
+    const mine = ++latest.current
+    const [students, levels] = await Promise.allSettled([listStudents(), getEngagement()])
+    if (mine !== latest.current) return
+    // A reload that failed leaves what is shown.
+    setLoaded(prev => ({
+      list: students.value || (Array.isArray(prev.list) ? prev.list : 'failed'),
+      engagement: levels.value?.students || prev.engagement,
+    }))
   }, [])
   useEffect(() => { load() }, [load])
+  const today = todayISO()
+  const linked = useMemo(() => (Array.isArray(list) ? roster(list, engagement, today) : []), [list, engagement, today])
+  return { list, linked, levelsKnown: !!engagement, load }
+}
+
+export const LoadFailed = ({ load, levels }) => <div className="card" role="alert">
+  <div className="small muted" style={{ marginBottom: 10 }}>{levels ? t('Could not load your students’ levels.')
+    : t('Could not load your students. Check your connection and try again.')}</div>
+  <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+</div>
+
+export default function Students() {
+  const nav = useNavigate()
+  const { list, linked, levelsKnown, load } = useStudents()
+  // The filters are in the address, so Home opens the list on a level and back returns to it.
+  const [params, setParams] = useSearchParams()
+  const level = levelsKnown && LEVELS.includes(params.get('level')) ? params.get('level') : null
+  const show = params.get('show')
+  const toggle = (key, value) => setParams(prev => {
+    const next = new URLSearchParams(prev)
+    if (prev.get(key) === value) next.delete(key); else next.set(key, value)
+    return next
+  }, { replace: true })
+  const chip = (key, value, on, label) => <button key={value} className={'chip nocap' + (on ? ' on' : '')} aria-pressed={on} onClick={() => toggle(key, value)}>{label}</button>
+  const byId = new Map(linked.map(s => [s.id, s]))
+  const shown = Array.isArray(list) ? list.map(s => byId.get(s.id) || s).filter(s =>
+    (show === 'inactive' ? s.inactive : !s.inactive && (show !== 'active' || s.status === 'active')) && (!level || s.level === level)) : []
 
   // Each action ends with a fresh list, whatever the answer was: the server knows best.
   const run = async fn => {
     try { await fn() } catch (e) { say(e) }
     load()
   }
-  const newStudent = () => useUI.getState().openSheet(() => <NewStudentSheet onCreated={load} />)
   // One call per student at a time: a second tap would stack a second sheet and supersede the code.
   const [making, setMaking] = useState(null)
   const inFlight = useRef(null)
@@ -61,23 +103,27 @@ export default function Students() {
   return <div className="narrow">
     <div className="row between" style={{ margin: '8px 0 16px' }}>
       <h2 style={{ margin: 0 }}>{t('Students')}</h2>
-      <Button variant="primary" size="sm" icon="plus" onClick={newStudent}>{t('New student')}</Button>
+      <Button variant="primary" size="sm" icon="plus" onClick={() => newStudentSheet(load)}>{t('New student')}</Button>
     </div>
     {list === null ? null
-      : list === 'failed' ? <div className="card" role="alert">
-        <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load your students. Check your connection and try again.')}</div>
-        <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
-      </div>
+      : list === 'failed' ? <LoadFailed load={load} />
       : !list.length ? <div className="card muted">{t('No students yet. Add your first student to send them an invite link.')}</div>
-      : <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('Students')}>
-        {list.map((s, i) => <li key={s.id} style={{ padding: '12px 14px', borderTop: i ? '1px solid var(--separator, rgba(128,128,128,.2))' : 'none' }}>
+      : <>
+      <div className="chips" style={{ marginBottom: 8 }}>
+        {chip('show', 'active', show === 'active', t('Active'))}
+        {chip('show', 'inactive', show === 'inactive', t('Inactive'))}
+      </div>
+      {levelsKnown ? <div className="chips" style={{ marginBottom: 12 }}>{LEVELS.map(l => chip('level', l, level === l, levelLabel(l)))}</div>
+        : !!linked.length && <LoadFailed load={load} levels />}
+      {!shown.length ? <div className="card muted">{t('No match')}</div> : <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('Students')}>
+        {shown.map((s, i) => <li key={s.id} style={{ padding: '12px 14px', borderTop: i ? '1px solid var(--separator, rgba(128,128,128,.2))' : 'none' }}>
           {/* An invited or linked student's name opens their page; the buttons below keep their own taps. */}
           <div {...(s.status !== 'unlinked' ? tappable(() => nav('/students/' + s.id)) : {})}>
             <div className="row between">
               <strong>{s.name}</strong>
-              <span className="small dim">{STATUS[s.status]?.() || ''}</span>
+              {s.level ? <LevelChip level={s.level} /> : <span className="small dim">{s.inactive && s.status === 'active' ? '' : STATUS[s.status]?.()}</span>}
             </div>
-            <div className="small dim">{when(s)}</div>
+            <div className="small dim">{s.level ? lastWorkoutText(s.sinceLast) : when(s)}</div>
           </div>
           {(s.status === 'invited' || s.status === 'active') && <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
             {s.status === 'invited' && <>
@@ -88,5 +134,6 @@ export default function Students() {
           </div>}
         </li>)}
       </ul>}
+      </>}
   </div>
 }

@@ -3,10 +3,10 @@
 import { useContext, useMemo } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { t } from '../../lib/i18n.js'
-import { isoOf, todayISO, weekStartOf } from '../../lib/format.js'
-import { workoutDay } from '../../lib/history.js'
+import { todayISO, weekStartOf } from '../../lib/format.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
-import { calendarOf, engagementOf } from '../../lib/engagement.js'
+import { engagementOf } from '../../lib/engagement.js'
+import { engagementInput } from '../../lib/roster.js'
 import { reloadStudentSession, useStudentSession } from '../../lib/student-session.js'
 import { whatsappLink } from '../../lib/whatsapp.js'
 import { Button, Segmented } from '../../components/ui.jsx'
@@ -16,14 +16,6 @@ import LevelChip from '../../components/LevelChip.jsx'
 import StudentSummary from './StudentSummary.jsx'
 import { STATUS } from './Students.jsx'
 
-// What lib/engagement.js needs of an open student.
-const engagementInput = (view, student, today) => ({
-  today, weekStart: weekStartOf(view.S),
-  linkedDay: isoOf(new Date(view.linkedAt || student.linkedAt || student.created)),
-  trained: view.S.workouts.map(workoutDay).filter(Boolean),
-  versions: calendarOf(view.versions),
-})
-
 /** `tab`: the route's last segment, none on the summary. `Screen`: what draws it, given the view. */
 export default function StudentPage({ tab = '', Screen }) {
   const { sid } = useParams()
@@ -31,7 +23,9 @@ export default function StudentPage({ tab = '', Screen }) {
   const under = useContext(UnderPageContext)
   const { status, student, view } = useStudentSession(sid)
   const today = todayISO()
-  const input = useMemo(() => view && engagementInput(view, student, today), [view, student, today])
+  const input = useMemo(() => view && {
+    ...engagementInput({ student, linkedAt: view.linkedAt, trained: view.S.workouts, versions: view.versions, today }), weekStart: weekStartOf(view.S),
+  }, [view, student, today])
   const engagement = useMemo(() => input && engagementOf(input), [input])
   if (status === 'gone') return under ? null : <Navigate to="/students" replace />
 

@@ -10,7 +10,7 @@ import { todayISO } from '../lib/format.js'
 const rev = vi.fn()
 const rx = vi.fn()
 vi.mock('../lib/trainer-api.js', () => ({
-  studentRxRev: (...a) => rev(...a), studentRx: (...a) => rx(...a), listStudents: vi.fn(async () => [])
+  studentRxRev: (...a) => rev(...a), studentRx: (...a) => rx(...a), listStudents: vi.fn(async () => []), getEngagement: vi.fn(async () => ({ students: [] }))
 }))
 vi.mock('../lib/api.js', async importOriginal => ({
   ...await importOriginal(), api: vi.fn(() => Promise.resolve({})), beacon: vi.fn()

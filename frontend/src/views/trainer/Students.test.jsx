@@ -3,6 +3,8 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays } from '../../lib/program.js'
+import { todayISO } from '../../lib/format.js'
 import Students from './Students.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -10,12 +12,13 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 /* The trainer's list: who was invited, who is linked, who left; and only the actions that fit
    each state. The invite link itself is shown by a sheet (components/NewStudentSheet.jsx). */
 const mocks = vi.hoisted(() => ({
-  listStudents: vi.fn(), newInvite: vi.fn(), removeStudent: vi.fn(), unlinkStudent: vi.fn(),
+  listStudents: vi.fn(), newInvite: vi.fn(), removeStudent: vi.fn(), unlinkStudent: vi.fn(), getEngagement: vi.fn(),
   toast: vi.fn(), openSheet: vi.fn(), confirmSheet: vi.fn(),
 }))
 vi.mock('../../lib/trainer-api.js', () => ({
   listStudents: (...a) => mocks.listStudents(...a), newInvite: (...a) => mocks.newInvite(...a),
   removeStudent: (...a) => mocks.removeStudent(...a), unlinkStudent: (...a) => mocks.unlinkStudent(...a),
+  getEngagement: (...a) => mocks.getEngagement(...a),
 }))
 vi.mock('../../store/useUI.js', () => {
   const snap = () => ({ toast: (...a) => mocks.toast(...a), openSheet: (...a) => mocks.openSheet(...a) })
@@ -31,12 +34,12 @@ const bia = { id: 'b2', name: 'Bia', status: 'active', phone: '+55 11 9999', cre
 const caio = { id: 'c3', name: 'Caio', status: 'unlinked', phone: null, created: T, linkedAt: T }
 
 const mounted = []
-function mount(el) {
+function mount(el, at = '/students') {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   mounted.push({ root, host })
-  act(() => root.render(<MemoryRouter initialEntries={['/students']}>
+  act(() => root.render(<MemoryRouter initialEntries={[at]}>
     <Routes>
       <Route path="/students" element={el} />
       <Route path="/students/:sid" element={<p>student page</p>} />
@@ -51,10 +54,11 @@ const actions = li => [...li.querySelectorAll('button')].map(b => b.textContent)
 const press = (li, text) => act(() => [...li.querySelectorAll('button')].find(b => b.textContent === text).click())
 
 beforeEach(() => {
-  for (const k of ['listStudents', 'newInvite', 'removeStudent', 'unlinkStudent', 'toast', 'openSheet', 'confirmSheet']) mocks[k].mockReset()
+  for (const k of ['listStudents', 'newInvite', 'removeStudent', 'unlinkStudent', 'getEngagement', 'toast', 'openSheet', 'confirmSheet']) mocks[k].mockReset()
   mocks.removeStudent.mockResolvedValue({ ok: true })
   mocks.unlinkStudent.mockResolvedValue({ ok: true })
   mocks.confirmSheet.mockImplementation(() => {})
+  mocks.getEngagement.mockResolvedValue({ students: [] })
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(({ root, host }) => { root.unmount(); host.remove() }) }) })
 
@@ -174,5 +178,93 @@ describe('Students, a double tap', () => {
     await settle()
     expect(mocks.openSheet).toHaveBeenCalledTimes(1)
     expect(btn().getAttribute('aria-disabled')).toBe('false')
+  })
+})
+
+/* The level of each linked student, and the filters. */
+describe('Students, levels and filters', () => {
+  const ago = n => addDays(todayISO(), -n)
+  const at = n => new Date(ago(n) + 'T12:00:00').getTime()
+  const linked = (id, name, over) => ({ id, name, status: 'active', phone: null, created: at(100), linkedAt: at(100), inactive: false, ...over })
+  const sent = (id, day, over) => ({ id, linkedAt: at(100), trained: [{ d: ago(day), start: null, end: null }], versions: [], messages: [], ...over })
+  const chip = (host, text) => [...host.querySelectorAll('.chip')].find(b => b.textContent === text)
+  const tap = (host, text) => act(() => chip(host, text).click())
+  const dora = linked('d', 'Dora')
+  const enzo = linked('e', 'Enzo')
+  const fred = linked('f', 'Fred', { inactive: true })
+  const gina = linked('g', 'Gina')
+  beforeEach(() => {
+    mocks.listStudents.mockResolvedValue([ana, dora, enzo, fred, gina, caio])
+    mocks.getEngagement.mockResolvedValue({ students: [sent('d', 40), sent('e', 16), sent('f', 40), sent('g', 0, { unreadable: true })] })
+  })
+  const show = async at => { const host = mount(<Students />, at); await settle(); return host }
+
+  it('shows the level and the last workout of a linked student, none for one who could not be read', async () => {
+    const host = await show()
+    expect(row(host, 'Dora').textContent).toContain('Dropped off')
+    expect(row(host, 'Dora').textContent).toContain('40 days since the last workout')
+    expect(row(host, 'Enzo').textContent).toContain('At risk')
+    expect(row(host, 'Gina').querySelector('.tag')).toBeNull()
+    expect(row(host, 'Gina').textContent).not.toMatch(/workout|trained/i)
+    expect(row(host, 'Ana').querySelector('.tag')).toBeNull()
+  })
+
+  it('leaves the inactive out until they are asked for', async () => {
+    const host = await show()
+    expect(names(host)).toEqual(['Ana', 'Dora', 'Enzo', 'Gina', 'Caio'])
+    tap(host, 'Inactive')
+    expect(names(host)).toEqual(['Fred'])
+    expect(chip(host, 'Inactive').getAttribute('aria-pressed')).toBe('true')
+    tap(host, 'Active')
+    expect(names(host)).toEqual(['Dora', 'Enzo', 'Gina'])
+    tap(host, 'Active')
+    expect(names(host)).toHaveLength(5)
+  })
+
+  it('opens on the level of the address, and a chip changes or clears it', async () => {
+    const host = await show('/students?level=lapsed')
+    expect(names(host)).toEqual(['Dora'])
+    expect(chip(host, 'Dropped off').getAttribute('aria-pressed')).toBe('true')
+    tap(host, 'Inactive')
+    expect(names(host)).toEqual(['Fred'])
+    tap(host, 'Inactive')
+    tap(host, 'At risk')
+    expect(names(host)).toEqual(['Enzo'])
+    tap(host, 'Engaged')
+    expect(names(host)).toEqual([])
+    expect(host.textContent).toContain('No match')
+    tap(host, 'Engaged')
+    expect(names(host)).toHaveLength(5)
+  })
+
+  it('ignores a level that does not exist', async () => {
+    expect(names(await show('/students?level=toString'))).toHaveLength(5)
+  })
+
+  it('works without levels when only they failed, says so, and tries again', async () => {
+    mocks.getEngagement.mockRejectedValueOnce(new Error('boom'))
+    const host = await show('/students?level=lapsed')
+    expect(names(host)).toEqual(['Ana', 'Dora', 'Enzo', 'Gina', 'Caio'])
+    expect(host.querySelector('.tag')).toBeNull()
+    expect(chip(host, 'Dropped off')).toBeUndefined()
+    expect(chip(host, 'Inactive')).toBeDefined()
+    expect(host.querySelector('[role="alert"]')).not.toBeNull()
+    act(() => [...host.querySelectorAll('button')].find(b => b.textContent === 'Try again').click())
+    await settle()
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(names(host)).toEqual(['Dora'])
+  })
+
+  it('an answer overtaken by a newer one is dropped', async () => {
+    const host = await show()
+    let old
+    mocks.listStudents.mockImplementationOnce(() => new Promise(r => { old = r }))
+    for (const name of ['Dora', 'Enzo']) press(row(host, name), 'Unlink')
+    mocks.listStudents.mockResolvedValue([ana])
+    await act(async () => { for (const [arg] of mocks.confirmSheet.mock.calls) await arg.onConfirm() })
+    await settle()
+    await act(async () => old([ana, enzo]))
+    await settle()
+    expect(names(host)).toEqual(['Ana'])
   })
 })
