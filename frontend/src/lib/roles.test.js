@@ -45,11 +45,12 @@ describe('homeFor', () => {
 })
 
 describe('tabsFor', () => {
-  it('gives an approved trainer a home, a students, a models and a profile tab, in that order', () => {
+  it('gives an approved trainer a home, a students, a models, a finance and a profile tab, in that order', () => {
     expect(tabsFor(users.approved)).toEqual([
       { key: 'home', path: '/home', icon: 'house', label: 'Home' },
       { key: 'students', path: '/students', icon: 'person', label: 'Students' },
       { key: 'models', path: '/models', icon: 'clipboard', label: 'Models' },
+      { key: 'finance', path: '/finance', icon: 'wallet', label: 'Finance' },
       { key: 'profile', path: '/settings', icon: 'gear', label: 'Profile' }
     ])
   })

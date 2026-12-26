@@ -22,6 +22,7 @@ export function tabsFor(user) {
     { key: 'home', path: '/home', icon: 'house', label: 'Home' },
     { key: 'students', path: '/students', icon: 'person', label: 'Students' },
     { key: 'models', path: '/models', icon: 'clipboard', label: 'Models' },
+    { key: 'finance', path: '/finance', icon: 'wallet', label: 'Finance' },
     { key: 'profile', path: '/settings', icon: 'gear', label: 'Profile' }
   ]
 }

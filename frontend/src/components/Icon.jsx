@@ -17,6 +17,7 @@ import { memo } from 'react'
 const P = {
   /* ---- navigation ---- */
   house: <path d="M3.5 10.7 12 3.8l8.5 6.9M5.9 9.4V19a1.4 1.4 0 0 0 1.4 1.4h9.4A1.4 1.4 0 0 0 18.1 19V9.4" />,
+  wallet: <><path d="M17 8.2V4.6H6a2 2 0 0 0 0 4h12.4a1.6 1.6 0 0 1 1.6 1.6v8.2a1.8 1.8 0 0 1-1.8 1.8H6a2 2 0 0 1-2-2V6.6" /><circle cx="15.8" cy="14.4" r="1.2" fill="currentColor" stroke="none" /></>,
   calendar: <><rect x="3.4" y="5.2" width="17.2" height="15.4" rx="3.2" /><path d="M8.2 3.4v3.4M15.8 3.4v3.4M3.4 10.2h17.2" /></>,
   chart: <path d="M4.5 20.2V13M9.5 20.2V6.4M14.5 20.2v-5.1M19.5 20.2V9.6" />,
   magnifier: <><circle cx="11" cy="11" r="7" /><path d="m20.5 20.5-4.4-4.4" /></>,

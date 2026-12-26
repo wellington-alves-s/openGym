@@ -106,10 +106,10 @@ describe('an approved trainer', () => {
     expect(host.querySelector('#tabbar button.on').textContent).toBe('Models')
   })
 
-  it('has the four-tab bar, and skips the lifter onboarding and permission steps', async () => {
+  it('has the five-tab bar, and skips the lifter onboarding and permission steps', async () => {
     signIn(approved, { needsMobileOnboarding: true, permSteps: true })
     await open('#/students')
-    expect([...host.querySelectorAll('#tabbar button')].map(b => b.textContent)).toEqual(['Home', 'Students', 'Models', 'Profile'])
+    expect([...host.querySelectorAll('#tabbar button')].map(b => b.textContent)).toEqual(['Home', 'Students', 'Models', 'Finance', 'Profile'])
     expect(host.textContent).toContain('No students yet.')
   })
 })

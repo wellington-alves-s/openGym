@@ -1,0 +1,47 @@
+// A new invoice for a student, or the change of an open one (`invoice`). `onChanged` as in InvoiceRow.
+import { useRef, useState } from 'react'
+import { createInvoice, editInvoice } from '../lib/billing-api.js'
+import { centsText, parseBRL } from '../lib/money.js'
+import { t } from '../lib/i18n.js'
+import { say } from '../views/trainer/Students.jsx'
+import { Button } from './ui.jsx'
+
+export default function InvoiceSheet({ sid, invoice, onChanged, close }) {
+  const [amount, setAmount] = useState(invoice ? centsText(invoice.amount) : '')
+  const [due, setDue] = useState(invoice?.due || '')
+  const [description, setDescription] = useState(invoice?.description || '')
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+
+  const submit = async ev => {
+    ev.preventDefault()
+    if (inFlight.current) return
+    const cents = parseBRL(amount)
+    if (cents === null) { setErr(t('Enter an amount like 100,00')); return }
+    inFlight.current = true; setBusy(true); setErr(null)
+    // All three, always: a missing description would erase the stored one.
+    const body = { amount: cents, due, description: description.trim() }
+    try {
+      const { student } = invoice ? await editInvoice(sid, invoice.id, body) : await createInvoice(sid, body)
+      onChanged(student); close()
+    } catch (e) {
+      // Paid, cancelled or gone meanwhile: there is nothing left to change here.
+      if (e?.status === 409 || e?.status === 404) { say(e); onChanged(); close() }
+      else setErr(e?.data?.error || e?.message || t('Could not save. Try again.'))
+    } finally { inFlight.current = false; setBusy(false) }
+  }
+  return <form onSubmit={submit} noValidate>
+    <h3 style={{ marginBottom: 12 }}>{invoice ? t('Edit invoice') : t('New invoice')}</h3>
+    <input className="input" inputMode="decimal" autoComplete="off" placeholder={t('Amount (R$)')} aria-label={t('Amount (R$)')}
+      value={amount} onChange={e => setAmount(e.target.value)} />
+    <div className="small muted" style={{ margin: '10px 0 4px' }}>{t('Due date')}</div>
+    <input className="input" type="date" aria-label={t('Due date')} value={due} onChange={e => setDue(e.target.value)} />
+    <div style={{ height: 10 }} />
+    <input className="input" autoComplete="off" placeholder={t('Description')} aria-label={t('Description')} maxLength={100}
+      value={description} onChange={e => setDescription(e.target.value)} />
+    {err && <div className="card small" role="alert" style={{ marginTop: 10, color: 'var(--red)' }}>{err}</div>}
+    <div style={{ height: 14 }} />
+    <Button variant="primary" type="submit" aria-disabled={busy}>{t('Save')}</Button>
+  </form>
+}

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// An approved trainer's bar is four tabs (lib/roles.js tabsFor) and no start-workout button; every
+// An approved trainer's bar is five tabs (lib/roles.js tabsFor) and no start-workout button; every
 // other account keeps the bar it has (TabBar.test.jsx).
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -39,25 +39,28 @@ const as = user => { useStore.setState({ user }); act(() => { root.render(<TabBa
 const approved = { id: 't1', name: 'Carla', role: 'trainer', trainerStatus: 'approved' }
 
 describe('the approved trainer bar', () => {
-  it('has Home, Students, Models and Profile and no start button', () => {
+  it('has Home, Students, Models, Finance and Profile and no start button', () => {
     as(approved)
-    expect(tabs().map(b => b.textContent)).toEqual(['Home', 'Students', 'Models', 'Profile'])
+    expect(tabs().map(b => b.textContent)).toEqual(['Home', 'Students', 'Models', 'Finance', 'Profile'])
     expect(host.querySelector('#tabbar .start')).toBeNull()
-    expect(tabs().map(b => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual(['house', 'person', 'clipboard', 'gear'])
+    expect(tabs().map(b => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual(['house', 'person', 'clipboard', 'wallet', 'gear'])
   })
 
-  it('lights Home on /home, Students on /students, Models on a model and Profile on every settings page', () => {
+  it('lights Home on /home, Students on /students, Models on a model, Finance on /finance and Profile on every settings page', () => {
     as(approved)
-    expect(tabs().map(b => b.className)).toEqual(['', 'on', '', ''])
+    expect(tabs().map(b => b.className)).toEqual(['', 'on', '', '', ''])
     where.loc = { pathname: '/home' }
     as(approved)
-    expect(tabs().map(b => b.className)).toEqual(['on', '', '', ''])
+    expect(tabs().map(b => b.className)).toEqual(['on', '', '', '', ''])
     where.loc = { pathname: '/settings/units' }
     as(approved)
-    expect(tabs().map(b => b.className)).toEqual(['', '', '', 'on'])
+    expect(tabs().map(b => b.className)).toEqual(['', '', '', '', 'on'])
     where.loc = { pathname: '/models/m1/plan/r1' }
     as(approved)
-    expect(tabs().map(b => b.className)).toEqual(['', '', 'on', ''])
+    expect(tabs().map(b => b.className)).toEqual(['', '', 'on', '', ''])
+    where.loc = { pathname: '/finance' }
+    as(approved)
+    expect(tabs().map(b => b.className)).toEqual(['', '', '', 'on', ''])
   })
 
   it('goes to the tab path', () => {

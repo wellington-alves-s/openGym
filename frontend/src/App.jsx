@@ -49,6 +49,7 @@ import { joinTokenFromSearch, payTokenFromSearch, stripJoinFromUrl } from './lib
 import TrainerPending from './views/TrainerPending.jsx'
 import TrainerHome from './views/trainer/TrainerHome.jsx'
 import Students from './views/trainer/Students.jsx'
+import Finance from './views/trainer/Finance.jsx'
 import StudentPage from './views/trainer/StudentPages.jsx'
 import PrescriptionWorkspace from './views/trainer/PrescriptionWorkspace.jsx'
 import PrescriptionPlan from './views/trainer/PrescriptionPlan.jsx'
@@ -342,7 +343,7 @@ function Shell() {
       <Route path="*" element={<Navigate to={homeFor(user)} replace />} />
     </Routes>
   ) : isApprovedTrainer(user) ? (
-    // The trainer's whole app: their Home, the students, the models and their own settings (the Profile tab). Placed before
+    // The trainer's whole app: their Home, the students, the models, the money and their own settings (the Profile tab). Placed before
     // the lifter's first-launch steps, which are not theirs.
     <Routes location={l}>
       <Route path="/home" element={<TrainerHome />} />
@@ -363,6 +364,7 @@ function Shell() {
       </Route>
       {/* The trainer's models: the list, then a model's routines and the routine editor. */}
       <Route path="/models" element={<Models />} />
+      <Route path="/finance" element={<Finance />} />
       <Route path="/models/:mid/plan" element={<ModelWorkspace />}>
         <Route index element={<PrescriptionPlan />} />
         <Route path=":id" element={<RoutineEdit />} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtBRL, parseBRL } from './money.js'
+import { centsText, fmtBRL, parseBRL } from './money.js'
 
 describe('fmtBRL', () => {
   it('writes centavos as reais in the language’s locale (English here)', () => {
@@ -16,5 +16,12 @@ describe('parseBRL', () => {
 
   it('refuses everything else', () => {
     for (const bad of ['', '0', '0,00', '12,345', '-5', 'abc', '1,2,3', '1000000', '1e3']) expect(parseBRL(bad), bad).toBeNull()
+  })
+})
+
+describe('centsText', () => {
+  it('writes what parseBRL reads back', () => {
+    expect(centsText(123456)).toBe('1234,56')
+    for (const cents of [1, 5, 10000, 123456, 99999999]) expect(parseBRL(centsText(cents))).toBe(cents)
   })
 })
