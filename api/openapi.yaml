@@ -49,7 +49,9 @@ info:
     `CF-Connecting-IP` / the last `X-Forwarded-For` entry / `X-Real-IP`; IPv6 clients are
     counted by /64. Counters live in memory and reset on restart.
     The `/api/join/{code}` routes (tag `trainer`) count wrong invite codes and taken
-    names against the address for joining only, and pause it the same way.
+    names against the address for joining only, and pause it the same way. The
+    `/api/pay/{code}` routes (tag `trainer`) spend the per-address budget and count wrong
+    payment codes the same way, for payment links only.
 
     ### Sessions
     The cookie/bearer value is `<payload>.<hmac>` where the payload is
@@ -3967,7 +3969,8 @@ paths:
       summary: "Trainer: publish the draft as a new version"
       description: |
         Copies the draft program into the next numbered version and makes it the current one. At most
-        50 versions are kept; the oldest goes first, never the current one. A draft with no
+        50 versions are kept; the oldest goes first, never the current one nor the one a billing
+        block is serving the student. A draft with no
         exercise in any phase cannot be published. `_rev` as in `PUT .../rx/draft`.
       requestBody:
         required: true
@@ -5115,6 +5118,116 @@ paths:
               example: { error: "another profile already signs in with this name", code: "name-taken" }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /api/pay/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        description: The `code` of the invoice.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: payView
+      summary: See the invoice of a payment link
+      description: |
+        What the payment page shows: who charges, what for and the Pix key to pay to. Never the
+        student's name. No money passes through the server. An unknown code, a cancelled invoice
+        and a trainer who is not approved all answer the same 404, and each counts against the
+        caller's address (see *Throttling*). No session needed. `Cache-Control: no-store`.
+      security: []
+      responses:
+        '200':
+          description: The invoice.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayView' }
+        '404':
+          description: Unknown code, cancelled invoice, or a trainer who is not approved and active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "not found" }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/pay/{code}/reported:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        description: The `code` of the invoice.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: payReported
+      summary: Say that an invoice was paid
+      description: |
+        `open` to `review`: the trainer is notified and checks their bank. Repeating it answers 200
+        and changes nothing. No body and no session needed. `Cache-Control: no-store`.
+      security: []
+      responses:
+        '200':
+          description: The invoice as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayView' }
+        '400':
+          description: '`no-pix`: the trainer has no Pix key, so there is nothing to report.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`origin-mismatch`: the request came from another site.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`bad-transition`: the invoice is already paid.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Unknown code, cancelled invoice, or a trainer who is not approved and active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "not found" }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/student/invoices:
+    get:
+      tags: [trainer]
+      operationId: studentInvoices
+      summary: 'Student: my invoices'
+      description: |
+        Only the caller's own, cancelled ones left out. For a student account whose trainer is
+        approved and active; any other caller gets the same 404 as a path that does not exist.
+        `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The invoices and the day.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string, description: The secret of the payment link. }
+                        amount: { type: integer, description: Centavos. }
+                        due: { type: string, description: '`YYYY-MM-DD`.' }
+                        description: { type: string }
+                        status: { type: string, enum: [open, review, paid] }
+                        overdue: { type: boolean }
+                        paid: { oneOf: [{ type: string }, { type: 'null' }], description: The day it was marked paid. }
+                  today: { type: string, description: Today in the trainer's zone. }
+                  advanceDays: { type: integer, description: How many days before the due date an invoice is made. }
+                  paused: { type: boolean, description: 'A block is in force: new versions of the plan are held back.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/student/trainer:
     get:
       tags: [trainer]
@@ -5152,7 +5265,8 @@ paths:
       summary: 'Student: which version of my plan is current'
       description: |
         Only the number, to check cheaply whether the plan the trainer published is newer than
-        the one the app already applied. `v` is `null` when nothing is published. For a
+        the one the app already applied. `v` is `null` when nothing is published. While a billing
+        block is in force it is the version that was current when the block began. For a
         student account whose trainer is approved and active; any other caller gets the same
         404 as a path that does not exist.
       responses:
@@ -5174,8 +5288,9 @@ paths:
       operationId: studentRx
       summary: 'Student: read the plan my trainer published'
       description: |
-        The current published version with its program, never the draft and never an older
-        version. A program of exactly one phase also carries that phase's `bundle`, for the
+        The current published version with its program, never the draft. While a billing block is
+        in force it is the version that was current when the block began, or `{ v: null }` if there
+        was none. A program of exactly one phase also carries that phase's `bundle`, for the
         stage 2a app; with several phases there is no `bundle` key. `{ v: null }` when nothing is published. The plan is always the caller's own.
         For a student account whose trainer is approved and active; any other caller gets the
         same 404 as a path that does not exist.
@@ -5829,6 +5944,27 @@ components:
         method: { type: string, enum: [pix, cash, other] }
         cancelled: { type: string }
         notified: { type: object, description: Which notices have been sent. }
+
+    PayView:
+      type: object
+      description: An invoice as whoever holds its payment link sees it.
+      properties:
+        trainerName: { type: string }
+        description: { type: string }
+        amount: { type: integer, description: Centavos. }
+        due: { type: string, description: '`YYYY-MM-DD`.' }
+        status: { type: string, enum: [open, review, paid] }
+        overdue: { type: boolean }
+        paid: { oneOf: [{ type: string }, { type: 'null' }], description: The day it was marked paid. }
+        txid: { type: string, description: 'The invoice id, the reference inside the Pix code.' }
+        pix:
+          oneOf:
+            - type: object
+              properties:
+                key: { type: string }
+                name: { type: string }
+                city: { type: string }
+            - { type: 'null' }
 
     BillingStudent:
       type: object

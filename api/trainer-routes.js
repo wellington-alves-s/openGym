@@ -127,14 +127,20 @@ export function trainerRoutes({
     if (!isStudent(user)) { json(res, 404, NOT_FOUND); return null; }
     return user;
   };
-  // The published version of the signed-in student's own plan ({ v: null } when none), else null after
-  // the answer. The file is the session's own id under the trainer on their record, read once.
-  const studentRx = (req, res) => {
+  // The signed-in student and the approved trainer on their record, else null after the answer.
+  const studentAndTrainer = (req, res) => {
     const me = studentSession(req, res); if (!me) return null;
     const trainer = db.users.find(u => u.id === me.trainerId);
     if (!isApprovedTrainer(trainer)) { json(res, 404, NOT_FOUND); return null; }
-    const rx = readRx(DATA, trainer.id, me.id);
-    return (rx && currentOf(rx)) || { v: null };
+    return { me, trainer };
+  };
+  // The version of their own plan the student gets ({ v: null } when none), else null after the answer:
+  // the published one, or while a billing block is in force the one it froze. An unreadable file throws.
+  const studentRx = (req, res) => {
+    const g = studentAndTrainer(req, res); if (!g) return null;
+    const frozen = billing.frozen(g.trainer.id, g.me.id);
+    const rx = readRx(DATA, g.trainer.id, g.me.id);
+    return (rx && (frozen === undefined ? currentOf(rx) : versionOf(rx, frozen))) || { v: null };
   };
   // The models routes: the trainer's profile and the model the path names (null after a 404 for an
   // unknown, foreign or hostile id: a trainer only ever reads their own file). Each model has its own
@@ -198,7 +204,7 @@ export function trainerRoutes({
     const shares = sharesOf(db.users.find(u => u.id === rec.id)?.consent);
     return { shares, data: projectState(state, shares, linkedDayOf(rec.linkedAt)) };
   };
-  // A change to the stored plan: `apply(rx, body)` is one of rx.js's pure functions. The guard, the
+  // A change to the stored plan: `apply(rx, body, g)` ends in one of rx.js's pure functions. The guard, the
   // read, the _rev check and the write follow each other with no await, so two saves cannot both pass.
   // → { g, body, rx } with what was written, or null after the answer (a stale _rev is a 409 with the current plan).
   const rxChange = async (req, res, apply) => {
@@ -208,9 +214,9 @@ export function trainerRoutes({
     if (!Number.isInteger(body._rev)) { json(res, 400, { error: '_rev must be a whole number', code: 'bad-rev' }); return null; }
     if (body._rev !== rx._rev) { json(res, 409, { error: 'the plan changed elsewhere', code: 'conflict', rx: rxView(rx) }); return null; }
     let next;
-    try { next = apply(rx, body); }
+    try { next = apply(rx, body, g); }
     catch (e) {
-      if (!e.code) throw e;
+      if (!e.code || e.syscall) throw e;   // a file error (billing.frozen) has a code too
       json(res, e.code === 'no-such-version' ? 404 : 400, { error: e.code.replace(/-/g, ' '), code: e.code });
       return null;
     }
@@ -316,7 +322,7 @@ export function trainerRoutes({
 
   return {
     ...joinRoutes,
-    ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentSession, addressPaused, strikeAddress }),
+    ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;
@@ -437,14 +443,19 @@ export function trainerRoutes({
     },
 
     'POST /api/trainer/students/{id}/rx/publish': async (req, res) => {
-      const done = await rxChange(req, res, (rx, body) => publishDraft(rx, body.note, Date.now())); if (!done) return;
+      const done = await rxChange(req, res, (rx, body, g) => {
+        // Settled before the current version changes, so a block that is due freezes the one the student has.
+        const keep = billing.frozen(g.trainer.id, g.rec.id);
+        return publishDraft(rx, body.note, Date.now(), keep);
+      }); if (!done) return;
       audit(req, 'rx.publish', { user: done.g.trainer, target: done.g.rec, msg: `v${done.rx.current}` });
       json(res, 200, { rx: rxView(done.rx), v: done.rx.current });
     },
 
     'POST /api/trainer/students/{id}/rx/restore': async (req, res) => {
-      const done = await rxChange(req, res, (rx, body) => {
+      const done = await rxChange(req, res, (rx, body, g) => {
         if (!Number.isInteger(body.v)) throw Object.assign(new Error('bad-version'), { code: 'bad-version' });
+        billing.update(g.trainer.id, g.rec.id);   // as on publish; a restore drops no version
         return restoreVersion(rx, body.v, Date.now());
       }); if (!done) return;
       audit(req, 'rx.restore', { user: done.g.trainer, target: done.g.rec, msg: `v${done.body.v}` });

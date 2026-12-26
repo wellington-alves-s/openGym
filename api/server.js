@@ -1182,7 +1182,9 @@ const THROTTLED = {
   'POST /api/pair/create': null,
   'DELETE /api/account/passkeys': null,
   // Deleting the account: the same, for the password that may prove it.
-  'POST /api/account/delete': null
+  'POST /api/account/delete': null,
+  // The payment link: the handlers count the wrong codes themselves (billing-routes.js).
+  'GET /api/pay/{code}': null, 'POST /api/pay/{code}/reported': null
 };
 
 // Which address the throttle counts against. Unlike clientIp() above, which only labels a log

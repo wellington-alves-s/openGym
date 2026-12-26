@@ -1,11 +1,13 @@
-/* The billing routes: what a trainer charges their students. Spread into trainer-routes.js's table, so they
+/* The billing routes: what a trainer charges their students, the public payment link and the student's own
+ * invoices. Spread into trainer-routes.js's table, so they
  * exist only with TRAINER_MODE on. A student's file changes only through billing.update (billing-engine.js),
  * and no code, amount or description goes to the log or the audit. */
 import crypto from 'node:crypto';
-import { METHODS, checkInvoice, checkPlan, checkSettings, clockIn, newInvoice, transition } from './billing.js';
+import { METHODS, checkInvoice, checkPlan, checkSettings, clockIn, isOverdue, newInvoice, transition } from './billing.js';
 import { billedStudents } from './billing-store.js';
 import { isDate } from './rx.js';
-import { listStudents } from './trainer-store.js';
+import { isApprovedTrainer } from './trainer-access.js';
+import { listStudents, readStudent } from './trainer-store.js';
 
 const PLAN_PATH = /^\/api\/trainer\/billing\/plans\/([^/]+)$/;
 const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)\/billing\/(subscription|block|invoices(?:\/([^/]+)(\/confirm|\/deny|\/pay|\/undo|\/cancel)?)?)$/;
@@ -37,7 +39,7 @@ const isZone = tz => {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
 };
 
-export function billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent }) {
+export function billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }) {
   // The zone the app sent is stored before anything works out "today".
   const keepZone = (trainerId, tz) => { if (isZone(tz)) billing.saveSettings(trainerId, { tz }); };
   const view = (rec, file) => ({
@@ -90,7 +92,63 @@ export function billingRoutes({ json, readBody, audit, db, DATA, billing, traine
     json(res, ...answer);
   };
 
+  // What whoever pays gets to see of an invoice.
+  const payable = (x, today) => ({ description: x.description, amount: x.amount, due: x.due, status: x.status, overdue: isOverdue(x, today), paid: x.paid ?? null });
+
+  /* The payment link (public). A wrong code, a cancelled invoice and a trainer who is not approved all look
+   * the same: one 404, one strike against the address. `fn(invoices, i, ctx)` may change the invoice or
+   * return a refusal. → { hit, invoice }, or null after the answer. */
+  const openPay = (req, res, fn) => {
+    if (addressPaused(req, res, 'pay')) return null;
+    const hit = billing.find(req.payCode);
+    const trainer = hit && db.users.find(u => u.id === hit.trainerId);
+    let context, refused;
+    const file = isApprovedTrainer(trainer) ? billing.update(hit.trainerId, hit.studentId, (f, ctx) => {
+      context = ctx;
+      const i = f.invoices.findIndex(x => x.id === hit.invoiceId);
+      if (f.invoices[i].status !== 'cancelled') refused = fn?.(f.invoices, i, ctx);
+    }).file : null;
+    const invoice = file?.invoices.find(x => x.id === hit.invoiceId);
+    if (!invoice || invoice.status === 'cancelled') { strikeAddress(req, 'pay'); json(res, 404, NOT_FOUND); return null; }
+    if (refused) { json(res, ...refused); return null; }
+    const { pix } = context.settings;
+    json(res, 200, {
+      trainerName: trainer.name, ...payable(invoice, context.today), txid: invoice.id,
+      pix: pix && { key: pix.key, name: pix.name, city: pix.city }
+    });
+    return { hit, invoice };
+  };
+
   return {
+    'GET /api/pay/{code}': async (req, res) => { openPay(req, res); },
+
+    'POST /api/pay/{code}/reported': async (req, res) => {
+      let changed = false;
+      const done = openPay(req, res, (invoices, i, { settings, today }) => {
+        const moved = transition(invoices[i], 'report', today);
+        if (!moved) return refusal(409, 'bad-transition');
+        if (moved.changed && !settings.pix) return refusal(400, 'no-pix');
+        invoices[i] = moved.invoice;
+        changed = moved.changed;
+      });
+      if (!done || !changed) return;
+      const { trainerId, studentId, invoiceId } = done.hit;
+      const rec = readStudent(DATA, trainerId, studentId);
+      audit(req, 'pay.reported', { target: rec, msg: invoiceId });   // no `user`: anyone with the link can say so
+      billing.reported(trainerId, rec.name);
+    },
+
+    'GET /api/student/invoices': async (req, res) => {
+      const g = studentAndTrainer(req, res); if (!g) return;
+      const { file, result } = billing.update(g.trainer.id, g.me.id, (f, ctx) => ctx);
+      if (!file) return json(res, 404, NOT_FOUND);
+      const { settings, today } = result;
+      json(res, 200, {
+        invoices: file.invoices.filter(x => x.status !== 'cancelled').map(x => ({ code: x.code, ...payable(x, today) })),
+        today, advanceDays: settings.advanceDays, paused: 'frozen' in file.block
+      });
+    },
+
     'GET /api/trainer/billing': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;
       const settings = billing.settings(trainer.id);   // damaged: a 500, not every student unreadable
