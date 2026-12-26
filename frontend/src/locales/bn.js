@@ -190,7 +190,6 @@ export default {
   'Your student gets this plan the next time they open the app.': 'পরের বার অ্যাপ খুললে আপনার শিক্ষার্থী এই প্ল্যানটি পাবেন।',
   'You can also share': 'আপনি এগুলোও শেয়ার করতে পারেন',
   'You will no longer see their workouts. They keep their own account and data.': 'আপনি আর তাঁর ওয়ার্কআউট দেখতে পাবেন না। তাঁর নিজের অ্যাকাউন্ট ও ডেটা থেকে যাবে।',
-  '{0} sees your workouts. You choose what else to share.': '{0} আপনার ওয়ার্কআউট দেখতে পান। আর কী শেয়ার করবেন তা আপনি ঠিক করবেন।',
   '{0} will no longer see your workouts. You keep your own account and data.': '{0} আর আপনার ওয়ার্কআউট দেখতে পাবেন না। আপনার অ্যাকাউন্ট ও ডেটা আপনার কাছেই থাকবে।',
   '{0} will not be able to use the link any more.': '{0} আর এই লিঙ্ক ব্যবহার করতে পারবেন না।',
   '{0} will see your workouts': '{0} আপনার ওয়ার্কআউট দেখতে পাবেন',
@@ -3291,4 +3290,10 @@ export default {
   'Messages this week': 'Messages this week',
   'Inactive': 'Inactive',
   'Could not load your students’ levels.': 'Could not load your students’ levels.',
+  '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.': '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.',
+  'Your notes are not shared.': 'Your notes are not shared.',
+  'Includes sex, birth date and height.': 'Includes sex, birth date and height.',
+  'Includes photos and videos of workouts and exercises.': 'Includes photos and videos of workouts and exercises.',
+  'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.',
+  'WhatsApp for students': 'WhatsApp for students',
 }

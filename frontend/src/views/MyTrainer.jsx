@@ -1,6 +1,7 @@
 // A student's page for their trainer (Settings → My trainer, only with a trainer): who it is, what
 // else they share besides the workouts, and leaving. The three switches save at once; the server
-// has the last word, so a refused save puts the switch back.
+// has the last word, so a refused save puts the switch back. A yes from before the text named all
+// that goes is asked for again (the card with Confirm).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
@@ -11,7 +12,10 @@ import { fmtDate, isoOf } from '../lib/format.js'
 import { myTrainer, setConsent, leaveTrainer } from '../lib/trainer-api.js'
 import { appliedVersion } from '../lib/prescription.js'
 import { confirmSheet } from '../sheets.jsx'
-import { Button, Switch } from '../components/ui.jsx'
+import { whatsappLink } from '../lib/whatsapp.js'
+import { Button } from '../components/ui.jsx'
+import { openExternal } from '../components/CustomMedia.jsx'
+import ShareChoices, { CONSENT_TEXT } from '../components/ShareChoices.jsx'
 import { programNow, monthLabel } from '../components/ProgramCard.jsx'
 
 const say = e => useUI.getState().toast(e?.data?.error || e?.message || t('Could not save. Try again.'))
@@ -39,15 +43,16 @@ export default function MyTrainer() {
 
   const { consent } = info
   const month = programNow(uid)
-  const flip = async key => {
+  const whatsapp = whatsappLink(info.trainer.whatsapp)
+  const save = async patch => {
     if (inFlight.current) return
     inFlight.current = true; setSaving(true)
-    const before = consent
-    // The server wants all three every time.
-    const next = { measures: !!before.measures, photos: !!before.photos, diet: !!before.diet, [key]: !before[key] }
-    setInfo(i => ({ ...i, consent: { ...i.consent, ...next } }))
-    try { await setConsent(next) } catch (e) {
-      setInfo(i => ({ ...i, consent: before }))
+    // The server wants all three every time. `text` only ever comes from Confirm.
+    const next = { measures: !!consent.measures, photos: !!consent.photos, diet: !!consent.diet, ...patch }
+    const show = c => setInfo(i => ({ ...i, consent: { ...i.consent, ...c } }))
+    if (!patch.text) show(next)   // a switch moves at once; the card waits for the server
+    try { await setConsent(next); show(next) } catch (e) {
+      show(consent)
       say(e)
     } finally { inFlight.current = false; setSaving(false) }
   }
@@ -69,21 +74,19 @@ export default function MyTrainer() {
 
   return <>
     <div className="card">
-      <div><strong>{info.trainer.name}</strong></div>
+      <div className="row between">
+        <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{info.trainer.name}</strong>
+        {whatsapp && <Button size="sm" icon="chat" style={{ flex: 'none' }} onClick={() => openExternal(whatsapp)}>WhatsApp</Button>}
+      </div>
       {info.since && <div className="small dim">{fmtDate(isoOf(new Date(info.since)), false, true)}</div>}
       {planVersion > 0 && <div className="small dim">{t('Training plan: version {0}', planVersion)}</div>}
       {planVersion > 0 && month && <div className="small dim prog-line">{month.now.state === 'after' ? t('Program finished') : monthLabel(month.now, month.program.phases.length)}</div>}
     </div>
-    <p className="small muted">{t('{0} sees your workouts. You choose what else to share.', info.trainer.name)}</p>
-    <div className="card">
-      <div className="row between small" style={{ marginBottom: 10 }}>
-        <span>{t('Workouts')}</span><span className="dim">{t('Always on')}</span>
-      </div>
-      {[['measures', t('Body measurements')], ['photos', t('Progress photos')], ['diet', t('Diet')]].map(([key, label]) => <div key={key} className="row between" style={{ margin: '8px 0' }}>
-        <span>{label}</span>
-        <Switch aria-label={label} checked={consent[key]} aria-disabled={saving} onChange={() => flip(key)} />
-      </div>)}
-    </div>
+    {consent.text < CONSENT_TEXT && <div className="card">
+      <div className="small" style={{ marginBottom: 10 }}>{t('What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.')}</div>
+      <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
+    </div>}
+    <ShareChoices trainer={info.trainer.name} consent={consent} busy={saving} onFlip={key => save({ [key]: !consent[key] })} />
     <div style={{ height: 14 }} />
     <Button variant="danger" icon="signOut" onClick={leave}>{t('Leave trainer')}</Button>
   </>

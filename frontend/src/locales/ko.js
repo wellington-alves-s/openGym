@@ -190,7 +190,6 @@ export default {
   'Your student gets this plan the next time they open the app.': '회원이 다음에 앱을 열 때 이 플랜을 받습니다.',
   'You can also share': '이것도 공유할 수 있습니다',
   'You will no longer see their workouts. They keep their own account and data.': '더 이상 이 회원의 운동을 볼 수 없습니다. 회원은 자신의 계정과 데이터를 그대로 유지합니다.',
-  '{0} sees your workouts. You choose what else to share.': '{0}님이 내 운동을 볼 수 있습니다. 그 외에 공유할 항목은 직접 선택하세요.',
   '{0} will no longer see your workouts. You keep your own account and data.': '{0}님은 더 이상 내 운동을 볼 수 없습니다. 계정과 데이터는 그대로 유지됩니다.',
   '{0} will not be able to use the link any more.': '{0}님은 더 이상 이 링크를 사용할 수 없습니다.',
   '{0} will see your workouts': '{0}님이 내 운동을 볼 수 있습니다',
@@ -3212,4 +3211,10 @@ export default {
   'Messages this week': 'Messages this week',
   'Inactive': 'Inactive',
   'Could not load your students’ levels.': 'Could not load your students’ levels.',
+  '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.': '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.',
+  'Your notes are not shared.': 'Your notes are not shared.',
+  'Includes sex, birth date and height.': 'Includes sex, birth date and height.',
+  'Includes photos and videos of workouts and exercises.': 'Includes photos and videos of workouts and exercises.',
+  'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.',
+  'WhatsApp for students': 'WhatsApp for students',
 }

@@ -959,7 +959,6 @@ export const PT_BR_OVERRIDES = {
   'Your student gets this plan the next time they open the app.': 'Seu aluno recebe esta ficha na próxima vez que abrir o app.',
   'You can also share': 'Você também pode compartilhar',
   'You will no longer see their workouts. They keep their own account and data.': 'Você deixará de ver os treinos dele. Ele mantém a própria conta e os dados.',
-  '{0} sees your workouts. You choose what else to share.': '{0} vê seus treinos. Você escolhe o que mais compartilhar.',
   '{0} will no longer see your workouts. You keep your own account and data.': '{0} deixará de ver seus treinos. Você mantém sua conta e seus dados.',
   '{0} will not be able to use the link any more.': '{0} não poderá mais usar o link.',
   '{0} will see your workouts': '{0} vai ver seus treinos',
@@ -2299,6 +2298,12 @@ export const PT_BR_OVERRIDES = {
   'Messages this week': 'Recados da semana',
   'Inactive': 'Inativos',
   'Could not load your students’ levels.': 'Não foi possível carregar os níveis dos seus alunos.',
+  '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.': '{0} sempre vê seus treinos e rotinas, peso e meta de peso, exercícios que você criou e os recados que você escrever.',
+  'Your notes are not shared.': 'Suas notas não são compartilhadas.',
+  'Includes sex, birth date and height.': 'Inclui sexo, data de nascimento e altura.',
+  'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
+  'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'O que você compartilha mudou. Sexo, data de nascimento, altura e as fotos de treinos e exercícios só são enviados depois que você confirmar.',
+  'WhatsApp for students': 'WhatsApp para alunos',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

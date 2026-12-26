@@ -99,10 +99,84 @@ describe('MyTrainer', () => {
     const host = await open()
     expect(host.textContent).toContain('Rui')
     expect(host.textContent).toContain('2026')
-    expect(host.textContent).toContain('Rui sees your workouts. You choose what else to share.')
     expect(sw(host, 'Body measurements').getAttribute('aria-checked')).toBe('true')
     expect(sw(host, 'Progress photos').getAttribute('aria-checked')).toBe('false')
     expect(sw(host, 'Diet').getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('says what is always shared, what is not, and what two of the switches include', async () => {
+    const host = await open()
+    expect(host.textContent).toContain('Rui always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.')
+    expect(host.textContent).toContain('Your notes are not shared.')
+    expect(sw(host, 'Body measurements').parentElement.textContent).toContain('Includes sex, birth date and height.')
+    expect(sw(host, 'Progress photos').parentElement.textContent).toContain('Includes photos and videos of workouts and exercises.')
+  })
+
+  describe('confirming what is shared', () => {
+    const CHANGED = 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.'
+
+    it.each([0, 1])('text %i shows the card; Confirm resends the switches as they are, with text 2, and the card goes', async text => {
+      mocks.myTrainer.mockResolvedValue(answer({ text }))
+      const host = await open()
+      expect(host.textContent).toContain(CHANGED)
+      expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
+      tap(button(host, 'Confirm'))
+      await settle()
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 2 }]])
+      expect(host.textContent).not.toContain(CHANGED)
+      expect(button(host, 'Confirm')).toBeUndefined()
+    })
+
+    it('a switch flipped before confirming sends no text, and the card stays', async () => {
+      mocks.myTrainer.mockResolvedValue(answer({ text: 1 }))
+      const host = await open()
+      tap(sw(host, 'Progress photos'))
+      await settle()
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: true, diet: false }]])
+      expect(host.textContent).toContain(CHANGED)
+      tap(button(host, 'Confirm'))
+      await settle()
+      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 2 })
+    })
+
+    it('the card stays until the server has the yes, and after a refusal, which is said', async () => {
+      mocks.myTrainer.mockResolvedValue(answer({ text: 1 }))
+      let refuse
+      mocks.setConsent.mockImplementation(() => new Promise((_, no) => { refuse = () => no(fail(500, { error: 'boom' })) }))
+      const host = await open()
+      tap(button(host, 'Confirm'))
+      expect(host.textContent).toContain(CHANGED)
+      tap(button(host, 'Confirm'))
+      tap(sw(host, 'Diet'))
+      expect(mocks.setConsent).toHaveBeenCalledTimes(1)
+      await act(async () => { refuse() })
+      expect(host.textContent).toContain(CHANGED)
+      expect(mocks.toast).toHaveBeenCalledWith('boom')
+    })
+
+    it('is not asked of a student who already confirmed, or who has no trainer', async () => {
+      mocks.myTrainer.mockResolvedValue(answer({ text: 2 }))
+      let host = await open()
+      expect(button(host, 'Confirm')).toBeUndefined()
+      mocks.myTrainer.mockResolvedValue({ ...answer({ text: 0 }), trainer: null })
+      host = await open()
+      expect(button(host, 'Confirm')).toBeUndefined()
+    })
+  })
+
+  it('opens WhatsApp with the number the trainer gives, and has no button without a usable one', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      mocks.myTrainer.mockResolvedValue({ ...answer(), trainer: { name: 'Rui', whatsapp: '+55 (11) 98888-7777' } })
+      let host = await open()
+      tap(button(host, 'WhatsApp'))
+      expect(opened).toHaveBeenCalledWith('https://wa.me/5511988887777', '_blank', 'noopener,noreferrer')
+      for (const whatsapp of [undefined, 'ask me']) {
+        mocks.myTrainer.mockResolvedValue({ ...answer(), trainer: { name: 'Rui', whatsapp } })
+        host = await open()
+        expect(button(host, 'WhatsApp')).toBeUndefined()
+      }
+    } finally { opened.mockRestore() }
   })
 
   it('shows workouts as always on, not as a switch', async () => {

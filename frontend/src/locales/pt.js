@@ -190,7 +190,6 @@ export default {
   'Your student gets this plan the next time they open the app.': 'O teu aluno recebe este plano da próxima vez que abrir a app.',
   'You can also share': 'Também podes partilhar',
   'You will no longer see their workouts. They keep their own account and data.': 'Deixarás de ver os treinos dele. Ele mantém a conta e os dados.',
-  '{0} sees your workouts. You choose what else to share.': '{0} vê os teus treinos. Tu escolhes o que mais partilhar.',
   '{0} will no longer see your workouts. You keep your own account and data.': '{0} deixará de ver os teus treinos. Manténs a tua conta e os teus dados.',
   '{0} will not be able to use the link any more.': '{0} deixará de poder usar a ligação.',
   '{0} will see your workouts': '{0} vai ver os teus treinos',
@@ -3212,4 +3211,10 @@ export default {
   'Messages this week': 'Mensagens da semana',
   'Inactive': 'Inativos',
   'Could not load your students’ levels.': 'Não foi possível carregar os níveis dos teus alunos.',
+  '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.': '{0} vê sempre os teus treinos e rotinas, o peso e o peso alvo, os exercícios que criaste e as mensagens que escreveres.',
+  'Your notes are not shared.': 'As tuas notas não são partilhadas.',
+  'Includes sex, birth date and height.': 'Inclui sexo, data de nascimento e altura.',
+  'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
+  'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'O que partilhas mudou. O sexo, a data de nascimento, a altura e as fotos de treinos e exercícios só são enviados depois de confirmares.',
+  'WhatsApp for students': 'WhatsApp para alunos',
 }

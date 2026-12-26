@@ -189,7 +189,6 @@ export default {
   'Your student gets this plan the next time they open the app.': '學員下次開啟 App 時會收到這份計畫。',
   'You can also share': '你還可以分享',
   'You will no longer see their workouts. They keep their own account and data.': '你將不再看到他的訓練紀錄。他保留自己的帳號和資料。',
-  '{0} sees your workouts. You choose what else to share.': '{0} 可以看到你的訓練紀錄。其他內容由你決定是否分享。',
   '{0} will no longer see your workouts. You keep your own account and data.': '{0} 將不再看到你的訓練紀錄。你保留自己的帳號和資料。',
   '{0} will not be able to use the link any more.': '{0} 將無法再使用這個連結。',
   '{0} will see your workouts': '{0} 將看到你的訓練紀錄',
@@ -3205,4 +3204,10 @@ export default {
   'Messages this week': 'Messages this week',
   'Inactive': 'Inactive',
   'Could not load your students’ levels.': 'Could not load your students’ levels.',
+  '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.': '{0} always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.',
+  'Your notes are not shared.': 'Your notes are not shared.',
+  'Includes sex, birth date and height.': 'Includes sex, birth date and height.',
+  'Includes photos and videos of workouts and exercises.': 'Includes photos and videos of workouts and exercises.',
+  'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.': 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.',
+  'WhatsApp for students': 'WhatsApp for students',
 }
