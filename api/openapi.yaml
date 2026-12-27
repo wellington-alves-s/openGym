@@ -4741,6 +4741,162 @@ paths:
         '403': { $ref: '#/components/responses/TrainerPending' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/trainer/cashbook:
+    get:
+      tags: [trainer]
+      operationId: trainerCashbook
+      summary: 'Trainer: my own income and expenses'
+      description: |
+        The signed-in trainer's cash book: the entries and the categories they made. Paid student
+        invoices are not in it (see `GET /api/trainer/billing`). A file that cannot be read is a
+        500, and nothing is written over it. Amounts are whole centavos. Approved trainers only,
+        the answer is `Cache-Control: no-store`, and nothing of the cash book is audited.
+      responses:
+        '200':
+          description: The cash book.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cashbook' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/cashbook/entries/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 'The entry id, made by the app: 8 to 40 of `A-Z a-z 0-9 _ -`, never a built-in category id.'
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerCashEntrySave
+      summary: 'Trainer: add or change an entry'
+      description: |
+        Creates the entry with this id, or replaces it, so sending it again does not duplicate
+        it. Up to 5000 entries. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, amount, date, category]
+              properties:
+                type: { type: string, enum: [in, out] }
+                amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. The sign comes from `type`. }
+                date: { type: string, format: date, description: May be in the future. }
+                category: { type: string, description: 'A built-in category or one of your own, of the same type. Built-in: `classes`, `other-in`, `rent`, `transport`, `equipment`, `taxes`, `marketing`, `courses`, `other-out`.' }
+                description: { type: string, maxLength: 100 }
+            example: { type: out, amount: 60000, date: "2026-12-03", category: rent, description: "Studio" }
+      responses:
+        '200':
+          description: The cash book as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cashbook: { $ref: '#/components/schemas/Cashbook' }
+        '400':
+          description: '`bad-id`, `bad-type`, `bad-amount`, `bad-date`, `bad-category`, `bad-description` or `too-many-entries`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    delete:
+      tags: [trainer]
+      operationId: trainerCashEntryRemove
+      summary: 'Trainer: delete an entry'
+      description: |
+        An id that is already gone answers the same 200. Approved trainers only.
+      responses:
+        '200':
+          description: The cash book as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cashbook: { $ref: '#/components/schemas/Cashbook' }
+        '400':
+          description: '`bad-id`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/cashbook/categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 'The category id, made by the app: 8 to 40 of `A-Z a-z 0-9 _ -`, never a built-in category id.'
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerCashCategorySave
+      summary: 'Trainer: add or rename a category'
+      description: |
+        Creates the category with this id, or renames it. Its type cannot be changed. Up to 30
+        of each type. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, name]
+              properties:
+                type: { type: string, enum: [in, out] }
+                name: { type: string, minLength: 1, maxLength: 40 }
+            example: { type: out, name: "Fuel" }
+      responses:
+        '200':
+          description: The cash book as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cashbook: { $ref: '#/components/schemas/Cashbook' }
+        '400':
+          description: '`bad-id`, `bad-type`, `bad-name` or `too-many-categories`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    delete:
+      tags: [trainer]
+      operationId: trainerCashCategoryRemove
+      summary: 'Trainer: delete a category'
+      description: |
+        Its entries move to `other-in` or `other-out`, by type. An id that is already gone
+        answers the same 200. Approved trainers only.
+      responses:
+        '200':
+          description: The cash book as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cashbook: { $ref: '#/components/schemas/Cashbook' }
+        '400':
+          description: '`bad-id`: a built-in category stays.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/trainer/models:
     get:
       tags: [trainer]
@@ -5911,6 +6067,30 @@ components:
         name: { type: string, maxLength: 25 }
         city: { type: string, maxLength: 15 }
 
+    Cashbook:
+      type: object
+      description: A trainer's own income and expenses.
+      properties:
+        categories:
+          type: array
+          description: Only the ones the trainer made.
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [in, out] }
+              name: { type: string }
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [in, out] }
+              amount: { type: integer, description: Centavos. }
+              date: { type: string, format: date }
+              category: { type: string }
+              description: { type: string, description: Empty when none. }
     BillingSettings:
       type: object
       properties:
