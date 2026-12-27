@@ -139,9 +139,54 @@ export function writeNotes(dir, trainerId, studentId, text) {
   return next;
 }
 
-// What every trainer wrote about one student, for when that account is deleted. A folder that fails
-// does not stop the others; the first error is thrown after them.
-export function removeNotesEverywhere(dir, studentId) {
+// The diet plans (diet.js), health data: `diet/<studentId>.json`, `diet-models.json` and `foods.json` in the
+// trainer's folder. All strict: only a missing file reads as empty, so a damaged one is never written over.
+const dietFile = (dir, trainerId, studentId) => path.join(dir, 'trainers', trainerId, 'diet', studentId + '.json');
+const trainerFile = (dir, trainerId, name) => path.join(dir, 'trainers', trainerId, name);
+
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  atomicWrite(file, JSON.stringify(value), 0o600);
+  return value;
+}
+
+export const readDiet = (dir, trainerId, studentId) => (validId(trainerId) && validId(studentId)
+  ? readStrict(dietFile(dir, trainerId, studentId), () => null, d => isObj(d) && Number.isInteger(d._rev) && isObj(d.draft) && Array.isArray(d.versions) && (d.current === null || Number.isInteger(d.current)))
+  : null);
+
+export function writeDiet(dir, trainerId, studentId, doc) {
+  if (!validId(trainerId) || !validId(studentId)) throw new Error('bad-id');
+  return writeJson(dietFile(dir, trainerId, studentId), { ...doc, _rev: (readDiet(dir, trainerId, studentId)?._rev || 0) + 1 });
+}
+
+export function removeDiet(dir, trainerId, studentId) {
+  if (!validId(trainerId) || !validId(studentId)) return;
+  fs.rmSync(dietFile(dir, trainerId, studentId), { force: true });
+}
+
+export function readDietModels(dir, trainerId) {
+  const none = () => ({ models: [] });
+  return validId(trainerId) ? readStrict(trainerFile(dir, trainerId, 'diet-models.json'), none, p => isObj(p) && Array.isArray(p.models)) : none();
+}
+
+export function writeDietModels(dir, trainerId, doc) {
+  if (!validId(trainerId)) throw new Error('bad-id');
+  return writeJson(trainerFile(dir, trainerId, 'diet-models.json'), doc);
+}
+
+export function readFoods(dir, trainerId) {
+  const none = () => ({ _rev: 0, foods: [], measures: {} });
+  return validId(trainerId) ? readStrict(trainerFile(dir, trainerId, 'foods.json'), none, d => isObj(d) && Number.isInteger(d._rev) && Array.isArray(d.foods) && isObj(d.measures)) : none();
+}
+
+export function writeFoods(dir, trainerId, doc) {
+  if (!validId(trainerId)) throw new Error('bad-id');
+  return writeJson(trainerFile(dir, trainerId, 'foods.json'), { ...doc, _rev: readFoods(dir, trainerId)._rev + 1 });
+}
+
+// One file about a student in every trainer's folder, for when that account is deleted. A folder that
+// fails does not stop the others; the first error is thrown after them.
+function removeEverywhere(dir, studentId, fileOf) {
   if (!validId(studentId)) return;
   let trainers;
   try { trainers = fs.readdirSync(path.join(dir, 'trainers')); }
@@ -149,15 +194,19 @@ export function removeNotesEverywhere(dir, studentId) {
   let failed;
   for (const t of trainers) {
     if (!validId(t)) continue;
-    try { fs.rmSync(notesFile(dir, t, studentId), { force: true }); }
+    try { fs.rmSync(fileOf(dir, t, studentId), { force: true }); }
     catch (e) { failed ||= e; }
   }
   if (failed) throw failed;
 }
 
+export const removeNotesEverywhere = (dir, studentId) => removeEverywhere(dir, studentId, notesFile);
+export const removeDietEverywhere = (dir, studentId) => removeEverywhere(dir, studentId, dietFile);
+
 export function removeStudent(dir, trainerId, studentId) {
   if (!validId(trainerId) || !validId(studentId)) return false;
   removeRx(dir, trainerId, studentId);
+  removeDiet(dir, trainerId, studentId);
   fs.rmSync(notesFile(dir, trainerId, studentId), { force: true });
   try { fs.unlinkSync(path.join(studentsDir(dir, trainerId), studentId + '.json')); return true; }
   catch { return false; }

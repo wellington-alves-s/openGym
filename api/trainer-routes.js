@@ -13,6 +13,7 @@ import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detac
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile, readNotes, writeNotes } from './trainer-store.js';
 import { billingRoutes } from './billing-routes.js';
 import { cashbookRoutes } from './cashbook-routes.js';
+import { dietRoutes } from './diet-routes.js';
 import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
@@ -328,6 +329,7 @@ export function trainerRoutes({
     ...joinRoutes,
     ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }),
     ...cashbookRoutes({ json, readBody, DATA, trainerGuard }),
+    ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, billing }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;
