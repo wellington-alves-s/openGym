@@ -160,11 +160,19 @@ async function attempt(kind, opts) {
     return null
   }
 }
+const diaryLost = () => t('The food diary could not be saved on this device. What is not on your server will be lost if the app closes.')
+// What Settings says after leaving with something still owed: "kept" only for what is.
+export function keptMessage(r) {
+  if (!r.diaryAtRisk) return t('The changes your server has not seen are kept on this device, and added back when it connects as this account again.')
+  return r.count !== 0 || r.media
+    ? diaryLost() + ' ' + t('The other changes your server has not seen are kept on this device, and added back when it connects as this account again.')
+    : diaryLost()
+}
 export async function leaveServer(kind, { exportBackup, exportBackupZip, done }) {
   const r = await attempt(kind)
   if (!r) return
   if (r.owed && !r.stashed) {
-    ui().openSheet(close => <OwedSheet kind={kind} count={r.count} media={r.media || 0} diary={r.diary || 0} exportBackup={exportBackup} exportBackupZip={exportBackupZip} done={done} close={close} />, { kind: 'center', locked: true })
+    ui().openSheet(close => <OwedSheet kind={kind} count={r.count} media={r.media || 0} diary={r.diary || 0} diaryAtRisk={!!r.diaryAtRisk} exportBackup={exportBackup} exportBackupZip={exportBackupZip} done={done} close={close} />, { kind: 'center', locked: true })
     return
   }
   done(r)
@@ -173,12 +181,14 @@ export async function leaveServer(kind, { exportBackup, exportBackupZip, done })
 // `media`: photos or videos of custom exercises the server has not confirmed (useStore
 // unsyncedChanges). They are owed like any change, so the sheet names them; while there are any,
 // its export writes the backup with them (the plain JSON would leave exactly those out).
-// `diary`: food diary changes still queued, named too; no backup holds the diary.
-export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary0 = 0, exportBackup, exportBackupZip, done, close }) {
+// `diary`: food diary changes still queued, named too. No backup holds the diary, so when it is all
+// that waits none is offered. `diaryAtRisk`: they are only in memory, so no promise to keep them.
+export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary0 = 0, diaryAtRisk: atRisk0 = false, exportBackup, exportBackupZip, done, close }) {
   const sync = useStore(s => s.sync)
   const [count, setCount] = useState(count0)
   const [media, setMedia] = useState(media0)
   const [diary, setDiary] = useState(diary0)
+  const [atRisk, setAtRisk] = useState(atRisk0)
   const [busy, setBusy] = useState(false)
   const [tried, setTried] = useState(false)
   const view = connectionView(sync)
@@ -197,7 +207,7 @@ export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary
     setBusy(false)
     if (!r) return
     if (!r.owed || r.stashed) return finish(r)
-    setCount(r.count); setMedia(r.media || 0); setDiary(r.diary || 0); setTried(true)
+    setCount(r.count); setMedia(r.media || 0); setDiary(r.diary || 0); setAtRisk(!!r.diaryAtRisk); setTried(true)
   }
   const anyway = async () => {
     setBusy(true)
@@ -207,6 +217,7 @@ export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary
     if (r.owed && !r.stashed) { toast(t('Couldn’t keep a copy of the changes on this device. Nothing was removed.')); return }
     finish(r)
   }
+  const diaryOnly = diary > 0 && count === 0 && !media
   return <div style={{ textAlign: 'center', padding: '4px 0' }}>
     <h3 style={{ marginBottom: 8 }}>{t('Not everything is on your server yet')}</h3>
     {(count !== 0 || (!media && !diary)) && <div style={{ marginBottom: 6, fontWeight: 600 }}>
@@ -214,22 +225,28 @@ export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary
     </div>}
     {media > 0 && <div style={{ marginBottom: 6, fontWeight: 600 }}>{tn('{0} photo or video has not reached your server yet.', '{0} photos or videos have not reached your server yet.', media)}</div>}
     {diary > 0 && <div style={{ marginBottom: 6, fontWeight: 600 }}>{tn('{0} food diary entry has not reached your server yet.', '{0} food diary entries have not reached your server yet.', diary)}</div>}
-    {(tried || refused) && view && <div className="small" style={{ color: 'var(--red)', marginBottom: 6 }}>{view.line}</div>}
+    {diary > 0 && atRisk && <div className="small" style={{ color: 'var(--red)', marginBottom: 6 }}>{diaryLost()}</div>}
+    {(tried || refused) && view && view.tone !== 'ok' && <div className="small" style={{ color: 'var(--red)', marginBottom: 6 }}>{view.line}</div>}
     {/* It names the button below it: Try again, or Pair again / Sign in where the server refuses. */}
     <div className="muted small" style={{ marginBottom: 18, lineHeight: 1.5 }}>
-      {refused
+      {diaryOnly
+        ? !atRisk && t('Going ahead anyway keeps what is not on your server yet on this device, and sends it once this device connects to this server as this account again.')
+        : refused
         ? (MOBILE
           ? t('Pair again, or export a backup first. Going ahead anyway keeps a copy of these changes on this device until it connects to this server as this account again. Then they’re added back.')
           : t('Sign in again, or export a backup first. Going ahead anyway keeps a copy of these changes on this device until it connects to this server as this account again. Then they’re added back.'))
         : t('Try again, or export a backup first. Going ahead anyway keeps a copy of these changes on this device until it connects to this server as this account again. Then they’re added back.')}
+      {!diaryOnly && diary > 0 && ' ' + t('The backup does not include the food diary.')}
     </div>
     {refused && MOBILE && <><button className="btn primary" disabled={busy} onClick={() => { close(); pairAgain() }}>{t('Pair again')}</button><div style={{ height: 8 }} /></>}
     {refused && !MOBILE && canSignIn() && <><button className="btn primary" disabled={busy} onClick={() => { close(); signInAgain() }}>{pwOn() ? t('Sign in') : t('Sign in with passkey')}</button><div style={{ height: 8 }} /></>}
     {!refused && <><button className="btn primary" disabled={busy} onClick={retry}>{busy ? t('Syncing…') : t('Try again')}</button><div style={{ height: 8 }} /></>}
-    {media > 0 && exportBackupZip
-      ? <Button icon="share" disabled={busy} onClick={exportBackupZip}>{t('Export with photos & videos (.zip)')}</Button>
-      : <Button icon="share" disabled={busy} onClick={exportBackup}>{t('Export backup (JSON)')}</Button>}
-    <div style={{ height: 8 }} />
+    {!diaryOnly && <>
+      {media > 0 && exportBackupZip
+        ? <Button icon="share" disabled={busy} onClick={exportBackupZip}>{t('Export with photos & videos (.zip)')}</Button>
+        : <Button icon="share" disabled={busy} onClick={exportBackup}>{t('Export backup (JSON)')}</Button>}
+      <div style={{ height: 8 }} />
+    </>}
     <button className="btn danger" disabled={busy} onClick={anyway}>{LEAVE[kind].anyway()}</button>
     <div style={{ height: 8 }} />
     <Button variant="ghost" className="dim" disabled={busy} onClick={close}>{t('Cancel')}</Button>

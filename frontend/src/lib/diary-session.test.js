@@ -186,6 +186,42 @@ describe('the device queue', () => {
   })
 })
 
+describe('whether what waits would outlive the app', () => {
+  const stored = db => ({ ...db, ready: Promise.resolve(true) })
+  const refusing = db => ({ ...stored(db), update: async () => { throw new Error('full') } })
+  const written = async (db, over) => {
+    const s = session(db, over)
+    await s.write([lunch])
+    await s.flush()
+    return s.kept()
+  }
+
+  it('the database keeps it', async () => {
+    expect(await written(stored(mem()))).toBe(true)
+  })
+
+  it('without IndexedDB, or with a database that refuses writes, it does not', async () => {
+    expect(await written(mem())).toBe(false)
+    expect(await written(refusing(mem()))).toBe(false)
+  })
+
+  it('what a full database already held is still on disk', async () => {
+    const real = mem()
+    await real.set('u1|queue', { 'm|2026-12-27|lunch': lunch })
+    const s = session(refusing(real))
+    await s.flush()
+    expect(await s.kept()).toBe(true)
+  })
+
+  // writeJsonFile swallows a failed write, so the file is read back
+  it('on a phone the queue file counts, only when the write reached it', async () => {
+    let saved = null
+    const file = { read: async () => saved, write: async q => { saved = JSON.parse(JSON.stringify(q)) }, remove: async () => {} }
+    expect(await written(mem(), { file })).toBe(true)
+    expect(await written(mem(), { file: { ...file, read: async () => null, write: async () => {} } })).toBe(false)
+  })
+})
+
 describe('what was sent and downloaded', () => {
   it('stays when the month cannot be read back', async () => {
     const api = server()

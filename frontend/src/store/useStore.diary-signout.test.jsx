@@ -2,13 +2,18 @@
 
 /* The food diary waits in its own queue, outside the synced state. Leaving an account tries to send
    it, says when it could not, and keeps it on this device for that account alone; the cached months
-   go. Deleting the account keeps nothing. (The diary database is a Map here: no IndexedDB.) */
+   go. Deleting the account keeps nothing. (The diary database is a Map here, standing in for IndexedDB.) */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const watch = vi.hoisted(() => ({ fail: false, hang: false, owners: [] }))
+const watch = vi.hoisted(() => ({ fail: false, hang: false, disk: true, owners: [] }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(), setRemoteAuth: vi.fn() }))
 vi.mock('./useUI.js', () => ({ useUI: { getState: () => ({ toast: vi.fn(), stopRest: vi.fn(), abandonWork: vi.fn() }) } }))
 vi.mock('../sheets.jsx', () => ({ askAddDeviceData: async () => true }))
+// The diary database as a browser has it: the Map, saying it keeps (`disk` false: a private window).
+vi.mock('../lib/diary-db.js', async importOriginal => {
+  const real = await importOriginal()
+  return { openDiaryDb: () => ({ ...real.openDiaryDb({ idb: null }), get ready() { return Promise.resolve(watch.disk) } }) }
+})
 // The real diary session, watched: whose the device is when the diary is dropped, and a way to fail.
 vi.mock('../lib/diary-session.js', async importOriginal => {
   const real = await importOriginal()
@@ -78,7 +83,7 @@ async function left() {
 
 beforeEach(() => {
   localStorage.clear()
-  up = true; sent = []; watch.fail = false; watch.hang = false; watch.owners.length = 0
+  up = true; sent = []; watch.fail = false; watch.hang = false; watch.disk = true; watch.owners.length = 0
   api.mockReset()
   api.mockImplementation(server())
   useStore.setState({ S: { ...clone(DEF), _ts: 1 }, user: null, ready: true })
@@ -140,6 +145,14 @@ describe('leaving an account with diary entries unsent', () => {
     await useStore.getState().deleteAccount('Ana')
     expect(watch.owners).toEqual([['wipe', uid, null]])
     expect(await left()).toEqual({ pending: 0, meals: [] })
+  })
+
+  it.each(['signOut', 'signOutAll'])('%s says so when the queue is only in memory, and still lets go', async how => {
+    watch.disk = false
+    await owing()
+    expect(await useStore.getState()[how]()).toEqual({ owed: true, count: 0, diary: 1, diaryAtRisk: true })
+    expect(await useStore.getState()[how]({ force: true })).toEqual({ owed: true, count: 0, diary: 1, diaryAtRisk: true, stashed: true })
+    expect(useStore.getState().user).toBeNull()
   })
 
   it('a diary that fails does not hold the sign-out', async () => {

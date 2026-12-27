@@ -1771,6 +1771,10 @@ export default {
   '{0} photo or video has not reached your server yet.': '아직 서버에 올라가지 않은 사진·동영상이 {0}개 있습니다.',
   '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
   '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
+  'The food diary could not be saved on this device. What is not on your server will be lost if the app closes.': 'The food diary could not be saved on this device. What is not on your server will be lost if the app closes.',
+  'Going ahead anyway keeps what is not on your server yet on this device, and sends it once this device connects to this server as this account again.': 'Going ahead anyway keeps what is not on your server yet on this device, and sends it once this device connects to this server as this account again.',
+  'The backup does not include the food diary.': 'The backup does not include the food diary.',
+  'The other changes your server has not seen are kept on this device, and added back when it connects as this account again.': 'The other changes your server has not seen are kept on this device, and added back when it connects as this account again.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': '사진 또는 동영상 추가',
   'Up to {0} photos or videos per workout.': '운동 한 번에 사진·동영상은 최대 {0}개까지입니다.',

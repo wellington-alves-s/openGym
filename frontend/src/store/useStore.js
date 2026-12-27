@@ -32,7 +32,7 @@ import { sanitizeAccent } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { clearCache as clearRxCache } from '../lib/prescription-cache.js'
 import { clearDietCache } from '../lib/diet-cache.js'
-import { diaryPending, flushDiary, forgetDiary, wipeDiary } from '../lib/diary-session.js'
+import { diaryKept, diaryPending, flushDiary, forgetDiary, wipeDiary } from '../lib/diary-session.js'
 
 const KEY = 'gym_state_v1'
 // Where the saved copy stands with the server: the revision it descends from, and its own `_ts`
@@ -997,7 +997,7 @@ export const useStore = create((set, get) => {
   const diary = async (call, uid) => {
     let timer
     try {
-      await Promise.race([call(uid), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20000) })])
+      return await Promise.race([call(uid), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20000) })])
     } catch (e) { console.warn('diary', e) } finally { clearTimeout(timer) }
   }
 
@@ -1123,7 +1123,13 @@ export const useStore = create((set, get) => {
   }
   // What a sign-out or disconnect answers when something is owed: how many changes, and how many
   // photos or videos, when there are any.
-  const owedResult = (left, extra = {}) => ({ owed: true, count: left.count, ...(left.media ? { media: left.media } : {}), ...(left.diary ? { diary: left.diary } : {}), ...extra })
+  const owedResult = (left, extra = {}) => ({ owed: true, count: left.count, ...(left.media ? { media: left.media } : {}), ...(left.diary ? { diary: left.diary } : {}), ...(left.diaryAtRisk ? { diaryAtRisk: true } : {}), ...extra })
+  // unsyncedChanges for a way out, saying too when the diary's part would not outlive the app.
+  const leaving = async () => {
+    const left = get().unsyncedChanges()
+    if (left.diary && (await diary(diaryKept, get().user.id)) !== true) left.diaryAtRisk = true
+    return left
+  }
   // What a kept copy of the state is for. The diary's queue stays where it is and needs none.
   const stateOwed = left => left.count !== 0 || !!left.media
   const stashOwed = async () => {
@@ -1890,7 +1896,7 @@ export const useStore = create((set, get) => {
        running here is kept aside either way (stashActive), and the rest and hold timers stop. */
     async signOut({ force = false } = {}) {
       await settle()
-      const left = get().unsyncedChanges()
+      const left = await leaving()
       if (left.owed && !force) return owedResult(left)
       await stopTimers()
       if (stateOwed(left) && !(await stashOwed())) return owedResult(left, { stashed: false })
@@ -1949,7 +1955,7 @@ export const useStore = create((set, get) => {
     // the bump didn't reach. Caller reports the error.
     async signOutAll({ force = false } = {}) {
       await settle()
-      const left = get().unsyncedChanges()
+      const left = await leaving()
       if (left.owed && !force) return owedResult(left)
       await stopTimers()
       await api('/api/logout/all', { method: 'POST', body: '{}' })

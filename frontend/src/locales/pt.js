@@ -1771,6 +1771,10 @@ export default {
   '{0} photo or video has not reached your server yet.': '{0} foto ou vídeo ainda não chegou ao teu servidor.',
   '{0} food diary entries have not reached your server yet.': '{0} registos do diário alimentar ainda não chegaram ao teu servidor.',
   '{0} food diary entry has not reached your server yet.': '{0} registo do diário alimentar ainda não chegou ao teu servidor.',
+  'The food diary could not be saved on this device. What is not on your server will be lost if the app closes.': 'Não foi possível guardar o diário alimentar neste dispositivo. O que não está no teu servidor perde-se se a aplicação fechar.',
+  'Going ahead anyway keeps what is not on your server yet on this device, and sends it once this device connects to this server as this account again.': 'Se continuares mesmo assim, o que ainda não está no teu servidor fica neste dispositivo e é enviado quando ele voltar a ligar-se a este servidor com esta conta.',
+  'The backup does not include the food diary.': 'A cópia de segurança não inclui o diário alimentar.',
+  'The other changes your server has not seen are kept on this device, and added back when it connects as this account again.': 'As outras alterações que o teu servidor ainda não tem ficam guardadas neste dispositivo e são novamente adicionadas quando ele voltar a ligar-se com esta conta.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Adicionar foto ou vídeo',
   'Up to {0} photos or videos per workout.': 'Até {0} fotos ou vídeos por treino.',

@@ -267,6 +267,15 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     },
     flush,
     pending: () => Object.keys(queue()).length,
+    // Whether what waits would outlive the app: it is in the database, or on a phone in the queue
+    // file (writeJsonFile swallows a failure, so the file is read back).
+    async kept() {
+      if (durable && !Object.keys(unsaved).length) return true
+      if (!file) return false
+      await filed
+      const back = await file.read()
+      return Object.entries(queue()).every(([k, c]) => back?.[k]?.at === c.at)
+    },
     unsaved: () => unsaved,
     // Signing out drops the cached copies and keeps the queue; `queue: true` drops that and the file.
     async forget({ queue: all = false } = {}) {
@@ -301,6 +310,7 @@ export function useDiary(uid) {
 
 export const flushDiary = uid => diarySession(uid).flush()
 export const diaryPending = uid => diarySession(uid).pending()
+export const diaryKept = uid => diarySession(uid).kept()
 
 const drop = (uid, queue) => {
   const session = diarySession(uid)
