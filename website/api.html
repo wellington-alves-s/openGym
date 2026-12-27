@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>151 endpoints</span>
+    <span>155 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -613,7 +613,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Delete your own account and everything of yours</span>
   </summary>
   <div class="ep-body">
-<p>The signed-in account removes itself for good, with the same clean-up as <code>/api/admin/user/delete</code>: the user record, their passkeys, their push subscriptions, their live presence, their training history file, their uploaded photos and videos (<code>DATA_DIR/uploads/&lt;uid&gt;/</code>) and any Coach credential stored for them. Not reversible. The body carries the account's name, typed back by its owner, and the same proof as setting a password (see OwnerProof): a passkey assertion made for this request, or the current password while <code>PASSWORD_LOGIN</code> is on. A paired phone (Bearer token) cannot hold a passkey for the server, so for a profile with no password that counts the pairing itself is the proof (audited as <code>device</code>; the app asks the phone's own screen lock first); a profile with one sends the current password from the phone too. Cookie sessions always need the proof. The name and the last-admin rule are checked before the proof is asked. The last admin is refused while any other profile remains (the instance would be left with nobody to run it); the only profile on an instance may delete itself. Clears the caller's cookie; every other session and Bearer token of the account stops working with it. Audited as <code>auth.account.delete</code>, with the name and the proof it was made with (<code>passkey</code>, <code>password</code>, <code>device</code>); a refused proof as <code>auth.proof.fail</code> with <code>act: account-delete</code>.</p>
+<p>The signed-in account removes itself for good, with the same clean-up as <code>/api/admin/user/delete</code>: the user record, their passkeys, their push subscriptions, their live presence, their training history file, their food diary (<code>DATA_DIR/diary/&lt;uid&gt;/</code>), their uploaded photos and videos (<code>DATA_DIR/uploads/&lt;uid&gt;/</code>) and any Coach credential stored for them. Not reversible. The body carries the account's name, typed back by its owner, and the same proof as setting a password (see OwnerProof): a passkey assertion made for this request, or the current password while <code>PASSWORD_LOGIN</code> is on. A paired phone (Bearer token) cannot hold a passkey for the server, so for a profile with no password that counts the pairing itself is the proof (audited as <code>device</code>; the app asks the phone's own screen lock first); a profile with one sends the current password from the phone too. Cookie sessions always need the proof. The name and the last-admin rule are checked before the proof is asked. The last admin is refused while any other profile remains (the instance would be left with nobody to run it); the only profile on an instance may delete itself. Clears the caller's cookie; every other session and Bearer token of the account stops working with it. Audited as <code>auth.account.delete</code>, with the name and the proof it was made with (<code>passkey</code>, <code>password</code>, <code>device</code>); a refused proof as <code>auth.proof.fail</code> with <code>act: account-delete</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p>
@@ -4976,6 +4976,55 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-trainerDiaryMonth">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/students/{id}/diary/{month}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: read one month of a student's food diary</span>
+  </summary>
+  <div class="ep-body">
+<p>Only with the student's consent (<code>diet</code> on, and version 3 or later of the text), and only the days from the day the link began. Built field by field: the student's notes never leave. Without consent the answer is <code>{ shared: false }</code>. Only for a student who has joined; another trainer's student, an unknown id and a malformed one all answer the same 404.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student id from <code>GET /api/trainer/students</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">month <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM</code>.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc"><code>{ shared: false }</code>, or the shared part of the month.<span class="r-sig">object | object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>not-linked</code>: the student has not joined (or is no longer linked).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-trainerDietModelsList">
   <summary>
     <span class="m get">GET</span>
@@ -5766,6 +5815,138 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-studentDiary">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/student/diary</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: which months my food diary has, and my own foods</span>
+  </summary>
+  <div class="ep-body">
+<p>For any account with the student role, linked to a trainer or not: the diary is the student's own. Any other caller gets the same 404 as a path that does not exist.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The months that have something, oldest first, and the foods document.<span class="r-sig">{ months: string[], foods: <a href="#schema-DiaryFoods">DiaryFoods</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-studentDiaryPut">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/student/diary</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: save changes to my food diary</span>
+  </summary>
+  <div class="ep-body">
+<p>A list of changes, each writing one meal of a day, one day's menu, one own food or one food's household measures. In each, the newest <code>at</code> wins (an equal one applies again, so resending is harmless), and the server takes <code>at</code> as at most 5 minutes past its own clock. Every change gets its own answer, in the order sent; a refused one does not stop the others. Codes: <code>bad-change</code>, <code>bad-date</code> (from 2 years ago to tomorrow), <code>bad-slot</code>, <code>bad-meal</code>, <code>bad-menu</code>, <code>bad-food</code>, <code>bad-measures</code>, <code>too-many-meals</code> (20 a day), <code>too-many-diary-foods</code> (200 foods), and <code>month-full</code>: the month's file would pass 4 MB, so nothing of that month was written. A file on disk that cannot be read is a server error and nothing of the send is written.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">changes<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-DiaryChange">DiaryChange</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<pre><code>{
+  &quot;changes&quot;: [
+    {
+      &quot;kind&quot;: &quot;meal&quot;,
+      &quot;date&quot;: &quot;2026-12-27&quot;,
+      &quot;slot&quot;: &quot;breakfast&quot;,
+      &quot;at&quot;: 1798372800000,
+      &quot;entry&quot;: {
+        &quot;name&quot;: &quot;Breakfast&quot;,
+        &quot;time&quot;: &quot;07:00&quot;,
+        &quot;skipped&quot;: false,
+        &quot;asPlanned&quot;: true,
+        &quot;items&quot;: [
+          {
+            &quot;text&quot;: &quot;Two eggs and fruit&quot;
+          }
+        ],
+        &quot;note&quot;: &quot;&quot;
+      }
+    }
+  ]
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">One result per change. <code>at</code> is what is now stored; <code>stale</code> means a newer edit was already there.<span class="r-sig">{ results: (object | object)[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>too-many-changes</code>: <code>changes</code> is not a list, or has more than 100.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">413</span>
+    <span class="p-desc"><code>too-big</code>: the body is over 1 MB.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-studentDiaryMonth">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/student/diary/{month}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: read one month of my food diary</span>
+  </summary>
+  <div class="ep-body">
+<p>A month with nothing in it is empty, not a 404. For any account with the student role, linked or not.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">month <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>YYYY-MM</code>.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The month.<span class="r-sig"><a href="#schema-DiaryMonth">DiaryMonth</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-studentConsent">
   <summary>
     <span class="m put">PUT</span>
@@ -6532,7 +6713,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Delete a user and everything of theirs</span>
   </summary>
   <div class="ep-body">
-<p>Removes the account for good: the user record, their passkeys, their push subscriptions, their live presence, their training history file, their uploaded photos and videos (<code>DATA_DIR/uploads/&lt;uid&gt;/</code>) and any Coach credential stored for them. Not reversible; <code>/api/admin/user/disable</code> is the reversible one. An admin cannot delete their own account, the last admin and the owner cannot be deleted, and only the owner deletes another admin. Audited by name, since the id stops meaning anything.</p>
+<p>Removes the account for good: the user record, their passkeys, their push subscriptions, their live presence, their training history file, their food diary, their uploaded photos and videos (<code>DATA_DIR/uploads/&lt;uid&gt;/</code>) and any Coach credential stored for them. Not reversible; <code>/api/admin/user/disable</code> is the reversible one. An admin cannot delete their own account, the last admin and the owner cannot be deleted, and only the owner deletes another admin. Audited by name, since the id stops meaning anything.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -7748,6 +7929,75 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">menus[].meals[].items<em class="p-req" title="required">required</em></span>
     <span class="p-type">object[]</span>
     <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-DiaryMonth">
+  <summary>
+    <span class="sch-name"><code>DiaryMonth</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One month of a student's food diary.</span>
+  </summary>
+  <div class="ep-body">
+<p><code>days</code> maps <code>YYYY-MM-DD</code> to the menu followed that day (<code>plan</code>: <code>at</code> and <code>ref</code>, <code>version:publishedAt:menuId</code> or null) and its meals by slot; <code>plans</code> maps each <code>ref</code> in use to a copy of that menu. A removed meal stays as <code>{ at, gone: true }</code>; any other has <code>at</code>, <code>name</code>, <code>time</code>, <code>skipped</code>, <code>asPlanned</code>, <code>items</code> (as in DietPlan, without substitutions) and <code>note</code>.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">days<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plans<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-DiaryFoods">
+  <summary>
+    <span class="sch-name"><code>DiaryFoods</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A student's own foods and household measures.</span>
+  </summary>
+  <div class="ep-body">
+<p><code>foods</code> maps an id to <code>{ at, food }</code> or <code>{ at, gone: true }</code>; <code>measures</code> maps a food id to <code>{ at, list }</code>.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">foods<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">measures<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-DiaryChange">
+  <summary>
+    <span class="sch-name"><code>DiaryChange</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"><code>meal</code>: <code>date</code>, <code>slot</code> (1 to 64 characters), <code>at</code>, <code>entry</code> (<code>{ gone: true }</code> removes).</span>
+  </summary>
+  <div class="ep-body">
+<p><code>day</code>: <code>date</code>, <code>at</code>, <code>ref</code> and, when <code>ref</code> is not null, <code>menu</code>. <code>food</code>: <code>id</code>, <code>at</code>, <code>food</code> (null removes). <code>measures</code>: <code>food</code> (the food id), <code>at</code>, <code>list</code> of <code>{ name, grams }</code>.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">kind<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;meal&quot; | &quot;day&quot; | &quot;food&quot; | &quot;measures&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">at<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">When the edit was made, ms since epoch.</span>
   </div>
 </div>
   </div>

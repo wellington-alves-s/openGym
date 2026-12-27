@@ -14,6 +14,7 @@ import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx
 import { billingRoutes } from './billing-routes.js';
 import { cashbookRoutes } from './cashbook-routes.js';
 import { dietRoutes } from './diet-routes.js';
+import { diaryRoutes } from './diary-routes.js';
 import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
@@ -330,6 +331,7 @@ export function trainerRoutes({
     ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }),
     ...cashbookRoutes({ json, readBody, DATA, trainerGuard }),
     ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }),
+    ...diaryRoutes({ json, readBody, DATA, db, studentSession, rxGuard, linkedDayOf }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;

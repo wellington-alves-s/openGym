@@ -629,7 +629,7 @@ paths:
       description: |
         The signed-in account removes itself for good, with the same clean-up as
         `/api/admin/user/delete`: the user record, their passkeys, their push
-        subscriptions, their live presence, their training history file, their
+        subscriptions, their live presence, their training history file, their food diary (`DATA_DIR/diary/<uid>/`), their
         uploaded photos and videos (`DATA_DIR/uploads/<uid>/`) and any Coach credential
         stored for them. Not reversible. The body carries the account's name, typed back
         by its owner, and the same proof as setting a password (see OwnerProof): a
@@ -2483,7 +2483,7 @@ paths:
       summary: 'Admin: delete a user and everything of theirs'
       description: |
         Removes the account for good: the user record, their passkeys, their push
-        subscriptions, their live presence, their training history file, their uploaded
+        subscriptions, their live presence, their training history file, their food diary, their uploaded
         photos and videos (`DATA_DIR/uploads/<uid>/`) and any Coach credential stored for
         them. Not reversible; `/api/admin/user/disable` is the
         reversible one. An admin cannot delete their own account, the last admin and
@@ -5488,6 +5488,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/trainer/students/{id}/diary/{month}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The student id from `GET /api/trainer/students`.
+        schema: { type: string }
+      - name: month
+        in: path
+        required: true
+        description: '`YYYY-MM`.'
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: trainerDiaryMonth
+      summary: "Trainer: read one month of a student's food diary"
+      description: |
+        Only with the student's consent (`diet` on, and version 3 or later of the text), and only
+        the days from the day the link began. Built field by field: the student's notes never
+        leave. Without consent the answer is `{ shared: false }`. Only for a student who has
+        joined; another trainer's student, an unknown id and a malformed one all answer the same 404.
+      responses:
+        '200':
+          description: '`{ shared: false }`, or the shared part of the month.'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [shared]
+                    properties:
+                      shared: { type: boolean, const: false }
+                  - type: object
+                    required: [shared, from, days, plans]
+                    properties:
+                      shared: { type: boolean, const: true }
+                      from: { type: [string, 'null'], description: 'The first day shared, `YYYY-MM-DD`.' }
+                      days: { type: object }
+                      plans: { type: object }
+              example: { shared: true, from: "2026-12-01", days: {}, plans: {} }
+        '400':
+          description: '`not-linked`: the student has not joined (or is no longer linked).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/trainer/diet-models:
     get:
       tags: [trainer]
@@ -6131,6 +6180,113 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/student/diary:
+    get:
+      tags: [trainer]
+      operationId: studentDiary
+      summary: 'Student: which months my food diary has, and my own foods'
+      description: |
+        For any account with the student role, linked to a trainer or not: the diary is the
+        student's own. Any other caller gets the same 404 as a path that does not exist.
+      responses:
+        '200':
+          description: The months that have something, oldest first, and the foods document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [months, foods]
+                properties:
+                  months: { type: array, items: { type: string, description: '`YYYY-MM`.' } }
+                  foods: { $ref: '#/components/schemas/DiaryFoods' }
+              example: { months: ["2026-12"], foods: { foods: {}, measures: {} } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    put:
+      tags: [trainer]
+      operationId: studentDiaryPut
+      summary: 'Student: save changes to my food diary'
+      description: |
+        A list of changes, each writing one meal of a day, one day's menu, one own food or one
+        food's household measures. In each, the newest `at` wins (an equal one applies again, so
+        resending is harmless), and the server takes `at` as at most 5 minutes past its own clock.
+        Every change gets its own answer, in the order sent; a refused one does not stop the
+        others. Codes: `bad-change`, `bad-date` (from 2 years ago to tomorrow), `bad-slot`,
+        `bad-meal`, `bad-menu`, `bad-food`, `bad-measures`, `too-many-meals` (20 a day),
+        `too-many-diary-foods` (200 foods), and `month-full`: the month's file would pass 4 MB, so
+        nothing of that month was written. A file on disk that cannot be read is a server error and
+        nothing of the send is written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/DiaryChange' } }
+            example: { changes: [{ kind: meal, date: "2026-12-27", slot: breakfast, at: 1798372800000, entry: { name: Breakfast, time: "07:00", skipped: false, asPlanned: true, items: [{ text: "Two eggs and fruit" }], note: "" } }] }
+      responses:
+        '200':
+          description: One result per change. `at` is what is now stored; `stale` means a newer edit was already there.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          required: [ok, at]
+                          properties:
+                            ok: { type: boolean, const: true }
+                            at: { type: integer }
+                            stale: { type: boolean }
+                        - type: object
+                          required: [ok, code]
+                          properties:
+                            ok: { type: boolean, const: false }
+                            code: { type: string }
+              example: { results: [{ ok: true, at: 1798372800000 }, { ok: false, code: bad-slot }] }
+        '400':
+          description: '`too-many-changes`: `changes` is not a list, or has more than 100.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+        '413':
+          description: '`too-big`: the body is over 1 MB.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/student/diary/{month}:
+    parameters:
+      - name: month
+        in: path
+        required: true
+        description: '`YYYY-MM`.'
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: studentDiaryMonth
+      summary: 'Student: read one month of my food diary'
+      description: |
+        A month with nothing in it is empty, not a 404. For any account with the student role,
+        linked or not.
+      responses:
+        '200':
+          description: The month.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryMonth' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/student/consent:
     put:
       tags: [trainer]
@@ -6679,6 +6835,40 @@ components:
                     time: { type: [string, 'null'], description: '`HH:MM`.' }
                     note: { type: string, maxLength: 500 }
                     items: { type: array, maxItems: 30, items: { type: object } }
+
+    DiaryMonth:
+      type: object
+      description: >-
+        One month of a student's food diary. `days` maps `YYYY-MM-DD` to the menu followed that day
+        (`plan`: `at` and `ref`, `version:publishedAt:menuId` or null) and its meals by slot;
+        `plans` maps each `ref` in use to a copy of that menu. A removed meal stays as
+        `{ at, gone: true }`; any other has `at`, `name`, `time`, `skipped`, `asPlanned`, `items`
+        (as in DietPlan, without substitutions) and `note`.
+      required: [days, plans]
+      properties:
+        days: { type: object }
+        plans: { type: object }
+
+    DiaryFoods:
+      type: object
+      description: >-
+        A student's own foods and household measures. `foods` maps an id to `{ at, food }` or
+        `{ at, gone: true }`; `measures` maps a food id to `{ at, list }`.
+      required: [foods, measures]
+      properties:
+        foods: { type: object }
+        measures: { type: object }
+
+    DiaryChange:
+      type: object
+      description: >-
+        `meal`: `date`, `slot` (1 to 64 characters), `at`, `entry` (`{ gone: true }` removes).
+        `day`: `date`, `at`, `ref` and, when `ref` is not null, `menu`. `food`: `id`, `at`, `food`
+        (null removes). `measures`: `food` (the food id), `at`, `list` of `{ name, grams }`.
+      required: [kind, at]
+      properties:
+        kind: { type: string, enum: [meal, day, food, measures] }
+        at: { type: integer, description: 'When the edit was made, ms since epoch.' }
 
     DietView:
       type: object
