@@ -1156,7 +1156,7 @@ export const PT_BR_OVERRIDES = {
   '{0} photo or video has not reached your server yet.': '{0} foto ou vídeo ainda não chegou ao seu servidor.',
   '{0} food diary entries have not reached your server yet.': '{0} registros do diário alimentar ainda não chegaram ao seu servidor.',
   '{0} food diary entry has not reached your server yet.': '{0} registro do diário alimentar ainda não chegou ao seu servidor.',
-  'The food diary could not be saved on this device. What is not on your server will be lost if the app closes.': 'Não foi possível salvar o diário alimentar neste dispositivo. O que não está no seu servidor será perdido se o app fechar.',
+  'The food diary could not be saved on this device. Its entries that are not on your server will be lost if the app closes.': 'Não foi possível salvar o diário alimentar neste dispositivo. Os registros que não estão no seu servidor serão perdidos se o app fechar.',
   'Going ahead anyway keeps what is not on your server yet on this device, and sends it once this device connects to this server as this account again.': 'Se continuar mesmo assim, o que ainda não está no seu servidor fica neste dispositivo e é enviado quando ele se conectar de novo a este servidor com esta conta.',
   'The backup does not include the food diary.': 'O backup não inclui o diário alimentar.',
   'The other changes your server has not seen are kept on this device, and added back when it connects as this account again.': 'As outras alterações que seu servidor ainda não tem ficam neste dispositivo e são adicionadas de volta quando ele se conectar de novo com esta conta.',

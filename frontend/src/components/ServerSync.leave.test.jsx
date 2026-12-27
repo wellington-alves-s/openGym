@@ -81,7 +81,7 @@ const sheet = props => {
   const button = label => [...host.querySelectorAll('button')].find(b => b.textContent.includes(label))
   return { host, button, text: () => host.textContent, unmount: () => act(() => root.unmount()) }
 }
-const LOST = 'The food diary could not be saved on this device. What is not on your server will be lost if the app closes.'
+const LOST = 'The food diary could not be saved on this device. Its entries that are not on your server will be lost if the app closes.'
 const NOT_IN_BACKUP = 'The backup does not include the food diary.'
 
 describe('the sheet when only the food diary waits', () => {

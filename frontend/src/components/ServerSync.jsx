@@ -160,7 +160,7 @@ async function attempt(kind, opts) {
     return null
   }
 }
-const diaryLost = () => t('The food diary could not be saved on this device. What is not on your server will be lost if the app closes.')
+const diaryLost = () => t('The food diary could not be saved on this device. Its entries that are not on your server will be lost if the app closes.')
 // What Settings says after leaving with something still owed: "kept" only for what is.
 export function keptMessage(r) {
   if (!r.diaryAtRisk) return t('The changes your server has not seen are kept on this device, and added back when it connects as this account again.')
