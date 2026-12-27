@@ -141,7 +141,7 @@ imported. When you change one side, change the other in the same pull request:
 | `lib/nudge.js` | `api/nudge.js` | mirrored cases in `lib/nudge.test.js` and `api/test/nudge.test.js` |
 | `lib/queue.js` | `api/queue.js` | mirrored cases in `lib/queue.test.js` and `api/test/queue.test.js` |
 | `lib/billing.js` (`isOverdue`) | `api/billing.js` | each side has its own test |
-| `lib/cashbook.js` (built-in category ids) | `api/cashbook.js` | each side has its own test |
+| `lib/cashbook.js` (built-in category ids) | `api/cashbook.js` | nothing compares the two lists |
 
 The last four have no test that compares the code itself, so a change on one side only is not
 caught automatically.

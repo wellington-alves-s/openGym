@@ -82,7 +82,7 @@ Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 1.049
 - Conta e sincronização: `Passkeys`, `PasswordAuth`, `LostAccess`, `DeleteAccount`, `ServerSync`, `SyncBanner`, `BackupFolderRow`, `PrescriptionSync`
 - Modo personal: `PublishSheet`, `VersionsSheet`, `ProgramCard` (o mês e o andamento, para o aluno), `ModelPickerSheet`, `SaveModelSheet`
 - Cobrança (modo personal): `InvoiceNotice` (o aviso no Início do aluno), `InvoiceRow`, `InvoiceSheet`, `PlansSheet`, `PixSheet`
-- Caixa do personal: `CashEntrySheet` (nova receita ou despesa), `CategoriesSheet`
+- Caixa do personal: `CashEntrySheet` (nova receita ou despesa, editar e excluir), `CategoriesSheet`
 - Mídia e câmera: `Media`, `Animations`, `CustomMedia`, `CustomMediaField`, `CameraScan`, `QrCanvas`
 - Coach e exportação: `ChatInput`, `CoachConsentSheet`, `CsvExportSheet`, `ReportSheet`
 - Base: `ui.jsx`, `Icon`, `Modals`, `Toast`, `ErrorBoundary`, `Seasonal`, `AppIconRow`, `ExerciseAliases`, `ExerciseViewToggle`
