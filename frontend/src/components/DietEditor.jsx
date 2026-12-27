@@ -122,7 +122,8 @@ export default function DietEditor({ plan, onChange }) {
     const name = t('{0} (copy)', menu.name).slice(0, L.name).trim()
     if (apply(p => duplicateMenu(p, menu.id, name))) setPicked(latest.current.menus.at(-1).id)
   }
-  const removeMenu = () => ask(menu.name, menu.meals.some(m => m.items.length), () => apply(p => ({ ...p, menus: p.menus.filter(m => m.id !== menu.id) })))
+  // Checked again on confirm: the plan may have been swapped since the question, and one menu stays.
+  const removeMenu = () => ask(menu.name, menu.meals.some(m => m.items.length), () => apply(p => (p.menus.length > 1 ? { ...p, menus: p.menus.filter(m => m.id !== menu.id) } : p)))
   const addMeal = () => setMenu(menu.id, m => ({ ...m, meals: [...m.meals, { id: uid(), name: t('Meal {0}', m.meals.length + 1), time: null, note: '', items: [] }] }))
 
   const at = plan.menus.indexOf(menu)

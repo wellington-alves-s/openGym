@@ -221,6 +221,16 @@ describe('items', () => {
 })
 
 describe('what a sheet must not do', () => {
+  it('keeps the last menu when a removal asked earlier is confirmed after the plan changed', async () => {
+    const a = menu('m1', 'A', [meal('a', 'Lunch', [food('Bread')])])
+    await mount(planOf(a, menu('m2', 'B')))
+    await click('Delete A')
+    swap(planOf(a))
+    await click('Delete', sheet())
+    expect(seen).toHaveLength(0)
+    expect(names()).toEqual(['A'])
+  })
+
   const press = async () => {
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
     act(() => { get('Add', sheet()).dispatchEvent(down) })
