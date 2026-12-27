@@ -189,6 +189,17 @@ reported as paid, so nothing they already have is taken away. `?pay=CODE` opens 
 log lines and blanked in nginx's access log. The app keeps no financial data on the device. `data/` therefore holds financial
 records and belongs in the backup.
 
+A trainer and a student can also send each other PDFs and photos. `api/files.js` stores them, one
+folder per student under `DATA_DIR/files/<studentId>/` with an `index.json`, and `file-routes.js`
+holds the routes. The folder is the student's and never sits under the trainer, because deleting a
+trainer's account removes the trainer's folder and the student must keep every file. One function,
+`accessOf`, decides who is asking: the student sees and deletes everything, a trainer with an active
+link sees what was exchanged with them and deletes what they sent. Uploads are streamed to disk, and
+once the bytes are in `receive` asks `still()` whether the permission holds, with no `await` between
+that and the index write. A file name never reaches the log, the audit, a notification or a URL. Both
+sides use one screen (`components/FilesView.jsx`), which keeps the list in memory only. `data/`
+therefore also holds exams and diet plans, unencrypted.
+
 A trainer also has a cash book of their own, "My cash" beside the students in Finance.
 `api/cashbook.js` and `cashbook-routes.js` keep the trainer's categories and entries in
 `trainers/<id>/cashbook.json`. Paid invoices are not copied there: the app joins them to the entries

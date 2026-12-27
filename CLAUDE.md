@@ -232,6 +232,14 @@ the student's rx routes serve. `?pay=CODE` (`views/Pay.jsx`, `/api/pay/{code}`) 
 code is built on the client (`lib/pix.js`). A payment code never reaches a log or the audit, billing answers are
 `no-store`, and nothing financial goes into `useStore` or `localStorage`.
 
+Files between a trainer and a student (PDFs and photos) are `api/files.js` (the store) and `file-routes.js`, one folder
+per student under `DATA_DIR/files/<studentId>/`. Never under the trainer, whose own folder goes when the account is
+deleted: the student must not lose a file. One function, `accessOf`, decides who is asking: the student sees and
+deletes every file of theirs, a trainer with an active link only the files stamped with their `trainerId`, deleting only
+what they sent. A link can end during an upload, so `files.receive` asks `still()` once the bytes are in, with no
+`await` between that and the index write. A file name never reaches the log, the audit, a push notice or a URL. Both
+sides use `components/FilesView.jsx` (`/files`, `/students/:sid/files`), and the list is kept in memory only.
+
 The trainer's own cash book ("My cash", `/finance?tab=cash`) is `api/cashbook.js` and `cashbook-routes.js`, per
 trainer in `cashbook.json` (own categories and entries; only a missing file reads as empty). Paid invoices are never
 copied into it: `lib/cashbook.js` (`monthBook`) joins them on the client, and leaves income and balance out when a

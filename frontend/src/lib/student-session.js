@@ -7,7 +7,7 @@ import { useUI } from '../store/useUI.js'
 import { openStudentView, studentView } from './student-view.js'
 import { getStudentData, listStudents } from './trainer-api.js'
 
-const READ_PAGES = [undefined, 'activity', 'history', 'body', 'photos']
+const READ_PAGES = [undefined, 'activity', 'history', 'body', 'photos', 'files']
 const LOADING = Object.freeze({ status: 'loading', student: null, view: null })
 
 let snap = null        // { sid, status, student, view }, a new object on each change

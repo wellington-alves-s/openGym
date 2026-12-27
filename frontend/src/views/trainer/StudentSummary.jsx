@@ -82,6 +82,14 @@ function PrivateNotes({ sid }) {
   </div>
 }
 
+function Files({ sid }) {
+  const nav = useNavigate()
+  return <div className="card">
+    <h2>{t('Files')}</h2>
+    <Button size="sm" icon="folder" onClick={() => nav('/students/' + sid + '/files')}>{t('Files')}</Button>
+  </div>
+}
+
 function Options({ student, onSaved }) {
   const nav = useNavigate()
   const [phone, setPhone] = useState(student.phone || '')
@@ -138,6 +146,7 @@ export default function StudentSummary({ student, view, input, engagement }) {
     <PrivateNotes sid={student.id} />
     {plan}
     {finance}
+    {student.status === 'active' && <Files sid={student.id} />}
     {options}
   </>
 }

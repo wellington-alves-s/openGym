@@ -52,6 +52,7 @@ import TrainerHome from './views/trainer/TrainerHome.jsx'
 import Students from './views/trainer/Students.jsx'
 import Finance from './views/trainer/Finance.jsx'
 import StudentPage from './views/trainer/StudentPages.jsx'
+import StudentFiles from './views/trainer/StudentFiles.jsx'
 import PrescriptionWorkspace from './views/trainer/PrescriptionWorkspace.jsx'
 import PrescriptionPlan from './views/trainer/PrescriptionPlan.jsx'
 import ProgramView from './views/trainer/ProgramView.jsx'
@@ -355,6 +356,7 @@ function Shell() {
       <Route path="/students/:sid/history" element={<StudentPage tab="history" Screen={History} />} />
       <Route path="/students/:sid/body" element={<StudentPage tab="body" Screen={Body} />} />
       <Route path="/students/:sid/photos" element={<StudentPage tab="photos" Screen={ProgressPhotos} />} />
+      <Route path="/students/:sid/files" element={<StudentFiles />} />
       {/* A student's draft program: the months, then a month's routines and the routine editor,
           on the workspace store of that month. */}
       <Route path="/students/:sid/plan" element={<PrescriptionWorkspace />}>

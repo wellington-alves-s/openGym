@@ -13,6 +13,7 @@ const money = vi.hoisted(() => ({ getBilling: vi.fn(), invoiceAction: vi.fn() })
 vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), ...money }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...mocks }))
 vi.mock('../../lib/api.js', async load => ({ ...(await load()), api: vi.fn(async () => ({})), apiBlob: vi.fn(async () => { throw new Error('offline') }), beacon: vi.fn() }))
+vi.mock('../../lib/files-api.js', () => ({ listFiles: vi.fn(async () => ({ files: [] })), sendFile: vi.fn(), fetchFile: vi.fn(), removeFile: vi.fn() }))
 vi.mock('../../lib/sound.js', async load => ({ ...(await load()), beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
 // Two screens that show, as they draw, what a student's page changes outside React.
 vi.mock('../Settings.jsx', async () => ({ SettingsRoute: (await import('./StudentPages.probe.test-util.jsx')).default }))
@@ -151,6 +152,28 @@ describe('the summary', () => {
     await press('Publish', host.querySelector('#modal-root'))
     expect(mocks.publishRx).toHaveBeenCalledTimes(1)
     expect(mocks.getStudentData).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the files', () => {
+  const addFile = () => button('Add file')
+
+  it('the summary of an active student has a "Files" button to their files, and back', async () => {
+    await start('/students/b')
+    await until(() => button('Files'))
+    await press('Files')
+    await until(addFile)
+    expect(path()).toBe('/students/b/files')
+    expect(page().querySelector('h2').textContent).toBe('Bia')
+    await act(async () => page().querySelector('[data-back="/students/b"]').click()); await settle()
+    expect(path()).toBe('/students/b')
+    expect(mocks.getStudentData).toHaveBeenCalledTimes(1)
+  })
+
+  it('opened from a notification, at their own address', async () => {
+    await start('/students/b/files')
+    await until(addFile)
+    expect(page().querySelector('h2').textContent).toBe('Bia')
   })
 })
 
@@ -295,6 +318,7 @@ describe('an unlinked student', () => {
     expect(text()).toContain('Unlinked')
     expect(notes().value).toBe('bad knee')
     expect([...page().querySelectorAll('.card h2')].map(e => e.textContent)).toEqual(['Finance', 'Private notes'])
+    expect(button('Files')).toBeUndefined()
     expect([...page().querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Students', 'New invoice'])
     expect(text()).not.toContain('not joined')
     expect(mocks.getStudentData).not.toHaveBeenCalled()
@@ -488,6 +512,7 @@ describe('an invited student', () => {
     expect(mocks.updateStudent).toHaveBeenCalledWith('a', { inactive: true })
     expect(text()).toContain('Invite pending')
     expect(button('Unlink')).toBeUndefined()
+    expect(button('Files')).toBeUndefined()
     await press('Reactivate')
     expect(mocks.updateStudent).toHaveBeenLastCalledWith('a', { inactive: false })
     expect(button('Deactivate')).toBeTruthy()

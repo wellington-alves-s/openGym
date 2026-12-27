@@ -46,7 +46,7 @@ afterEach(() => { act(() => { root.unmount(); dropStudentSession() }) })
 describe('the session of a student', () => {
   it('loads once for all the read pages, and opens the view before saying it is ready', async () => {
     await go('/students/a')
-    for (const p of ['/activity', '/history', '/body', '/photos', '/', '/BODY', '']) await go('/students/a' + p)
+    for (const p of ['/activity', '/history', '/body', '/photos', '/files', '/', '/BODY', '']) await go('/students/a' + p)
     expect(api.getStudentData).toHaveBeenCalledTimes(1)
     expect(api.listStudents).toHaveBeenCalledTimes(1)
     expect(now('a')).toMatchObject({ status: 'ready', student: rec('a'), view: { sid: 'a', paths: { body: '/students/a/body', photos: '/students/a/photos' } } })
