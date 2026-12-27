@@ -23,7 +23,8 @@ export function checkEntry(body, book) {
   const { type, amount, date, category, description = '' } = body || {};
   if (!isType(type)) return { code: 'bad-type' };
   if (!Number.isInteger(amount) || amount < 1 || amount > 99999999) return { code: 'bad-amount' };
-  if (!isDate(date)) return { code: 'bad-date' };
+  // A year like 0026 is a typo, and the entry could not be found again.
+  if (!isDate(date) || date < '2000-01-01') return { code: 'bad-date' };
   if (!BUILTIN[type].includes(category) && !book.categories.some(c => c.id === category && c.type === type)) return { code: 'bad-category' };
   if (text(description, 100) === null) return { code: 'bad-description' };
   return { value: { type, amount, date, category, description: description.trim() } };

@@ -159,6 +159,9 @@ export function billingRoutes({ json, readBody, audit, db, DATA, billing, traine
         } catch (e) { console.error('billing unreadable', trainer.id, rec.id, e.message); }
         return { id: rec.id, name: rec.name, status: rec.status, unreadable: true };
       });
+      // A record that cannot be read drops out of listStudents, and its paid invoices would go unnoticed.
+      const listed = new Set(students.map(s => s.id));
+      for (const id of billedStudents(DATA, trainer.id)) if (!listed.has(id)) students.push({ id, name: '', unreadable: true });
       json(res, 200, { settings, today: clockIn(settings.tz).date, students });
     },
 

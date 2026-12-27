@@ -60,13 +60,14 @@ test('cashbook: what an entry refuses', async t => {
   for (const [over, code] of [
     [{ type: 'x' }, 'bad-type'], [{ type: 'constructor' }, 'bad-type'], [{ type: ['out'] }, 'bad-type'],
     [{ amount: 0 }, 'bad-amount'], [{ amount: 1.5 }, 'bad-amount'], [{ amount: 100000000 }, 'bad-amount'],
-    [{ date: '2026-02-30' }, 'bad-date'],
+    [{ date: '2026-02-30' }, 'bad-date'], [{ date: '0026-12-03' }, 'bad-date'], [{ date: '1999-12-31' }, 'bad-date'],
     [{ category: 'classes' }, 'bad-category'], [{ category: 'nope0000000' }, 'bad-category'],
     [{ description: 'a'.repeat(101) }, 'bad-description'], [{ description: 7 }, 'bad-description']
   ]) refused(await putEntry(s, ID, over), code, JSON.stringify(over));
   for (const id of ['short', '..%2F..', 'transport']) refused(await putEntry(s, id), 'bad-id', id);
   refused(await del(s, 'entries', 'short'), 'bad-id', 'delete short');
   assert.equal(raw(s), before);
+  assert.equal((await putEntry(s, ID, { date: '2000-01-01' })).status, 200);
 });
 
 test('cashbook: own categories', async t => {

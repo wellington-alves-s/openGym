@@ -3086,7 +3086,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: what my students owe and have paid</span>
   </summary>
   <div class="ep-body">
-<p>Every record of the signed-in trainer with its subscription, block and invoices, brought up to date first (invoices whose day has come are made). A student whose billing data cannot be read is listed with <code>unreadable</code> and nothing is written over. Amounts are whole centavos, dates <code>YYYY-MM-DD</code> in the trainer's zone. Approved trainers only, and like every billing route the answer is <code>Cache-Control: no-store</code>.</p>
+<p>Every record of the signed-in trainer with its subscription, block and invoices, brought up to date first (invoices whose day has come are made). A student whose billing data cannot be read is listed with <code>unreadable</code> and nothing is written over; one whose record itself cannot be read is listed that way too, with an empty <code>name</code>, when they have billing. Amounts are whole centavos, dates <code>YYYY-MM-DD</code> in the trainer's zone. Approved trainers only, and like every billing route the answer is <code>Cache-Control: no-store</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 
@@ -4007,7 +4007,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">date<em class="p-req" title="required">required</em></span>
     <span class="p-type">string <span class="p-hint">(date)</span></span>
-    <span class="p-desc">May be in the future.</span>
+    <span class="p-desc">2000-01-01 or later; may be in the future.</span>
   </div>
   <div class="prow">
     <span class="p-name">category<em class="p-req" title="required">required</em></span>
@@ -7249,7 +7249,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">One student's billing as their trainer sees it.</span>
   </summary>
   <div class="ep-body">
-<p>With <code>unreadable</code>, only <code>id</code>, <code>name</code> and <code>status</code> come with it.</p>
+<p>With <code>unreadable</code>, only <code>id</code>, <code>name</code> and <code>status</code> come with it; when the record itself cannot be read, only <code>id</code> and an empty <code>name</code>.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">id</span>

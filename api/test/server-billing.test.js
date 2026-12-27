@@ -253,6 +253,18 @@ test('billing: a damaged file is one unreadable student, never written over', as
   assert.doesNotMatch(s.log(), /SECRETCODE/);
 });
 
+test('billing: a record that cannot be read is still listed when it has billing, so no invoice goes missing', async t => {
+  const s = await startServer(t, ON);
+  const inv = await add(s);
+  assert.equal((await act(s, inv.id, 'pay', { method: 'pix' })).status, 200);
+  await add(s, 'invited01');
+  fs.writeFileSync(path.join(s.dir, 'trainers', 'coachAAA', 'students', 'stud0001.json'), '{ nope');
+  const { students } = (await get(s)).body;
+  assert.deepEqual(students.filter(x => x.id === 'stud0001'), [{ id: 'stud0001', name: '', unreadable: true }]);
+  // A readable student with billing is not listed twice.
+  assert.equal(students.filter(x => x.id === 'invited01').length, 1);
+});
+
 test('billing: a subscription due today is billed at boot', async t => {
   const s = await startServer(t, {
     ...ON,

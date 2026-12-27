@@ -4129,7 +4129,8 @@ paths:
       description: |
         Every record of the signed-in trainer with its subscription, block and invoices, brought
         up to date first (invoices whose day has come are made). A student whose billing data
-        cannot be read is listed with `unreadable` and nothing is written over. Amounts are whole
+        cannot be read is listed with `unreadable` and nothing is written over; one whose record itself
+        cannot be read is listed that way too, with an empty `name`, when they have billing. Amounts are whole
         centavos, dates `YYYY-MM-DD` in the trainer's zone. Approved trainers only, and like every
         billing route the answer is `Cache-Control: no-store`.
       responses:
@@ -4785,7 +4786,7 @@ paths:
               properties:
                 type: { type: string, enum: [in, out] }
                 amount: { type: integer, minimum: 1, maximum: 99999999, description: Centavos. The sign comes from `type`. }
-                date: { type: string, format: date, description: May be in the future. }
+                date: { type: string, format: date, description: 2000-01-01 or later; may be in the future. }
                 category: { type: string, description: 'A built-in category or one of your own, of the same type. Built-in: `classes`, `other-in`, `rent`, `transport`, `equipment`, `taxes`, `marketing`, `courses`, `other-out`.' }
                 description: { type: string, maxLength: 100 }
             example: { type: out, amount: 60000, date: "2026-12-03", category: rent, description: "Studio" }
@@ -6149,7 +6150,7 @@ components:
 
     BillingStudent:
       type: object
-      description: One student's billing as their trainer sees it. With `unreadable`, only `id`, `name` and `status` come with it.
+      description: One student's billing as their trainer sees it. With `unreadable`, only `id`, `name` and `status` come with it; when the record itself cannot be read, only `id` and an empty `name`.
       properties:
         id: { type: string }
         name: { type: string }
