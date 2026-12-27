@@ -128,6 +128,22 @@ describe('FilesView', () => {
     expect(toast).toHaveBeenCalledWith('Could not load')
   })
 
+  it("a delete that ends after the student changed leaves the new student's list alone", async () => {
+    let gone, second
+    listFiles.mockImplementation(sid => sid === 's1' ? Promise.resolve(list(file('a'))) : new Promise(r => { second = r }))
+    removeFile.mockReturnValue(new Promise(r => { gone = r }))
+    await show(<FilesView sid="s1" role="trainer" canAdd />)
+    await click(button('Delete: Hemograma.pdf'))
+    let deleting
+    await act(async () => { deleting = confirmSheet.mock.calls[0][0].onConfirm() })
+    await show(<FilesView sid="s2" role="trainer" canAdd />)
+    await act(async () => { gone({ ok: true }); await deleting })
+    await act(async () => second(list(file('b', { name: 'Outro' }))))
+    expect(text()).toContain('Outro.pdf')
+    expect(text()).not.toContain('Hemograma')
+    expect(listFiles.mock.calls.map(c => c[0])).toEqual(['s1', 's2'])
+  })
+
   it('a file that arrives after the screen is gone opens nothing', async () => {
     listFiles.mockResolvedValue(list(file('a', { type: 'jpg' })))
     let done
@@ -147,6 +163,18 @@ describe('saving on the phone', () => {
     shareFile.mockRejectedValueOnce(new Error('Share canceled')).mockRejectedValueOnce(new Error('No space'))
     await expect(saveFile(new Blob(['x']), 'a.pdf')).resolves.toBeUndefined()
     await expect(saveFile(new Blob(['x']), 'a.pdf')).rejects.toThrow('No space')
+  })
+
+  it('a file that cannot be saved says it could not load, from the list and from Download', async () => {
+    listFiles.mockResolvedValue(list(file('a')))
+    fetchFile.mockResolvedValue(new Blob(['x']))
+    shareFile.mockRejectedValue(new Error('No space'))
+    await show(<FilesView sid="s1" role="student" canAdd />)
+    await click(rows()[0])
+    expect(toast.mock.calls).toEqual([['Could not load']])
+    await show(<FileViewSheet name="Foto.jpg" blob={new Blob(['x'])} close={vi.fn()} />)
+    await click(button('Download'))
+    expect(toast.mock.calls).toEqual([['Could not load'], ['Could not load']])
   })
 
   it('ignores a second Download while one is being shared', async () => {

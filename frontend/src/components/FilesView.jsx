@@ -21,26 +21,28 @@ export default function FilesView({ sid, role, canAdd }) {
   const [files, setFiles] = useState(null)   // null while loading, 'failed', else the list
   const latest = useRef(0)
   const opening = useRef(false)
-  const shown = useRef(null)   // the student on screen, so that a late file does not open over another
+  const shown = useRef(null)   // the student on screen: nothing late of another's may show
+  // Before the load effect: read() asks it whose list this is.
+  useEffect(() => { shown.current = sid; return () => { shown.current = null } }, [sid])
   const read = useCallback(() => {
+    if (shown.current !== sid) return   // a send or delete for the student before has ended
     const mine = ++latest.current   // an answer for the student before is dropped
     const show = v => { if (mine === latest.current) setFiles(v) }
     listFiles(sid).then(r => show(Array.isArray(r?.files) ? r.files : 'failed'), () => show('failed'))
   }, [sid])
   const load = useCallback(() => { setFiles(null); read() }, [read])
   useEffect(() => { load() }, [load])
-  useEffect(() => { shown.current = sid; return () => { shown.current = null } }, [sid])
 
   const open = async f => {
     if (opening.current) return
     opening.current = true
     try {
-      const blob = await fetchFile(sid, f).catch(e => { throw Object.assign(e, { fetching: true }) })
+      const blob = await fetchFile(sid, f)
       if (shown.current !== sid) return
       if (f.type === 'pdf') await saveFile(blob, fileNameOf(f))
       else useUI.getState().openSheet(close => <FileViewSheet name={fileNameOf(f)} blob={blob} close={close} />)
-    } catch (e) {
-      toast(e.fetching ? t('Could not load') : fileError(e))
+    } catch {
+      toast(t('Could not load'))   // fetched or saved, to the person it is one download
     } finally { opening.current = false }
   }
   const remove = f => confirmSheet({

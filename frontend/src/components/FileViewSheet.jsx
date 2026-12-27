@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { MOBILE, shareFile } from '../lib/mobile.js'
-import { fileError } from '../lib/files.js'
 import { t } from '../lib/i18n.js'
 import { Button } from './ui.jsx'
 
@@ -32,6 +31,6 @@ export default function FileViewSheet({ name, blob }) {
   return <>
     <h3 style={{ marginBottom: 12, overflowWrap: 'anywhere' }}>{name}</h3>
     {url && <img src={url} alt={name} style={{ display: 'block', maxWidth: '100%', margin: '0 auto 14px', borderRadius: 'var(--r-sm)' }} />}
-    <Button variant="primary" icon="download" onClick={() => saveFile(blob, name).catch(e => useUI.getState().toast(fileError(e)))}>{t('Download')}</Button>
+    <Button variant="primary" icon="download" onClick={() => saveFile(blob, name).catch(() => useUI.getState().toast(t('Could not load')))}>{t('Download')}</Button>
   </>
 }
