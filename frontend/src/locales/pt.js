@@ -3322,5 +3322,6 @@ export default {
   'New category': 'Nova categoria',
   'Delete the category {0}?': 'Eliminar a categoria {0}?',
   'Its entries ({0}) move to Other.': 'As entradas dela ({0}) passam para Outros.',
-  'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos teus alunos, o histórico financeiro e o teu caixa também são eliminados.',
+  'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos teus alunos, o histórico financeiro e a tua caixa também são eliminados.',
+  'A student': 'um aluno',
 }

@@ -3343,4 +3343,5 @@ export default {
   'Delete the category {0}?': 'Delete the category {0}?',
   'Its entries ({0}) move to Other.': 'Its entries ({0}) move to Other.',
   'Your students’ invoices, your billing history and your cash book are deleted too.': 'Your students’ invoices, your billing history and your cash book are deleted too.',
+  'A student': 'A student',
 }

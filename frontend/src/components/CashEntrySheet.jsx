@@ -1,5 +1,6 @@
 // A new entry of the trainer's cash book, or the change of one (`entry`). `onSaved(cashbook, entry)` takes
-// a write's answer (no entry after a delete); `onStale()` reads the book again and resolves to it.
+// a write's answer (no entry after a delete, no cashbook when only the read after it showed the write);
+// `onStale()` reads the book again and resolves to it.
 // A sheet keeps the props it was opened with, so the book lives here.
 import { useEffect, useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
@@ -38,8 +39,15 @@ export default function CashEntrySheet({ book: opened, entry, today, type: start
       const { cashbook } = await write()
       onSaved(cashbook, sent); close()
     } catch (e) {
-      // It may have been saved, or the category deleted on another device.
-      onStale().then(next => next && setBook(next))
+      // It may have been saved with only the answer lost, or the category deleted on another device.
+      const next = await onStale()
+      // `sent` is what the server would keep; with none it was a delete. A read that failed proves nothing.
+      const done = next && (sent
+        ? next.entries.some(x => Object.keys(sent).every(k => x[k] === sent[k]))
+        : !next.entries.some(x => x.id === id))
+      // The read put the book on screen, unless a later write has: not to be handed over again.
+      if (done) { onSaved(null, sent); close(); return }
+      if (next) setBook(next)
       if (shown.current) setErr(cashError(e))
       else useUI.getState().toast(cashError(e))
     } finally { inFlight.current = false; setBusy(false) }

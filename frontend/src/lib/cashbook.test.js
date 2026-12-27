@@ -48,6 +48,17 @@ describe('monthBook', () => {
     expect(m.rows).toHaveLength(4)
   })
 
+  it('names a student with no readable name, and still leaves income and balance out', () => {
+    const m = monthBook(book, [...students, { id: 's9', name: '', unreadable: true }], '2026-12')
+    expect(m).toMatchObject({ income: null, balance: null, unread: ['A student'] })
+  })
+
+  it('lists the newest first, of one day too, without touching the book', () => {
+    const day = { categories: [], entries: ['e1', 'e2', 'e3'].map(id => entry(id, 'out', 100, '2026-12-05', 'rent')) }
+    expect(monthBook(day, [], '2026-12').rows.map(r => r.id)).toEqual(['e3', 'e2', 'e1'])
+    expect(day.entries.map(e => e.id)).toEqual(['e1', 'e2', 'e3'])
+  })
+
   it('keeps and counts an entry whose category is gone', () => {
     const gone = { categories: [], entries: [entry('e9', 'out', 250, '2026-12-05', 'gone0000')] }
     const m = monthBook(gone, [], '2026-12')

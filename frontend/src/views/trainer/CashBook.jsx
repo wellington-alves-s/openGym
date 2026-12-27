@@ -29,11 +29,11 @@ export default function CashBook({ students, today, month, stepper, onMonth }) {
   const { income, expense, balance, unread, rows } = monthBook(book, students, month)
   const listed = rows.filter(r => !TYPES[filter] || r.type === TYPES[filter])
   // An entry the screen would not show moves it there (month, and All over a chip that hides it), so it
-  // does not seem lost.
+  // does not seem lost. No `cashbook` when a read already brought it. A month is picked only to move.
   const onSaved = (cashbook, entry) => {
-    saved(cashbook)
+    if (cashbook) saved(cashbook)
     if (!entry) return
-    onMonth(entry.date.slice(0, 7))
+    if (!entry.date.startsWith(month)) onMonth(entry.date.slice(0, 7))
     setFilter(f => (TYPES[f] && TYPES[f] !== entry.type ? 'all' : f))
   }
   const openEntry = entry => useUI.getState().openSheet(close => <CashEntrySheet book={book} entry={entry} today={today}
@@ -68,7 +68,7 @@ export default function CashBook({ students, today, month, stepper, onMonth }) {
         </span>
         <span className="lrow-v" style={{ whiteSpace: 'nowrap' }}>{(r.type === 'in' ? '+ ' : '− ') + fmtBRL(r.amount)}</span>
       </button>)}
-    </div> : <div className="card muted">{t('Nothing this month')}</div>}
+    </div> : <div className="card muted">{rows.length ? t('No match') : t('Nothing this month')}</div>}
     <div className="row" style={{ flexWrap: 'wrap' }}>
       <Button size="sm" icon="plus" type="button" onClick={() => openEntry()}>{t('New entry')}</Button>
       <Button size="sm" type="button" onClick={openCategories}>{t('Categories')}</Button>

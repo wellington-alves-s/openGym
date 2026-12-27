@@ -2409,6 +2409,7 @@ export const PT_BR_OVERRIDES = {
   'Delete the category {0}?': 'Excluir a categoria {0}?',
   'Its entries ({0}) move to Other.': 'As entradas dela ({0}) passam para Outros.',
   'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos seus alunos, o histórico financeiro e o seu caixa também são apagados.',
+  'A student': 'um aluno',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

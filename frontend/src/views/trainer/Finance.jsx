@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { isOverdue, monthTotals } from '../../lib/billing.js'
 import { fmtBRL } from '../../lib/money.js'
-import { MONTHS_LONG, isoOf } from '../../lib/format.js'
+import { MONTHS_LONG, isoOf, todayISO } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
 import { Button, Segmented } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -41,7 +41,9 @@ export default function Finance() {
   </>
   if (!data?.students) return <div className="narrow">{title}{data === 'failed' && <LoadFailed load={load} />}</div>
 
-  const { settings, today, students } = data
+  const { settings, students } = data
+  // With no zone saved the server's today is UTC's, already tomorrow late in a Brazilian evening.
+  const today = tab === 'cash' && !settings.tz ? todayISO() : data.today
   const month = picked || today.slice(0, 7)
   const year = +month.slice(0, 4), m = +month.slice(5, 7) - 1
   const step = n => setPicked(isoOf(new Date(year, m + n, 1)).slice(0, 7))
@@ -81,7 +83,7 @@ export default function Finance() {
       <Button size="sm" onClick={() => openSheet(PixSheet)}>{t('Pix settings')}</Button>
     </div>}
     {!!unreadable.length && <div className="card small" role="alert" style={{ color: 'var(--red)' }}>
-      {t('Could not load')}: {unreadable.map(s => s.name).join(', ')}
+      {t('Could not load')}: {unreadable.map(s => s.name || t('A student')).join(', ')}
     </div>}
     {stepper}
     <div className="card">

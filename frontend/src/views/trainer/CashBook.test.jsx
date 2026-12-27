@@ -87,7 +87,7 @@ const refused = code => Object.assign(new Error(code), { status: 400, data: { er
 
 bindUI({ getState: () => ({ openSheet: mocks.openSheet }) })
 beforeEach(() => { for (const m of Object.values(mocks)) m.mockReset() })
-afterEach(() => { act(() => { mounted.splice(0).forEach(({ root, host }) => { root.unmount(); host.remove() }) }) })
+afterEach(() => { vi.useRealTimers(); act(() => { mounted.splice(0).forEach(({ root, host }) => { root.unmount(); host.remove() }) }) })
 
 describe('My cash', () => {
   it('switches between Students and My cash, keeping the month', async () => {
@@ -135,6 +135,39 @@ describe('My cash', () => {
     expect(figure(host, 'balance').style.color).toBe('')
   })
 
+  it('says No match when the chip hides all the month has', async () => {
+    const host = await open({ list: [], book: { categories: [], entries: [RENT] } })
+    await press(host, 'Income')
+    expect(host.textContent).toContain('No match')
+    expect(host.textContent).not.toContain('Nothing this month')
+    act(() => labelled(host, 'Next month').click())
+    expect(host.textContent).toContain('Nothing this month')
+    expect(host.textContent).not.toContain('No match')
+  })
+
+  // With no zone saved the server's today is UTC's, already tomorrow late in a Brazilian evening.
+  it('takes today from this device while no zone is saved, in My cash only', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 21, 30))
+    const saved = entry('entry0000009', 'out', 100, '2026-12-31', 'rent')
+    mocks.putEntry.mockResolvedValue({ cashbook: { categories: [], entries: [saved] } })
+    mocks.getBilling.mockResolvedValue({ settings: { ...SETTINGS, tz: null }, today: '2027-01-01', students })
+    mocks.getCashbook.mockResolvedValue(BOOK)
+    const host = mount(<MemoryRouter initialEntries={['/finance?tab=cash']}><Finance /></MemoryRouter>)
+    await settle()
+    expect(heading(host)).toBe('December 2026')
+    const form = await newEntry(host)
+    expect(labelled(form, 'Date').value).toBe('2026-12-31')
+    // Saving in the month on screen picks no month: each tab still follows its own today.
+    type(labelled(form, 'Amount (R$)'), '1')
+    await press(form, 'Gym rent')
+    await submit(form)
+    await press(host, 'Students')
+    expect(heading(host)).toBe('January 2027')
+    await press(host, 'My cash')
+    expect(heading(host)).toBe('December 2026')
+  })
+
   it('filters the list and leaves the figures', async () => {
     const host = await open({ book: { categories: [OWN], entries: [RENT, MATS, CLASS] } })
     expect(rows(host)).toEqual(['entry0000002', 'entry0000003', 'a3', 'entry0000001', 'c2'])
@@ -166,6 +199,12 @@ describe('My cash', () => {
     expect(figure(host, 'balance').textContent).toBe('–')
     expect(figure(host, 'expense').textContent).toBe(fmtBRL(65000))
     expect(alert(host)).toBe('Income and balance are left out: could not load Dora.')
+  })
+
+  it('shows no balance for a student whose name cannot be read either', async () => {
+    const host = await open({ list: [...students, { id: 's4', name: '', unreadable: true }] })
+    expect(figure(host, 'balance').textContent).toBe('–')
+    expect(alert(host)).toBe('Income and balance are left out: could not load A student.')
   })
 
   it('opens the categories, and a rename there shows behind the sheet', async () => {
@@ -374,20 +413,96 @@ describe('CashEntrySheet', () => {
     expect(buttons(form, 'Delete')).toHaveLength(0)
   })
 
-  it('a read sent before a write does not undo it', async () => {
+  // The first add's answer is lost and the book is being read again when another sheet saves a second one.
+  it.each([
+    ['a stale read without the lost entry', false],
+    ['a stale read with the lost entry', true],
+  ])('%s does not undo a later write', async (_, landed) => {
     const added = entry('entry0000009', 'out', 100, TODAY, 'rent')
     let answer
     mocks.putEntry.mockRejectedValueOnce(lost()).mockResolvedValue({ cashbook: { categories: [], entries: [added] } })
     const host = await open()
-    const form = await newEntry(host)
-    type(labelled(form, 'Amount (R$)'), '1')
-    await press(form, 'Gym rent')
+    const first = await newEntry(host)
+    type(labelled(first, 'Amount (R$)'), '1')
+    await press(first, 'Gym rent')
     mocks.getCashbook.mockReturnValue(new Promise(r => { answer = r }))
-    await submit(form)
-    await submit(form)
-    await act(async () => { answer(BOOK) })
+    await submit(first)
+    const second = await newEntry(host)
+    type(labelled(second, 'Amount (R$)'), '1')
+    await press(second, 'Gym rent')
+    await submit(second)
+    const [id, body] = mocks.putEntry.mock.calls[0]
+    await act(async () => { answer({ categories: [], entries: landed ? [{ id, ...body }] : [] }) })
     await settle()
-    expect(rows(host).filter(id => id.startsWith('entry'))).toEqual(['entry0000009'])
+    expect(rows(host).filter(x => x.startsWith('entry'))).toEqual(['entry0000009'])
+  })
+
+  // Only the answer was lost: the write is in the book, so it did not fail.
+  it('takes a save that the book shows as done', async () => {
+    mocks.putEntry.mockImplementation((id, body) => {
+      mocks.getCashbook.mockResolvedValue({ categories: [OWN], entries: [RENT, MATS, { id, ...body }] })
+      return Promise.reject(lost())
+    })
+    const host = await open()
+    const close = vi.fn()
+    await press(host, 'New entry')
+    const form = sheet(close)
+    type(labelled(form, 'Amount (R$)'), '1')
+    type(labelled(form, 'Date'), '2027-01-15')
+    type(labelled(form, 'Description'), '  june  ')
+    await press(form, 'Gym rent')
+    await submit(form)
+    expect(close).toHaveBeenCalled()
+    expect(alert(form)).toBeUndefined()
+    expect(heading(host)).toBe('January 2027')
+    expect(row(host, mocks.putEntry.mock.calls[0][0]).textContent).toContain('june')
+  })
+
+  const confirmDelete = async close => {
+    const host = await open()
+    act(() => row(host, 'entry0000001').click())
+    const form = sheet(close)
+    await press(form, 'Delete')
+    return { host, form, confirm: async () => { act(() => { mocks.confirmSheet.mock.calls[0][0].onConfirm() }); await settle() } }
+  }
+
+  it('takes a delete that the book shows as done', async () => {
+    mocks.deleteEntry.mockImplementation(() => {
+      mocks.getCashbook.mockResolvedValue({ categories: [OWN], entries: [MATS] })
+      return Promise.reject(lost())
+    })
+    const close = vi.fn()
+    const { host, form, confirm } = await confirmDelete(close)
+    await confirm()
+    expect(close).toHaveBeenCalled()
+    expect(alert(form)).toBeUndefined()
+    expect(row(host, 'entry0000001')).toBeNull()
+  })
+
+  it('says a change failed when the book still has the old values', async () => {
+    mocks.putEntry.mockRejectedValue(lost())
+    const host = await open()
+    act(() => row(host, 'entry0000002').click())
+    const close = vi.fn()
+    const form = sheet(close)
+    type(labelled(form, 'Amount (R$)'), '51')
+    await submit(form)
+    expect(alert(form)).toBe('Could not save. Try again.')
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('never takes a failed read as the save or the delete done', async () => {
+    mocks.putEntry.mockRejectedValue(lost())
+    mocks.deleteEntry.mockRejectedValue(lost())
+    const close = vi.fn()
+    const { form, confirm } = await confirmDelete(close)
+    mocks.getCashbook.mockRejectedValue(lost())
+    await confirm()
+    expect(alert(form)).toBe('Could not save. Try again.')
+    await submit(form)
+    expect(mocks.putEntry).toHaveBeenCalledTimes(1)
+    expect(alert(form)).toBe('Could not save. Try again.')
+    expect(close).not.toHaveBeenCalled()
   })
 
   it('toasts a failure that arrives after the sheet was dismissed', async () => {

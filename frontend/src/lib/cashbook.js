@@ -29,8 +29,9 @@ export const categoryLabel = (book, type, id) => categoriesOf(book, type).find(c
 
 // `month` is 'YYYY-MM'. With a student unread, income and balance are null: they would look complete.
 export function monthBook(book, students, month) {
-  const unread = students.filter(s => s.unreadable).map(s => s.name)
-  const rows = book.entries.filter(e => e.date.startsWith(month)).map(e => ({ kind: 'entry', ...e }))
+  const unread = students.filter(s => s.unreadable).map(s => s.name || t('A student'))
+  // Of one day the one added last comes first: reverse() is of filter's copy, never of the book.
+  const rows = book.entries.filter(e => e.date.startsWith(month)).reverse().map(e => ({ kind: 'entry', ...e }))
   for (const { id: studentId, name, unreadable, invoices } of students) {
     if (unreadable) continue
     for (const { id, status, amount, paid, description } of invoices) {

@@ -245,8 +245,8 @@ describe('Finance', () => {
   })
 
   it('names a student whose file cannot be read', async () => {
-    const host = await open({ students: [...students, { id: 's4', name: 'Dora', status: 'active', unreadable: true }] })
-    expect(host.textContent).toContain('Could not load: Dora')
+    const host = await open({ students: [...students, { id: 's4', name: 'Dora', status: 'active', unreadable: true }, { id: 's5', name: '', unreadable: true }] })
+    expect(host.textContent).toContain('Could not load: Dora, A student')
     expectFigures(host, '2026-12')
   })
 
