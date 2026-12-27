@@ -2392,6 +2392,19 @@ export const PT_BR_OVERRIDES = {
   'Choose a category': 'Escolha uma categoria',
   'The cash book is full. Delete old entries first.': 'O caixa está cheio. Exclua entradas antigas antes.',
   'Up to 30 categories of each kind.': 'Até 30 categorias de cada tipo.',
+  'My cash': 'Meu caixa',
+  'Income': 'Receitas',
+  'Expenses': 'Despesas',
+  'Balance': 'Saldo',
+  'Income entry': 'Receita',
+  'Expense entry': 'Despesa',
+  'New entry': 'Nova entrada',
+  'Edit entry': 'Editar entrada',
+  'Monthly fees': 'Mensalidades',
+  'Paid student invoices are already counted.': 'As faturas pagas dos alunos já entram sozinhas.',
+  'Nothing this month': 'Nada neste mês',
+  'Delete this entry?': 'Excluir esta entrada?',
+  'Income and balance are left out: could not load {0}.': 'Sem receitas e saldo: não foi possível carregar {0}.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

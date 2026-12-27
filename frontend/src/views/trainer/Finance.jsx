@@ -1,18 +1,21 @@
 // The trainer's money: what came in, what is still to come and what is late, over the invoices behind
-// each figure. Nothing here is kept on the device.
+// each figure, and beside it the trainer's own cash book (CashBook.jsx, ?tab=cash). Nothing here is kept
+// on the device.
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { isOverdue, monthTotals } from '../../lib/billing.js'
 import { fmtBRL } from '../../lib/money.js'
 import { MONTHS_LONG, isoOf } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
-import { Button } from '../../components/ui.jsx'
+import { Button, Segmented } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import InvoiceRow from '../../components/InvoiceRow.jsx'
 import PixSheet from '../../components/PixSheet.jsx'
 import PlansSheet from '../../components/PlansSheet.jsx'
 import { LoadFailed } from './Students.jsx'
 import { useBilling } from './use-billing.js'
+import CashBook from './CashBook.jsx'
 
 // Which invoices each filter lists. Open and paid follow the month shown, as their figures do.
 const FILTERS = {
@@ -28,13 +31,29 @@ export default function Finance() {
   const { data, load, apply, saved } = useBilling()
   const [picked, setPicked] = useState(null)
   const [filter, setFilter] = useState('open')
-  const title = <h2 style={{ margin: '8px 0 16px' }}>{t('Finance')}</h2>
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'cash' ? 'cash' : 'students'
+  const title = <>
+    <h2 style={{ margin: '8px 0 16px' }}>{t('Finance')}</h2>
+    <Segmented value={tab} onChange={v => setParams(v === 'cash' ? { tab: v } : {}, { replace: true })}
+      options={[{ value: 'students', label: t('Students') }, { value: 'cash', label: t('My cash') }]} />
+    <div style={{ height: 12 }} />
+  </>
   if (!data?.students) return <div className="narrow">{title}{data === 'failed' && <LoadFailed load={load} />}</div>
 
   const { settings, today, students } = data
   const month = picked || today.slice(0, 7)
   const year = +month.slice(0, 4), m = +month.slice(5, 7) - 1
   const step = n => setPicked(isoOf(new Date(year, m + n, 1)).slice(0, 7))
+  const stepper = <div className="row between" style={{ marginBottom: 8 }}>
+    <button type="button" className="iconbtn" onClick={() => step(-1)} aria-label={t('Previous month')}><Icon name="chevronLeft" /></button>
+    <h3 style={{ margin: 0 }}>{t(MONTHS_LONG[m])} {year}</h3>
+    <button type="button" className="iconbtn" onClick={() => step(1)} aria-label={t('Next month')}><Icon name="chevronRight" /></button>
+  </div>
+  if (tab === 'cash') return <div className="narrow">
+    {title}
+    <CashBook students={students} today={today} month={month} stepper={stepper} onMonth={setPicked} />
+  </div>
   const totals = monthTotals(students, month, today)
   const unreadable = students.filter(s => s.unreadable)
   const newestFirst = filter === 'paid' || filter === 'cancelled'
@@ -64,11 +83,7 @@ export default function Finance() {
     {!!unreadable.length && <div className="card small" role="alert" style={{ color: 'var(--red)' }}>
       {t('Could not load')}: {unreadable.map(s => s.name).join(', ')}
     </div>}
-    <div className="row between" style={{ marginBottom: 8 }}>
-      <button className="iconbtn" onClick={() => step(-1)} aria-label={t('Previous month')}><Icon name="chevronLeft" /></button>
-      <h3 style={{ margin: 0 }}>{t(MONTHS_LONG[m])} {year}</h3>
-      <button className="iconbtn" onClick={() => step(1)} aria-label={t('Next month')}><Icon name="chevronRight" /></button>
-    </div>
+    {stepper}
     <div className="card">
       {figure('received', t('Received this month'), totals.received, t('This year: {0}', fmtBRL(totals.year)))}
       {figure('open', t('Open this month'), totals.open)}

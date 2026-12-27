@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { monthTotals } from '../../lib/billing.js'
 import { fmtBRL } from '../../lib/money.js'
@@ -65,7 +66,8 @@ function mount(el) {
   return host
 }
 const settle = () => act(() => new Promise(r => setTimeout(r, 0)))
-const open = async (over) => { mocks.getBilling.mockResolvedValue(answer(over)); const host = mount(<Finance />); await settle(); return host }
+const finance = () => <MemoryRouter><Finance /></MemoryRouter>
+const open = async (over) => { mocks.getBilling.mockResolvedValue(answer(over)); const host = mount(finance()); await settle(); return host }
 const buttons = (el, text) => [...el.querySelectorAll('button')].filter(b => b.textContent === text)
 const press = async (el, text) => { const b = buttons(el, text)[0]; expect(b, text).toBeTruthy(); act(() => b.click()); await settle() }
 const labelled = (el, label) => el.querySelector(`[aria-label="${label}"]`)
@@ -250,7 +252,7 @@ describe('Finance', () => {
 
   it('offers to try again when nothing can be read', async () => {
     mocks.getBilling.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer())
-    const host = mount(<Finance />)
+    const host = mount(finance())
     await settle()
     await press(host, 'Try again')
     expect(figure(host, 'open')).toContain(fmtBRL(30000))
