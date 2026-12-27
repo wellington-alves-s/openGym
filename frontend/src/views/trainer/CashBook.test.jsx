@@ -179,6 +179,18 @@ describe('My cash', () => {
     expect(row(host, 'entry0000002').textContent).toContain('Mat hire')
   })
 
+  it('reads the book again when a category write is lost', async () => {
+    mocks.putCategory.mockRejectedValue(lost())
+    const host = await open()
+    await press(host, 'Categories')
+    const form = sheet()
+    act(() => buttons(form, 'Edit')[0].click())
+    mocks.getCashbook.mockResolvedValue({ categories: [{ ...OWN, name: 'Mat hire' }], entries: [RENT, MATS] })
+    await submit(form)
+    expect(mocks.getCashbook).toHaveBeenCalledTimes(2)
+    expect(row(host, 'entry0000002').textContent).toContain('Mat hire')
+  })
+
   it('keeps the students view working when the cash book fails', async () => {
     mocks.getCashbook.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(BOOK)
     const host = await open({ book: null })

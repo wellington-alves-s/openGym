@@ -27,7 +27,11 @@ function mount(el) {
   return host
 }
 const settle = () => act(() => new Promise(r => setTimeout(r, 0)))
-const sheet = (book = BOOK, onSaved = vi.fn()) => ({ onSaved, host: mount(<CategoriesSheet book={book} onSaved={onSaved} close={() => {}} />) })
+// `onStale` reads the book again; null stands for a read that failed too.
+const sheet = (book = BOOK, onStale = vi.fn(async () => null)) => {
+  const onSaved = vi.fn()
+  return { onSaved, onStale, host: mount(<CategoriesSheet book={book} onSaved={onSaved} onStale={onStale} close={() => {}} />) }
+}
 const buttons = (el, text) => [...el.querySelectorAll('button')].filter(b => b.textContent === text)
 const press = async (el, text) => { const b = buttons(el, text)[0]; expect(b, text).toBeTruthy(); act(() => b.click()); await settle() }
 const item = (host, name) => [...host.querySelectorAll('li')].find(li => li.querySelector('span').textContent === name)
@@ -149,6 +153,31 @@ describe('CategoriesSheet', () => {
     expect(sentIds()[1]).not.toBe(id)
   })
 
+  it('reads the book again after a lost add, which shows it and gives the next one its own id', async () => {
+    mocks.putCategory.mockRejectedValueOnce(lost())
+    const onStale = vi.fn(async () => ({ ...BOOK, categories: [OWN, { id: sentIds()[0], type: 'out', name: 'Fuel' }] }))
+    const { host } = sheet(BOOK, onStale)
+    await add(host, 'Fuel')
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(names(host)).toContain('Fuel')
+    expect(field(host).value).toBe('')
+    expect(alert(host)).toBeUndefined()
+    await add(host, 'Rope')
+    expect(sentIds()[1]).not.toBe(sentIds()[0])
+  })
+
+  it('reads the book again after a lost delete, and leaves the rename of what is gone', async () => {
+    mocks.deleteCategory.mockRejectedValue(lost())
+    const { host } = sheet(BOOK, vi.fn(async () => ({ categories: [], entries: [] })))
+    act(() => buttons(item(host, 'Mats'), 'Edit')[0].click())
+    await press(item(host, 'Mats'), 'Delete')
+    await confirm()
+    expect(names(host)).not.toContain('Mats')
+    expect(field(host).value).toBe('')
+    expect(buttons(host, 'Add')).toHaveLength(1)
+    expect(alert(host)).toBe('Could not save. Try again.')
+  })
+
   it('refuses an empty name', async () => {
     const { host } = sheet()
     await add(host, '   ')
@@ -181,12 +210,13 @@ describe('CategoriesSheet', () => {
   it('toasts a failure that arrives after the sheet was dismissed', async () => {
     let fail
     mocks.putCategory.mockReturnValue(new Promise((_, r) => { fail = r }))
-    const { host } = sheet()
+    const { host, onStale } = sheet()
     await add(host, 'Fuel')
     act(() => { mounted[0].root.unmount() })
     mounted.splice(0)
     await act(async () => { fail(lost()) })
     expect(mocks.toast).toHaveBeenCalledWith('Could not save. Try again.')
+    expect(onStale).toHaveBeenCalledTimes(1)   // My cash's list may be behind
     host.remove()
   })
 })

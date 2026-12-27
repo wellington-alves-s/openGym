@@ -38,7 +38,7 @@ export default function CashBook({ students, today, month, stepper, onMonth }) {
   }
   const openEntry = entry => useUI.getState().openSheet(close => <CashEntrySheet book={book} entry={entry} today={today}
     type={filter === 'in' ? 'in' : 'out'} onSaved={onSaved} onStale={load} close={close} />)
-  const openCategories = () => useUI.getState().openSheet(close => <CategoriesSheet book={book} onSaved={saved} close={close} />)
+  const openCategories = () => useUI.getState().openSheet(close => <CategoriesSheet book={book} onSaved={saved} onStale={load} close={close} />)
   const figure = (key, label, cents, color) => <div data-fig={key} className="row between" style={{ marginBottom: 10 }}>
     <span className="small muted">{label}</span>
     <strong style={{ fontSize: 22, color }}>{cents === null ? '–' : fmtBRL(cents)}</strong>
