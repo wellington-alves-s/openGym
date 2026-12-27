@@ -165,6 +165,10 @@ describe('the meal editor', () => {
     await tap('Save', sheet())
     expect(entry('breakfast')).toMatchObject({ asPlanned: true })
     expect(entry('breakfast').items).toEqual([tapioca, textItem('Black coffee')])
+    // reopened, the way back to the planned item is still there
+    await tap('Edit', meal('breakfast'))
+    expect(find(sheet().querySelector('.chips'), 'Tapioca').getAttribute('aria-pressed')).toBe('true')
+    expect(find(sheet().querySelector('.chips'), 'Bread')).toBeTruthy()
   })
 
   it('changing a quantity or removing an item makes it a changed meal', async () => {
@@ -179,7 +183,7 @@ describe('the meal editor', () => {
     expect(meal('breakfast').textContent).toContain('with changes')
   })
 
-  it('keeps the substitutions in place when an item before them is removed, and saving empty unmarks', async () => {
+  it('saving with no item unmarks, and writes nothing for a meal never logged', async () => {
     await open()
     await tap('Edit', meal('breakfast'))
     await tap('Remove Black coffee', sheet())
