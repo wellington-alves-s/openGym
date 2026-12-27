@@ -456,6 +456,28 @@ describe('the diary database', () => {
   })
 })
 
+describe('whether a month was read', () => {
+  it('not while the first answer is out, then yes, and it stays yes', async () => {
+    const api = server(), answer = gate()
+    api.myDiaryMonth.mockImplementation(async () => { await answer.wait; return emptyMonth() })
+    const s = session(mem(), { api })
+    const reading = s.loadMonth('2026-12')
+    await s.restore()
+    expect(s.getState().settled).toEqual([])
+    answer.open()
+    await reading
+    expect(s.getState().settled).toEqual(['2026-12'])
+  })
+
+  it('a failed read is over too, and signing out forgets it', async () => {
+    const s = session(mem())
+    expect(await s.loadMonth('2026-09')).toBe(false)
+    expect(s.getState().settled).toEqual(['2026-09'])
+    await s.forget()
+    expect(s.getState().settled).toEqual([])
+  })
+})
+
 describe('whether the food bank was read', () => {
   const made = { kind: 'food', id: 'own:a', at: 10, food: { id: 'own:a', name: 'A', unit: 'g', per100: { kcal: 1, p: 1, c: 1, f: 1, fib: 0 } } }
 

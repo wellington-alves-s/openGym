@@ -233,6 +233,28 @@ describe('the meal editor', () => {
     expect(entry('lunch').items.map(i => i.name)).toEqual(['Rice'])
   })
 
+  it('copies without waiting for a month already read, and offers it to a meal named like an extra one', async () => {
+    const menu = { id: 'a', name: 'Day', meals: [{ id: 'm1', name: 'X-Burger', time: null, note: '', items: [bread] }] }
+    writeDietCache(uid, { v: 1, at: AT, note: '', plan: { until: null, note: '', menus: [menu] } })
+    myDiaryMonth.mockImplementation(async () => monthDoc('2026-12-26', { 'x-burger': logged('X-Burger', [tapioca]) }))
+    await render(<Diet />)
+    await tap('Edit', meal('x-burger'))
+    myDiaryMonth.mockImplementation(() => new Promise(() => {}))
+    await tap('Copy from another day', sheet())
+    await tap('Save', sheet())
+    expect(entry('x-burger').items.map(i => i.name)).toEqual(['Tapioca'])
+  })
+
+  it('holds Save while the month to copy from is being read', async () => {
+    await open()
+    await tap('Edit', meal('lunch'))
+    myDiaryMonth.mockImplementation(() => new Promise(() => {}))
+    await type('Day to copy from', '2026-09-10')
+    await tap('Copy from another day', sheet())
+    expect(find(sheet(), 'Save').disabled).toBe(true)
+    expect(find(sheet(), 'Copy from another day').disabled).toBe(true)
+  })
+
   it('adds an extra meal by name', async () => {
     await open()
     await tap('Another meal')
@@ -276,6 +298,14 @@ describe('what the screen says about the diary itself', () => {
     await act(async () => fail(new TypeError('network')))
     myDiaryMonth.mockRejectedValue(new TypeError('network'))
     await settle()
+    expect(find(meal('breakfast'), 'Ate as planned')).toBeTruthy()
+  })
+
+  it('does not wait again for a month already read', async () => {
+    await open()
+    await act(async () => root.render(<Modals />))   // left the diary
+    myDiaryMonth.mockImplementation(() => new Promise(() => {}))
+    await render(<Diet />)
     expect(find(meal('breakfast'), 'Ate as planned')).toBeTruthy()
   })
 

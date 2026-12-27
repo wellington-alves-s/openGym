@@ -42,6 +42,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   let foods = emptyFoods()
   // Whether `foods` holds the server's bank; only the device copy read, it may miss everything.
   let foodsRead = false, foodsFailed = false
+  const settled = new Set()       // months whose first read from the server is over, answered or not
   let stored = {}                 // the queue as the database last gave it
   let seen = false                // whether it ever gave it
   let unsaved = carried           // what the database has not accepted yet
@@ -60,6 +61,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     day = today()
     return {
       ready, persistent, offline, queue: q, foodsRead, foodsFailed,
+      settled: [...settled],
       index: [...new Set([...index, ...Object.values(q).filter(c => c.date).map(c => c.date.slice(0, 7))])].sort(),
       months: Object.fromEntries([...keys].map(m => [m, overlayMonth(months.get(m) ?? emptyMonth(), m, q)])),
       foods: overlayFoods(foods, q),
@@ -180,8 +182,8 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   }
 
   async function fetchMonth(m) {
-    if (!current()) return false
     try {
+      if (!current()) return false
       const doc = await api.myDiaryMonth(m)
       if (!current()) return false
       setOffline(false)
@@ -189,7 +191,9 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
       await keepMonth(m, doc)
       emit()
       return true
-    } catch (e) { return failed(e) }
+    } catch (e) { return failed(e) } finally {
+      if (!settled.has(m)) { settled.add(m); emit() }
+    }
   }
 
   // Accepted changes go into the kept copies before they leave the queue.
@@ -302,6 +306,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
       index.clear()
       foods = emptyFoods()
       foodsRead = false
+      settled.clear()
       if (all) { stored = {}; unsaved = {} }
       emit()
       await Promise.all((all ? [''] : ['month|', 'foods', 'index']).map(name => db.remove(key(name)).catch(() => {})))

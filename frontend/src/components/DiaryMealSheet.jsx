@@ -54,6 +54,7 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
   const [note, setNote] = useState(entry?.note || '')
   const range = diaryRange()
   const [from, setFrom] = useState(() => addDays(date, -1))
+  const [copying, setCopying] = useState(false)   // Save waits too, or it would miss the copy
 
   const sheet = render => useUI.getState().openSheet(render)
   const add = () => {
@@ -72,7 +73,12 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
     if (!(from >= range.min && from <= range.max)) return
     const session = diarySession(uid)
     const monthKey = from.slice(0, 7)
-    await session.loadMonth(monthKey).catch(() => false)
+    const have = session.getState()
+    if (!have.settled.includes(monthKey) || !have.months[monthKey]) {
+      setCopying(true)
+      await session.loadMonth(monthKey).catch(() => false)
+      setCopying(false)
+    }
     const month = session.getState().months[monthKey]
     if (!month) return useUI.getState().toast(t('This month needs a connection.'))
     // meal names are keys: "constructor" is one
@@ -116,12 +122,12 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
     <textarea className="input" style={{ marginTop: 12 }} maxLength={NOTE} aria-label={t('Only you see this note')} placeholder={t('Only you see this note')}
       value={note} onChange={e => setNote(e.target.value)} />
     {/* an extra meal's slot is its own: no other day has it */}
-    {!slot.startsWith('x-') && <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+    {!/^x-[0-9a-f]{16}$/.test(slot) && <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
       <input type="date" className="timef" aria-label={t('Day to copy from')} value={from} min={range.min} max={range.max} onChange={e => setFrom(e.target.value)} />
-      <Button size="sm" icon="copy" onClick={copy}>{t('Copy from another day')}</Button>
+      <Button size="sm" icon="copy" disabled={copying} onClick={copy}>{t('Copy from another day')}</Button>
     </div>}
     <div style={{ height: 14 }} />
-    <Button variant="primary" onClick={save}>{t('Save')}</Button>
+    <Button variant="primary" disabled={copying} onClick={save}>{t('Save')}</Button>
   </div>
 }
 

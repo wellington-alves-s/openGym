@@ -71,20 +71,17 @@ export default function DiaryDay({ uid }) {
   const state = useDiary(uid)
   const planRec = useSyncExternalStore(subscribeDiet, () => readDietCache(uid))
   const [date, setDate] = useState(todayISO)
-  // By month: the server's answer once its first read is over (false: it could not be read).
-  const [read, setRead] = useState({})
   const monthKey = date.slice(0, 7)
-  useEffect(() => {
-    const done = ok => setRead(r => ({ ...r, [monthKey]: ok }))
-    session.loadMonth(monthKey).then(done, () => done(false))
-  }, [session, monthKey, state.offline])
+  // Reads the month shown, and again when the network comes or goes.
+  useEffect(() => { session.loadMonth(monthKey).catch(() => {}) }, [session, monthKey, state.offline])
 
   const today = todayISO()
   const { min, max } = diaryRange()
   const { month, view } = viewOf(state, date, planRec)
-  // Until the read is over, a day logged elsewhere would pass for blank and get today's menu written
-  // over it. After a failed read the months kept on the device still work; an older one is absent.
-  const open = !!month && monthKey in read
+  // Until the first read is over, a day logged elsewhere would pass for blank and get today's menu
+  // written over it. After a failed read the months kept on the device still work; an older one is absent.
+  const settled = state.settled.includes(monthKey)
+  const open = !!month && settled
   const refused = key => !!state.queue[key]?.refused
 
   const write = changes => {
@@ -117,7 +114,7 @@ export default function DiaryDay({ uid }) {
       <strong style={{ textAlign: 'center' }}>{date === today && t('Today') + ' · '}{fmtDate(date, true, date.slice(0, 4) !== today.slice(0, 4))}</strong>
       <button className="iconbtn" disabled={date >= max} onClick={() => setDate(addDays(date, 1))} aria-label={t('Next day')}><Icon name="chevronRight" /></button>
     </div>
-    {!open ? <div className="card muted" role="status">{month || !(monthKey in read) ? t('Loading…') : t('This month needs a connection.')}</div> : <>
+    {!open ? <div className="card muted" role="status">{settled ? t('This month needs a connection.') : t('Loading…')}</div> : <>
       {/* a past day whose copy is of an older publication keeps its one menu */}
       {(view.menus.length > 1 || (view.menu && !view.canSwitch)) && <div className="chips" style={{ marginBottom: 8 }}>
         {view.menus.map(m => <button type="button" key={m.id} className={'chip nocap' + (m.id === view.menu.id ? ' on' : '')} aria-pressed={m.id === view.menu.id}
