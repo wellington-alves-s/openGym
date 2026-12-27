@@ -116,12 +116,12 @@ e edita; o aluno vê "a seguir" e o avanço.
 
 ## 6. Acompanhamento, dieta, arquivos e avaliações
 
-- **Engajamento** (regra única, testada, configurável): `ativo` com 80% ou mais dos dias previstos nas
-  últimas 4 semanas, `oscilando` entre 40% e 80%, `parado` com 14 dias ou mais sem treinar.
 Em 2026-12-27 a etapa 9 foi dividida em 9a (arquivos), 9b (alimentos e plano), 9c (diário) e 9d (painel e
 relatórios). O aluno passa a registrar o que comeu, além de marcar o plano; o que segue sobre dieta será
 detalhado e, onde preciso, substituído nas specs de 9b a 9d.
 
+- **Engajamento** (regra única, testada, configurável): `ativo` com 80% ou mais dos dias previstos nas
+  últimas 4 semanas, `oscilando` entre 40% e 80%, `parado` com 14 dias ou mais sem treinar.
 - **Dieta:** refeições com itens, quantidades, observações e, opcionalmente, kcal e macros, com totais por
   refeição e por dia somados automaticamente. Alimentos em texto livre. Validade e histórico de versões.
   O aluno faz check-in por refeição (`feito` ou `pulado`, com nota). O check-in fica no documento do aluno
