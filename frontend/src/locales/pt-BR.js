@@ -2433,6 +2433,8 @@ export const PT_BR_OVERRIDES = {
   'Your student will see this file.': 'Seu aluno vai ver este arquivo.',
   'Delete this file?': 'Excluir este arquivo?',
   'It is deleted for good, for both sides.': 'Ele é apagado de vez, para os dois lados.',
+  'Your files are deleted too. The backup does not include them, so download them first.': 'Seus arquivos também são apagados. O backup não os inclui, então baixe-os antes.',
+  'The files of this account are deleted too. The downloaded data does not include them.': 'Os arquivos desta conta também são apagados. Os dados baixados não os incluem.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

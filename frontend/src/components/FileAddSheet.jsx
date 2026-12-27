@@ -1,5 +1,6 @@
 // Sending a file to the other side: the file, its category and its name.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useUI } from '../store/useUI.js'
 import { sendFile } from '../lib/files-api.js'
 import { CATEGORIES, categoryLabel, nameFromPick, preparePick, fileError } from '../lib/files.js'
 import { newId } from '../lib/cashbook.js'
@@ -15,6 +16,8 @@ export default function FileAddSheet({ sid, role, onSent, close }) {
   const input = useRef(null)
   const latest = useRef(0)
   const inFlight = useRef(false)
+  const open = useRef(false)   // the sheet can be closed while its upload goes on
+  useEffect(() => { open.current = true; return () => { open.current = false } }, [])
   // The id of the last try: the same file, name and category go again under it.
   const attempt = useRef({})
 
@@ -41,7 +44,8 @@ export default function FileAddSheet({ sid, role, onSent, close }) {
       await sendFile(sid, { id: attempt.current.id, name: clean, category }, picked, { onProgress: (done, total) => setPct(Math.round(done / total * 100)) })
       onSent(); close()
     } catch (e) {
-      setErr(fileError(e))
+      if (open.current) setErr(fileError(e))
+      else useUI.getState().toast(fileError(e))
     } finally { inFlight.current = false; setPct(null) }
   }
 

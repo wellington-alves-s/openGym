@@ -131,6 +131,16 @@ describe('DeleteAccountSheet', () => {
     check()
   })
 
+  it('tells a student that their files go too and are not in the backup, and nobody else', () => {
+    const line = 'Your files are deleted too. The backup does not include them, so download them first.'
+    mocks.role = 'student'
+    expect(sheet().host.textContent).toContain(line)
+    mocks.role = 'trainer'
+    expect(sheet().host.textContent).not.toContain(line)
+    mocks.role = null
+    expect(sheet().host.textContent).not.toContain(line)
+  })
+
   it('goes nowhere until the account name is typed back', async () => {
     const { host } = sheet()
     await settle()

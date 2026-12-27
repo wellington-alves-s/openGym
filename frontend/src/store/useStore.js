@@ -1671,7 +1671,8 @@ export const useStore = create((set, get) => {
         // blank until this one happened to save something (takeSaved).
         if (!adopt && !other && owner !== u.id) persist(get().S, false, false)
         // The file follows at once, as the new account's: until then it holds the previous one's.
-        if (other && MOBILE) nativePersist(true)
+        // The last file handed to another app was theirs: it goes after the write, as on a sign-out.
+        if (other && MOBILE) nativePersist(true).then(clearSharedFiles)
         // The server answers /api/config with a `coach` key only to a session — the block, or
         // null on an instance that has no Coach. So a copy with no key at all is one fetched
         // before this sign-in (boot's, or the login screen asking for invite_only), and every

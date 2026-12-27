@@ -23,6 +23,7 @@ export async function saveFile(blob, name) {
 
 export default function FileViewSheet({ name, blob }) {
   const [url, setUrl] = useState(null)
+  const [full, setFull] = useState(false)   // natural size, to read a photographed page
   useEffect(() => {
     const made = URL.createObjectURL(blob)
     setUrl(made)
@@ -30,7 +31,13 @@ export default function FileViewSheet({ name, blob }) {
   }, [blob])
   return <>
     <h3 style={{ marginBottom: 12, overflowWrap: 'anywhere' }}>{name}</h3>
-    {url && <img src={url} alt={name} style={{ display: 'block', maxWidth: '100%', margin: '0 auto 14px', borderRadius: 'var(--r-sm)' }} />}
+    {/* The app has no pinch zoom. The box scrolls both ways, and dragging in it leaves the sheet alone. */}
+    {url && <div data-nodrag="" style={{ overflow: 'auto', touchAction: 'pan-x pan-y', maxHeight: '70vh', marginBottom: 14 }}>
+      <button type="button" aria-label={t('Zoom the photo in or out')} aria-pressed={full} onClick={() => setFull(v => !v)}
+        style={{ display: 'block', padding: 0, width: full ? 'max-content' : '100%', minWidth: '100%' }}>
+        <img src={url} alt={name} style={{ display: 'block', maxWidth: full ? 'none' : '100%', margin: '0 auto', borderRadius: 'var(--r-sm)' }} />
+      </button>
+    </div>}
     <Button variant="primary" icon="download" onClick={() => saveFile(blob, name).catch(() => useUI.getState().toast(t('Could not load')))}>{t('Download')}</Button>
   </>
 }

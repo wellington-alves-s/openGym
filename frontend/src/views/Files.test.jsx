@@ -144,6 +144,48 @@ describe('FilesView', () => {
     expect(listFiles.mock.calls.map(c => c[0])).toEqual(['s1', 's2'])
   })
 
+  const hide = state => vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  const focus = () => act(async () => { window.dispatchEvent(new Event('focus')) })
+  const visible = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+
+  it('reads again when the window is focused or shown again, not while hidden', async () => {
+    listFiles.mockResolvedValueOnce(list(file('a'))).mockResolvedValue(list(file('a'), file('b', { name: 'Nova' })))
+    await show(<FilesView sid="s1" role="student" canAdd />)
+    hide('hidden')
+    await visible()
+    expect(listFiles).toHaveBeenCalledTimes(1)
+    hide('visible')
+    await visible()
+    expect(text()).toContain('Nova.pdf')
+    await focus()
+    expect(listFiles).toHaveBeenCalledTimes(3)
+    await show(<FilesView sid="s2" role="student" canAdd />)
+    listFiles.mockClear()
+    await focus()
+    expect(listFiles.mock.calls).toEqual([['s2']])
+    await show(null)
+    await focus()
+    await visible()
+    expect(listFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it('a background read that fails keeps the list on screen', async () => {
+    listFiles.mockResolvedValueOnce(list(file('a'))).mockRejectedValue(new Error('offline'))
+    await show(<FilesView sid="s1" role="student" canAdd />)
+    await focus()
+    expect(listFiles).toHaveBeenCalledTimes(2)
+    expect(text()).toContain('Hemograma.pdf')
+    expect(text()).not.toContain('Could not load')
+  })
+
+  it('a background read that fails over the first load does not leave it loading', async () => {
+    listFiles.mockReturnValueOnce(new Promise(() => {})).mockRejectedValue(new Error('offline'))
+    await show(<FilesView sid="s1" role="student" canAdd />)
+    await focus()
+    expect(text()).toContain('Could not load')
+    expect(button('Try again')).toBeTruthy()
+  })
+
   it('a file that arrives after the screen is gone opens nothing', async () => {
     listFiles.mockResolvedValue(list(file('a', { type: 'jpg' })))
     let done
@@ -153,6 +195,23 @@ describe('FilesView', () => {
     await show(null)
     await act(async () => done(new Blob(['x'])))
     expect(openSheet).not.toHaveBeenCalled()
+  })
+})
+
+describe('FileViewSheet', () => {
+  it('a tap on the photo switches between fit and natural size, inside a box that does not drag the sheet', async () => {
+    await show(<FileViewSheet name="Exame.jpg" blob={new Blob(['x'])} close={vi.fn()} />)
+    const zoom = button('Zoom the photo in or out')
+    const img = zoom.querySelector('img')
+    expect(img.style.maxWidth).toBe('100%')
+    expect(zoom.parentElement.hasAttribute('data-nodrag')).toBe(true)
+    expect(zoom.parentElement.style.overflow).toBe('auto')
+    expect(zoom.parentElement.style.touchAction).toBe('pan-x pan-y')
+    await click(zoom)
+    expect(img.style.maxWidth).toBe('none')
+    expect(zoom.getAttribute('aria-pressed')).toBe('true')
+    await click(zoom)
+    expect(img.style.maxWidth).toBe('100%')
   })
 })
 
@@ -239,6 +298,21 @@ describe('FileAddSheet', () => {
     await act(async () => done({}))
     expect(onSent).toHaveBeenCalledTimes(1)
     expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('an upload that fails after its sheet is gone is still said, once', async () => {
+    let lose
+    sendFile.mockRejectedValueOnce(new Error('network')).mockReturnValue(new Promise((_, r) => { lose = r }))
+    await show(<FileAddSheet sid="s1" role="student" onSent={vi.fn()} close={vi.fn()} />)
+    await pick()
+    await click(button('Exams'))
+    await click(button('Send'))
+    expect(host.querySelector('[role="alert"]')).toBeTruthy()
+    expect(toast).not.toHaveBeenCalled()   // on screen, the sheet says it itself
+    await click(button('Send'))
+    await show(null)
+    await act(async () => lose(Object.assign(new Error('busy'), { code: 'storage-full' })))
+    expect(toast.mock.calls).toEqual([['The server is out of space.']])
   })
 
   it('says why a picked file cannot go', async () => {

@@ -187,5 +187,6 @@ describe('Admin and a student account', () => {
     const { message } = confirmSheet.mock.calls[0][0]
     expect(message).toContain('Everything goes')
     expect(message).not.toContain('Download their data')
+    expect(message).toContain('The files of this account are deleted too. The downloaded data does not include them.')
   })
 })

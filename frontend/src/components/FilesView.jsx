@@ -24,14 +24,24 @@ export default function FilesView({ sid, role, canAdd }) {
   const shown = useRef(null)   // the student on screen: nothing late of another's may show
   // Before the load effect: read() asks it whose list this is.
   useEffect(() => { shown.current = sid; return () => { shown.current = null } }, [sid])
-  const read = useCallback(() => {
+  // `quiet`: nobody asked for this read, so its failure leaves a list already shown where it is.
+  const read = useCallback(quiet => {
     if (shown.current !== sid) return   // a send or delete for the student before has ended
     const mine = ++latest.current   // an answer for the student before is dropped
-    const show = v => { if (mine === latest.current) setFiles(v) }
+    const show = v => {
+      if (mine === latest.current) setFiles(old => quiet && v === 'failed' && Array.isArray(old) ? old : v)
+    }
     listFiles(sid).then(r => show(Array.isArray(r?.files) ? r.files : 'failed'), () => show('failed'))
   }, [sid])
   const load = useCallback(() => { setFiles(null); read() }, [read])
   useEffect(() => { load() }, [load])
+  // A "New file" notification tapped with this screen open changes no route: coming back reads again.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState !== 'hidden') read(true) }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => { window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again) }
+  }, [read])
 
   const open = async f => {
     if (opening.current) return
@@ -52,7 +62,7 @@ export default function FilesView({ sid, role, canAdd }) {
       read()
     },
   })
-  const add = () => useUI.getState().openSheet(close => <FileAddSheet sid={sid} role={role} onSent={read} close={close} />)
+  const add = () => useUI.getState().openSheet(close => <FileAddSheet sid={sid} role={role} onSent={() => read()} close={close} />)
   const sender = f => f.by === role ? t('Sent by you') : role === 'student' ? t('From your trainer') : t('From your student')
 
   if (files === null) return <div className="dim small" role="status">{t('Loading…')}</div>

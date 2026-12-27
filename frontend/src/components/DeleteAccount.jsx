@@ -76,6 +76,7 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMe
     </div>
     {step === 'name' ? <>
       <div className="small" style={{ marginBottom: 8 }}>{t('Want a copy first? Export a backup. You can import it into openGym anytime.')}</div>
+      {isStudent(user) && <div className="small" style={{ marginBottom: 8 }}>{t('Your files are deleted too. The backup does not include them, so download them first.')}</div>}
       {hasMedia && exportBackupZip
         ? <Button icon="share" onClick={exportBackupZip}>{t('Export with photos & videos (.zip)')}</Button>
         : <Button icon="share" onClick={exportBackup}>{t('Export backup (JSON)')}</Button>}

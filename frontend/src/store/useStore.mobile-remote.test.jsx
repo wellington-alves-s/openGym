@@ -34,6 +34,9 @@ vi.mock('@capacitor/filesystem', () => ({
       h.files.set(directory + '/' + path, data)
       return { uri: 'file://' + path }
     },
+    rmdir: async ({ path, directory }) => {
+      for (const k of [...h.files.keys()]) if (k.startsWith(directory + '/' + path + '/')) h.files.delete(k)
+    },
   },
 }))
 vi.mock('@capacitor/local-notifications', () => ({
@@ -404,6 +407,38 @@ describe('another account paired on a phone that still owes the first', () => {
     expect(ids(useStore.getState().S.workouts)).toEqual(['w1', 'w2'])
     expect(ids(home.doc.workouts)).toEqual(['w1', 'w2'])
     expect(readFile('opengym-stash.json')).toEqual({})
+  })
+})
+
+// The last file handed to another app sits in the cache folder (lib/mobile.js shareFile).
+describe('the last shared file does not outlast its account', () => {
+  const SHARED = 'CACHE/shared-files/exame.pdf'
+  const booted = async () => {
+    pairedPhone()
+    const srv = serverWith(SERVER_STATE)
+    const useStore = await freshStore()
+    await useStore.getState().boot()
+    h.files.set(SHARED, 'x')
+    return { srv, useStore }
+  }
+
+  it('goes on a sign-out', async () => {
+    const { useStore } = await booted()
+    await useStore.getState().signOut()
+    await vi.waitFor(() => expect(h.files.has(SHARED)).toBe(false))
+  })
+
+  it('goes when another account signs in without a sign-out', async () => {
+    const { useStore } = await booted()
+    useStore.getState().setUser({ id: 'u2', name: 'bea' }, { adopt: true })
+    await vi.waitFor(() => expect(h.files.has(SHARED)).toBe(false))
+  })
+
+  it('stays when the same account signs in again', async () => {
+    const { useStore } = await booted()
+    useStore.getState().setUser(USER, { adopt: true })
+    await sleep(20)
+    expect(h.files.has(SHARED)).toBe(true)
   })
 })
 
