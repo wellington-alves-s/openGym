@@ -32,6 +32,7 @@ const list = f => v => (v === null ? null : Array.isArray(v) ? v.map(f).filter(x
 const map = (f, keyOk = () => true) => v => (!isObj(v) ? undefined : Object.fromEntries(
   Object.entries(v).filter(([k]) => keyOk(k)).map(([k, x]) => [k, f(x)]).filter(([, x]) => x !== undefined)));
 const keys = names => Object.fromEntries(names.split(' ').map(k => [k, value]));
+export { keys, list, map, record };   // diary.js projects the same way
 
 /* ---- one constant per level ---- */
 
