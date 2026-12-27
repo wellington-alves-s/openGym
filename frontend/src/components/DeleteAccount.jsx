@@ -18,6 +18,7 @@ import { MOBILE } from '../lib/mobile.js'
 import { isStudent, isTrainer } from '../lib/roles.js'
 import { deviceLock, confirmDeviceOwner } from '../lib/device-auth.js'
 import { passwordError, ProveOwner } from './PasswordAuth.jsx'
+import { useDiaryExport } from './diary-export.js'
 import { Row, Button } from './ui.jsx'
 
 const errStyle = { color: 'var(--red)', marginTop: 10 }
@@ -35,7 +36,7 @@ export function deleteAccountError(e) {
   return t('Couldn’t delete the account. Nothing was removed.')
 }
 
-export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMedia, done }) {
+export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, exportDiary, hasMedia, done }) {
   const user = useStore(s => s.user)
   const [typed, setTyped] = useState('')
   const [step, setStep] = useState('name')   // 'name' | 'confirm'
@@ -80,6 +81,7 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMe
       {hasMedia && exportBackupZip
         ? <Button icon="share" onClick={exportBackupZip}>{t('Export with photos & videos (.zip)')}</Button>
         : <Button icon="share" onClick={exportBackup}>{t('Export backup (JSON)')}</Button>}
+      {exportDiary && <><div style={{ height: 8 }} /><Button icon="share" onClick={exportDiary}>{t('Export diary (CSV)')}</Button></>}
       {blocked ? <div className="small" role="alert" style={errStyle}>{blocked}</div> : <form onSubmit={next} noValidate style={{ marginTop: 18 }}>
         <label className="small" htmlFor="delete-account-name" style={{ display: 'block', marginBottom: 6 }}>{t('Type {0} to confirm.', name)}</label>
         <input ref={ref} id="delete-account-name" className="input" placeholder={t('Account name')} autoComplete="off"
@@ -128,8 +130,14 @@ function DeviceConfirm({ onConfirmed }) {
   </>
 }
 
-// The row on the Account page. `done` runs once the account is gone (Settings goes home).
+// The diary is asked about inside the open sheet, which shows the export once the diary is read.
+function SheetWithDiary({ diaryUid, ...props }) {
+  return <DeleteAccountSheet {...props} exportDiary={useDiaryExport(diaryUid)} />
+}
+
+// The row on the Account page. `done` runs once the account is gone (Settings goes home);
+// `diaryUid` is a student's id, whose food diary the sheet offers to export.
 export function DeleteAccountRow(props) {
-  const open = () => useUI.getState().openSheet(close => <DeleteAccountSheet {...props} close={close} />)
+  const open = () => useUI.getState().openSheet(close => <SheetWithDiary {...props} close={close} />)
   return <Row icon="trash" iconTint="var(--red)" title={t('Delete my account')} subtitle={t('Removes your profile and everything in it from this server.')} danger onClick={open} />
 }

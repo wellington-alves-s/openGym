@@ -115,6 +115,14 @@ describe('DeleteAccountSheet', () => {
     expect(media.p.exportBackupZip).toHaveBeenCalledTimes(1)
   })
 
+  it('offers the diary export only when it is handed one', () => {
+    expect(button(sheet().host, 'Export diary (CSV)')).toBeUndefined()
+    const exportDiary = vi.fn()
+    const { host } = sheet({ exportDiary })
+    act(() => button(host, 'Export diary (CSV)').click())
+    expect(exportDiary).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['student', 'Your trainer keeps the invoices they issued you.'],
     ['trainer', 'Your students’ invoices, your billing history and your cash book are deleted too.'],

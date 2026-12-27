@@ -2494,6 +2494,8 @@ export const PT_BR_OVERRIDES = {
   'This month needs a connection.': 'Este mês precisa de conexão.',
   'Not saved': 'Não salvo',
   'It leaves your food bank. Meals already logged keep their copy.': 'Sai do seu banco de alimentos. As refeições já registradas mantêm a cópia.',
+  'Carbohydrate (g)': 'Carboidrato (g)',
+  'Could not export the diary. Check your connection and try again.': 'Não foi possível exportar o diário. Verifique sua conexão e tente de novo.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

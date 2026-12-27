@@ -272,4 +272,13 @@ describe('across months', () => {
       '',
     ])
   })
+
+  it('diaryCsv leaves the situation empty on a day with no menu, and still says skipped', () => {
+    let month = log(emptyMonth(), YESTERDAY, null, 'lunch', eaten([egg]))
+    month = log(month, YESTERDAY, null, 'dinner', skip)
+    expect(diaryCsv({ '2026-12': month }, labels).split('\r\n').slice(1, -1)).toEqual([
+      '2026-12-26,lunch,,Egg,50,g,100,5,10,2.5,1,',
+      '2026-12-26,dinner,skipped,,,,,,,,,',
+    ])
+  })
 })

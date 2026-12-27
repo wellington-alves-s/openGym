@@ -247,7 +247,32 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     })())
   }
 
+  // Every month of the diary, for the export: the server's plus what still waits. It rejects rather
+  // than give a part, and it leaves what the screen holds as it was.
+  async function collect() {
+    await restore()
+    await commit()   // with what other tabs queued
+    const answer = async ask => {
+      const res = await ask()
+      if (!current()) throw new Error('the account changed')
+      return res
+    }
+    const before = queue()   // what is sent while the months are read leaves the queue
+    const waiting = () => newest(before, queue())
+    const list = (await answer(() => api.myDiary()))?.months
+    if (!Array.isArray(list)) throw new Error('no diary')
+    const queued = Object.values(waiting()).flatMap(c => (c.date ? [c.date.slice(0, 7)] : []))
+    const docs = []
+    for (const m of new Set([...list, ...queued].sort())) {
+      const doc = await answer(() => api.myDiaryMonth(m))
+      if (!doc?.days) throw new Error('no diary month')
+      docs.push([m, doc])
+    }
+    return Object.fromEntries(docs.map(([m, doc]) => [m, overlayMonth(doc, m, waiting())]))
+  }
+
   return {
+    collect,
     getState() {
       if (day !== today()) snapshot = view()   // a new day may bring a new month
       return snapshot
@@ -330,6 +355,7 @@ export function useDiary(uid) {
   return useSyncExternalStore(session.subscribe, session.getState)
 }
 
+export const collectDiary = uid => diarySession(uid).collect()
 export const flushDiary = uid => diarySession(uid).flush()
 export const diaryPending = uid => diarySession(uid).pending()
 export const diaryKept = uid => diarySession(uid).kept()

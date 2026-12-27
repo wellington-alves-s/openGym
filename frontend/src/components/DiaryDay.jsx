@@ -11,6 +11,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import DiaryMealSheet, { MealNameSheet, addDays, diaryRange, whole } from './DiaryMealSheet.jsx'
 import { Item } from './DietView.jsx'
+import { exportDiary } from './diary-export.js'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
 
@@ -142,5 +143,7 @@ export default function DiaryDay({ uid }) {
         onEdit={() => edit(row)} />)}
       {view.rows.filter(r => r.entry).length < MEALS_A_DAY && <Button icon="plus" onClick={another}>{t('Another meal')}</Button>}
     </>}
+    {/* every month, not only the one on screen */}
+    <Button variant="ghost" icon="share" onClick={() => exportDiary(uid)}>{t('Export diary (CSV)')}</Button>
   </>
 }

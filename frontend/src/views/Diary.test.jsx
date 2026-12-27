@@ -11,6 +11,7 @@ import { diarySession } from '../lib/diary-session.js'
 import { myDiary, myDiaryMonth, putDiary } from '../lib/trainer-api.js'
 import Modals from '../components/Modals.jsx'
 import DiaryCard from '../components/DiaryCard.jsx'
+import { DeleteAccountRow } from '../components/DeleteAccount.jsx'
 import Diet from './Diet.jsx'
 import Home from './Home.jsx'
 
@@ -435,5 +436,52 @@ describe('DiaryCard on Home', () => {
     myDiary.mockImplementation(async () => ({ months: ['2026-10'] }))
     await act(() => diarySession(uid).load())
     expect(host.textContent).toContain('Food diary')
+  })
+})
+
+describe('the export', () => {
+  const saved = []
+  beforeEach(() => {
+    saved.length = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { saved.push({ blob }); return 'blob:diary' })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { saved.at(-1).name = this.download })
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => monthDoc('2026-12-26', { lunch: logged('Lunch', [bread]) }))
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('saves every month as a CSV file with a BOM', async () => {
+    await open()
+    await tap('Export diary (CSV)')
+    expect(saved.map(f => f.name)).toEqual(['opengym-diary-2026-12-27.csv'])
+    const bytes = new Uint8Array(await saved[0].blob.arrayBuffer())
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    const lines = new TextDecoder().decode(bytes).trim().split('\r\n')
+    expect(lines).toEqual([
+      'Date,Meal,Status,Food,Amount,Unit,kcal,Protein (g),Carbohydrate (g),Fat (g),Fibre (g),Note',
+      '2026-12-26,Lunch,,Bread,100,g,200,10,20,5,2,',
+    ])
+  })
+
+  it('says so when it cannot, and saves nothing', async () => {
+    await open()
+    myDiary.mockRejectedValue(new TypeError('network'))
+    await tap('Export diary (CSV)')
+    expect(saved).toEqual([])
+    expect(useUI.getState().toast).toHaveBeenCalledWith('Could not export the diary. Check your connection and try again.')
+  })
+
+  it('is offered on the delete-account screen only with a diary, to an unlinked student too', async () => {
+    myDiary.mockImplementation(async () => ({ months: [] }))
+    signIn({ trainer: undefined })
+    await render(<DeleteAccountRow diaryUid={uid} />)
+    await tap(host.querySelector('button'))
+    expect(find(sheet(), 'Export diary (CSV)')).toBeUndefined()
+    // it shows up when the diary is read while the sheet is open
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'] }))
+    await act(() => diarySession(uid).load())
+    await tap('Export diary (CSV)', sheet())
+    expect(saved.map(f => f.name)).toEqual(['opengym-diary-2026-12-27.csv'])
   })
 })

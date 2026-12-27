@@ -178,7 +178,8 @@ function itemCells(item) {
 }
 
 /**
- * One row per item (a skipped meal has one), the note on the meal's first. `labels` = { headers (12),
+ * One row per item (a skipped meal has one), the note on the meal's first. A day with no menu has no
+ * situation but skipped: nothing is inside or outside a plan there. `labels` = { headers (12),
  * asPlanned, changed, extra, skipped }. No BOM: whoever saves the file adds it.
  */
 export function diaryCsv(months, labels) {
@@ -186,7 +187,7 @@ export function diaryCsv(months, labels) {
   for (const { date, day, menu } of daysOf(months)) {
     for (const { name, entry, extra } of rowsOf(menu, day.meals)) {
       if (!entry) continue
-      const status = labels[entry.skipped ? 'skipped' : extra ? 'extra' : entry.asPlanned ? 'asPlanned' : 'changed']
+      const status = entry.skipped ? labels.skipped : !menu ? '' : labels[extra ? 'extra' : entry.asPlanned ? 'asPlanned' : 'changed']
       const items = entry.items.length ? entry.items : [null]
       items.forEach((item, i) => rows.push([date, name, status, ...itemCells(item), i ? '' : entry.note]))
     }

@@ -506,3 +506,73 @@ describe('whether the food bank was read', () => {
     expect(again.getState().foodsRead).toBe(true)
   })
 })
+
+describe('the whole diary, for the export', () => {
+  const doc = (date, slot) => ({ days: { [date]: { meals: { [slot]: { at: 1, ...entry(slot) } } } }, plans: {} })
+  const served = () => {
+    const api = server()
+    api.myDiary.mockResolvedValue({ months: ['2026-10', '2026-12'], foods: emptyFoods() })
+    api.myDiaryMonth.mockImplementation(async m => (m === '2026-09' ? emptyMonth() : doc(`${m}-05`, 'lunch')))
+    return api
+  }
+  const slots = (months, m) => Object.values(months[m].days).flatMap(d => Object.keys(d.meals))
+
+  it('brings every month the server has and what still waits', async () => {
+    const api = served()
+    api.putDiary.mockRejectedValue(fail(503))
+    const s = session(mem(), { api })
+    await s.write([meal('dinner', 10, '2026-09-01')])
+    const months = await s.collect()
+    expect(Object.keys(months).sort()).toEqual(['2026-09', '2026-10', '2026-12'])
+    expect(slots(months, '2026-09')).toEqual(['dinner'])
+    expect(slots(months, '2026-10')).toEqual(['lunch'])
+  })
+
+  it('takes what another tab queued', async () => {
+    const db = mem(), api = served()
+    api.putDiary.mockRejectedValue(fail(503))
+    const a = session(db, { api }), b = session(db, { api })
+    await a.restore()
+    await b.write([dinner])
+    expect(slots(await a.collect(), '2026-12').sort()).toEqual(['dinner', 'lunch'])
+  })
+
+  it('keeps an entry that is sent while the months are being read', async () => {
+    const api = served(), read = gate()
+    let taken = false
+    api.putDiary.mockImplementation(async changes => {
+      if (!taken) throw fail(503)
+      return { results: changes.map(c => ({ ok: true, at: c.at })) }
+    })
+    const s = session(mem(), { api })
+    await s.write([dinner])
+    await s.flush()
+    // the answer for December was made before the server had the dinner
+    api.myDiaryMonth.mockImplementationOnce(async () => emptyMonth()).mockImplementationOnce(async () => { await read.wait; return emptyMonth() })
+    const collecting = s.collect()
+    await vi.waitFor(() => expect(api.myDiaryMonth).toHaveBeenCalledTimes(2))
+    taken = true
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    read.open()
+    expect(slots(await collecting, '2026-12')).toEqual(['dinner'])
+  })
+
+  it('rejects rather than give a part: a month fails, the list fails, or an answer is no diary', async () => {
+    const api = served()
+    api.myDiaryMonth.mockImplementation(async m => { if (m === '2026-12') throw fail(500); return emptyMonth() })
+    await expect(session(mem(), { api }).collect()).rejects.toThrow()
+    await expect(session(mem()).collect()).rejects.toThrow('network')
+    api.myDiaryMonth.mockResolvedValue({})
+    await expect(session(mem(), { api }).collect()).rejects.toThrow()
+    api.myDiary.mockResolvedValue({})
+    await expect(session(mem(), { api }).collect()).rejects.toThrow()
+  })
+
+  it('gives nothing once another account is signed in', async () => {
+    let mine = true
+    const api = served()
+    api.myDiaryMonth.mockImplementation(async () => { mine = false; return emptyMonth() })
+    await expect(session(mem(), { api, isCurrent: () => mine }).collect()).rejects.toThrow()
+  })
+})
