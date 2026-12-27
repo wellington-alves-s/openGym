@@ -11,7 +11,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 /* "My cash": the trainer's own entries and the paid invoices, month by month. */
 const mocks = vi.hoisted(() => ({
-  getBilling: vi.fn(), getCashbook: vi.fn(), putEntry: vi.fn(), deleteEntry: vi.fn(),
+  getBilling: vi.fn(), getCashbook: vi.fn(), putEntry: vi.fn(), deleteEntry: vi.fn(), putCategory: vi.fn(),
   toast: vi.fn(), openSheet: vi.fn(), confirmSheet: vi.fn(),
 }))
 vi.mock('../../lib/billing-api.js', () => Object.fromEntries(
@@ -166,6 +166,17 @@ describe('My cash', () => {
     expect(figure(host, 'balance').textContent).toBe('–')
     expect(figure(host, 'expense').textContent).toBe(fmtBRL(65000))
     expect(alert(host)).toBe('Income and balance are left out: could not load Dora.')
+  })
+
+  it('opens the categories, and a rename there shows behind the sheet', async () => {
+    mocks.putCategory.mockResolvedValue({ cashbook: { categories: [{ ...OWN, name: 'Mat hire' }], entries: [RENT, MATS] } })
+    const host = await open()
+    await press(host, 'Categories')
+    const form = sheet()
+    act(() => buttons(form, 'Edit')[0].click())
+    await submit(form)
+    expect(mocks.putCategory).toHaveBeenCalledWith(OWN.id, { type: 'out', name: 'Mats' })
+    expect(row(host, 'entry0000002').textContent).toContain('Mat hire')
   })
 
   it('keeps the students view working when the cash book fails', async () => {

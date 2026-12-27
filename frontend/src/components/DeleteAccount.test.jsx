@@ -117,7 +117,7 @@ describe('DeleteAccountSheet', () => {
 
   it.each([
     ['student', 'Your trainer keeps the invoices they issued you.'],
-    ['trainer', 'Your students’ invoices and billing history are deleted too.'],
+    ['trainer', 'Your students’ invoices, your billing history and your cash book are deleted too.'],
     [null, null],
   ])('says what becomes of the invoices (role %s), at both steps', async (role, line) => {
     mocks.role = role

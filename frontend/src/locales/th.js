@@ -3303,7 +3303,6 @@ export default {
   'New training plans are paused until it is paid.': 'New training plans are paused until it is paid.',
   'You have no invoices.': 'You have no invoices.',
   'Your trainer keeps the invoices they issued you.': 'Your trainer keeps the invoices they issued you.',
-  'Your students’ invoices and billing history are deleted too.': 'Your students’ invoices and billing history are deleted too.',
   'Check the Pix key for the type you picked.': 'Check the Pix key for the type you picked.',
   'Enter a city': 'Enter a city',
   'A student is on this plan. Stop their billing plan first.': 'A student is on this plan. Stop their billing plan first.',
@@ -3330,4 +3329,9 @@ export default {
   'Nothing this month': 'Nothing this month',
   'Delete this entry?': 'Delete this entry?',
   'Income and balance are left out: could not load {0}.': 'Income and balance are left out: could not load {0}.',
+  'Categories': 'Categories',
+  'New category': 'New category',
+  'Delete the category {0}?': 'Delete the category {0}?',
+  'Its entries ({0}) move to Other.': 'Its entries ({0}) move to Other.',
+  'Your students’ invoices, your billing history and your cash book are deleted too.': 'Your students’ invoices, your billing history and your cash book are deleted too.',
 }

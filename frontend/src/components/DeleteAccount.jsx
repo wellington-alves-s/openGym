@@ -46,7 +46,7 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, hasMe
   const match = !!name && typed.trim() === name
   // What becomes of the money records, which outlive a student's account and not a trainer's.
   const invoices = isStudent(user) ? t('Your trainer keeps the invoices they issued you.')
-    : isTrainer(user) ? t('Your students’ invoices and billing history are deleted too.') : null
+    : isTrainer(user) ? t('Your students’ invoices, your billing history and your cash book are deleted too.') : null
   useEffect(() => { setTimeout(() => ref.current?.focus(), 250) }, [])
   // Read as the sheet opens, so the proof step is ready by the time the name is typed.
   useEffect(() => { api('/api/account/passkeys').then(setProofs).catch(e => setErr(deleteAccountError(e))) }, [])

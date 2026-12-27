@@ -2378,7 +2378,6 @@ export const PT_BR_OVERRIDES = {
   'New training plans are paused until it is paid.': 'As fichas novas estão pausadas até o pagamento.',
   'You have no invoices.': 'Você não tem faturas.',
   'Your trainer keeps the invoices they issued you.': 'Seu personal continua com as faturas que emitiu para você.',
-  'Your students’ invoices and billing history are deleted too.': 'As faturas e o histórico financeiro dos seus alunos também são apagados.',
   'Check the Pix key for the type you picked.': 'Confira se a chave Pix é do tipo escolhido.',
   'Enter a city': 'Informe a cidade',
   'A student is on this plan. Stop their billing plan first.': 'Há um aluno neste plano. Desligue o plano dele primeiro.',
@@ -2405,6 +2404,11 @@ export const PT_BR_OVERRIDES = {
   'Nothing this month': 'Nada neste mês',
   'Delete this entry?': 'Excluir esta entrada?',
   'Income and balance are left out: could not load {0}.': 'Sem receitas e saldo: não foi possível carregar {0}.',
+  'Categories': 'Categorias',
+  'New category': 'Nova categoria',
+  'Delete the category {0}?': 'Excluir a categoria {0}?',
+  'Its entries ({0}) move to Other.': 'As entradas dela ({0}) passam para Outros.',
+  'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos seus alunos, o histórico financeiro e o seu caixa também são apagados.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

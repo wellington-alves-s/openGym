@@ -3292,7 +3292,6 @@ export default {
   'New training plans are paused until it is paid.': 'Os novos planos de treino estão em pausa até ao pagamento.',
   'You have no invoices.': 'Não tens faturas.',
   'Your trainer keeps the invoices they issued you.': 'O teu personal trainer fica com as faturas que te emitiu.',
-  'Your students’ invoices and billing history are deleted too.': 'As faturas e o histórico financeiro dos teus alunos também são eliminados.',
   'Check the Pix key for the type you picked.': 'Verifica se a chave Pix é do tipo escolhido.',
   'Enter a city': 'Introduz uma cidade',
   'A student is on this plan. Stop their billing plan first.': 'Há um aluno neste plano. Termina primeiro o plano de pagamento dele.',
@@ -3319,4 +3318,9 @@ export default {
   'Nothing this month': 'Nada neste mês',
   'Delete this entry?': 'Eliminar esta entrada?',
   'Income and balance are left out: could not load {0}.': 'Sem receitas e saldo: não foi possível carregar {0}.',
+  'Categories': 'Categorias',
+  'New category': 'Nova categoria',
+  'Delete the category {0}?': 'Eliminar a categoria {0}?',
+  'Its entries ({0}) move to Other.': 'As entradas dela ({0}) passam para Outros.',
+  'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos teus alunos, o histórico financeiro e o teu caixa também são eliminados.',
 }
