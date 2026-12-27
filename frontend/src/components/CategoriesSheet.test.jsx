@@ -144,6 +144,7 @@ describe('CategoriesSheet', () => {
     mocks.deleteCategory.mockResolvedValue({ cashbook: { categories: [{ id, type: 'out', name: 'Fuel' }], entries: [] } })
     await press(item(host, 'Mats'), 'Delete')
     await confirm()
+    expect(field(host).value).toBe('')   // saved after all: Add again would make a second one
     await add(host, 'Rope')
     expect(sentIds()[1]).not.toBe(id)
   })

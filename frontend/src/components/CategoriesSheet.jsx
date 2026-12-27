@@ -31,7 +31,13 @@ export default function CategoriesSheet({ book: opened, onSaved }) {
     inFlight.current = true; setBusy(true); setErr(null)
     try {
       const { cashbook } = await write()
-      for (const kind of ['in', 'out']) if (cashbook.categories.some(c => c.id === ids[kind])) ids[kind] = newId()
+      for (const kind of ['in', 'out']) {
+        const added = cashbook.categories.find(c => c.id === ids[kind])
+        if (!added) continue
+        ids[kind] = newId()
+        // A lost add this answer brings leaves the form, or Add would make a second one.
+        if (kind === type && !editing) setName(typed => (typed.trim() === added.name ? '' : typed))
+      }
       setBook(cashbook); done(); onSaved(cashbook)
     } catch (e) {
       if (shown.current) setErr(cashError(e))
