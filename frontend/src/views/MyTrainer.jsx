@@ -87,7 +87,7 @@ export default function MyTrainer() {
       <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <Button size="sm" icon="wallet" onClick={() => nav('/invoices', { state: { from: '/settings/my-trainer' } })}>{t('Invoices')}</Button>
         <Button size="sm" icon="folder" onClick={() => nav('/files', { state: { from: '/settings/my-trainer' } })}>{t('Files')}</Button>
-        {hasDiet && <Button size="sm" icon="clipboard" onClick={() => nav('/diet', { state: { from: '/settings/my-trainer' } })}>{t('Meal plan')}</Button>}
+        {hasDiet && <Button size="sm" icon="clipboard" onClick={() => nav('/diet?tab=plan', { state: { from: '/settings/my-trainer' } })}>{t('Meal plan')}</Button>}
       </div>
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">

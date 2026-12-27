@@ -7,19 +7,15 @@ import { foodItem, textItem } from '../lib/diet.js'
 import { clearDietCache, writeDietCache } from '../lib/diet-cache.js'
 import { printDocument } from '../lib/print-doc.js'
 import DietView from '../components/DietView.jsx'
-import DietNotice from '../components/DietNotice.jsx'
 import Diet from './Diet.jsx'
-import Home from './Home.jsx'
 
 const nav = vi.fn()
 let location = { state: null }
+// the plan is a tab beside the diary (Diary.test.jsx)
+const PLAN = '?tab=plan'
 vi.mock('react-router-dom', () => ({ useNavigate: () => nav, useLocation: () => location }))
 vi.mock('../lib/print-doc.js', async importOriginal => ({ ...await importOriginal(), printDocument: vi.fn() }))
-vi.mock('../lib/billing-api.js', () => ({ myInvoices: vi.fn(async () => ({ invoices: [] })) }))
-vi.mock('../sheets.jsx', () => ({
-  starterPlanSheet: vi.fn(), bwSheet: vi.fn(), goalSheet: vi.fn(), dayOverrideSheet: vi.fn(),
-  calendarSheet: vi.fn(), startFlow: vi.fn(), bwDeltaColor: () => '', weighInsSheet: vi.fn(),
-}))
+vi.mock('../sheets.jsx', () => ({ confirmSheet: vi.fn() }))
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const food = (name, kcal) => ({ id: name, name, per100: { kcal, p: 10, c: 20, f: 5, fib: 2 } })
@@ -40,7 +36,7 @@ const PARTIAL = 'Does not include items without values.'
 
 let host, root
 beforeEach(() => {
-  nav.mockClear(); printDocument.mockClear(); location = { state: null }
+  nav.mockClear(); printDocument.mockClear(); location = { state: null, search: PLAN }
   window.scrollTo = vi.fn()
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -116,32 +112,9 @@ describe('Diet screen', () => {
   })
 
   it('goes back where it was opened from', async () => {
-    location = { state: { from: '/settings/my-trainer' } }
+    location = { state: { from: '/settings/my-trainer' }, search: PLAN }
     await render(<Diet />)
     await tap(host.querySelector('[data-back="/settings/my-trainer"]'))
     expect(nav).toHaveBeenCalledWith(-1)
-  })
-})
-
-describe('DietNotice on Home', () => {
-  it('is not there without a plan, for a plain account, or with a broken copy', async () => {
-    await render(<DietNotice />)
-    expect(host.textContent).toBe('')
-    localStorage.setItem('gym_diet_v1:s1', '{"v":1,"plan":{"menus":"x"}}')
-    await render(<Home />)
-    expect(host.textContent).not.toContain('Meal plan')
-    keep()
-    await act(async () => useStore.setState({ user: { id: 's1', name: 'Ana' } }))
-    expect(host.textContent).not.toContain('Meal plan')
-  })
-
-  it('opens the plan from Home and goes when the plan goes', async () => {
-    keep()
-    await render(<Home />)
-    expect(host.textContent).toContain('Meal plan')
-    await tap([...host.querySelectorAll('.card')].find(c => c.textContent.includes('Meal plan')))
-    expect(nav).toHaveBeenCalledWith('/diet', { state: { from: '/home' } })
-    await act(async () => clearDietCache('s1'))
-    expect(host.textContent).not.toContain('Meal plan')
   })
 })

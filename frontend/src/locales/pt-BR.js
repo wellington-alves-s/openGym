@@ -2483,6 +2483,17 @@ export const PT_BR_OVERRIDES = {
   'No models yet. Save a meal plan as a model to use it here.': 'Ainda não há modelos. Salve um plano alimentar como modelo para usar aqui.',
   '{0} menu': '{0} cardápio',
   '{0} menus': '{0} cardápios',
+  'Next day': 'Próximo dia',
+  'Breakfast': 'Café da manhã',
+  'Skip meal': 'Pulei',
+  'Skipped': 'Pulada',
+  '{0} of {1} meals logged': '{0} de {1} refeições registradas',
+  'Only you see this note': 'Só você vê esta anotação',
+  'Nothing logged in this meal that day.': 'Nada registrado nesta refeição nesse dia.',
+  'This device cannot keep the diary. What is not sent is lost when the app closes.': 'Este aparelho não consegue guardar o diário. O que não for enviado se perde quando o app fecha.',
+  'This month needs a connection.': 'Este mês precisa de conexão.',
+  'Not saved': 'Não salvo',
+  'It leaves your food bank. Meals already logged keep their copy.': 'Sai do seu banco de alimentos. As refeições já registradas mantêm a cópia.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

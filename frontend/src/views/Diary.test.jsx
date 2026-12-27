@@ -1,0 +1,347 @@
+// @vitest-environment happy-dom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkChange } from '../../../api/diary.js'
+import { DEF, useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { foodItem, textItem } from '../lib/diet.js'
+import { clearDietCache, writeDietCache } from '../lib/diet-cache.js'
+import { diarySession } from '../lib/diary-session.js'
+import { myDiary, myDiaryMonth, putDiary } from '../lib/trainer-api.js'
+import Modals from '../components/Modals.jsx'
+import DiaryCard from '../components/DiaryCard.jsx'
+import Diet from './Diet.jsx'
+import Home from './Home.jsx'
+
+const nav = vi.fn()
+let location = { state: null, search: '' }
+vi.mock('react-router-dom', () => ({ useNavigate: () => nav, useLocation: () => location }))
+vi.mock('../lib/billing-api.js', () => ({ myInvoices: vi.fn(async () => ({ invoices: [] })) }))
+vi.mock('../sheets.jsx', () => ({
+  starterPlanSheet: vi.fn(), bwSheet: vi.fn(), goalSheet: vi.fn(), dayOverrideSheet: vi.fn(),
+  calendarSheet: vi.fn(), startFlow: vi.fn(), bwDeltaColor: () => '', weighInsSheet: vi.fn(), confirmSheet: vi.fn(),
+}))
+vi.mock('../lib/trainer-api.js', () => ({ getFoods: vi.fn(), changeFoods: vi.fn(), myDiary: vi.fn(), myDiaryMonth: vi.fn(), putDiary: vi.fn() }))
+vi.mock('../lib/taco-data.js', () => ({ TACO: [{ id: 'taco:1', name: 'Arroz', per100: { kcal: 124, p: 2.6, c: 25.8, f: 1, fib: 2.7 } }] }))
+// no IndexedDB, as in a private window
+vi.mock('../lib/diary-db.js', async importOriginal => {
+  const real = await importOriginal()
+  return { openDiaryDb: () => real.openDiaryDb({ idb: null }) }
+})
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const food = (name, kcal) => ({ id: name, name, per100: { kcal, p: 10, c: 20, f: 5, fib: 2 } })
+const bread = foodItem(food('Bread', 200), { amount: 100 })
+const tapioca = foodItem(food('Tapioca', 300), { amount: 50 })
+const plan = () => ({
+  until: '2999-01-01', note: '',
+  menus: [
+    { id: 'a', name: 'Training day', meals: [
+      { id: 'm1', name: 'Breakfast', time: '07:00', note: 'No sugar', items: [{ ...bread, subs: [tapioca] }, textItem('Black coffee')] },
+      { id: 'm2', name: 'Lunch', time: null, note: '', items: [foodItem(food('Rice', 250), { amount: 200 })] },
+    ] },
+    { id: 'b', name: 'Rest day', meals: [{ id: 'm3', name: 'Dinner', time: null, note: '', items: [foodItem(food('Soup', 50), { amount: 300 })] }] },
+  ],
+})
+const AT = new Date(2026, 11, 20, 12).getTime()
+const TODAY = '2026-12-27'
+
+let host, root, uid, n = 0
+const settle = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 0)) })
+const render = async el => { await act(async () => root.render(<>{el}<Modals /></>)); await settle() }
+const keep = () => writeDietCache(uid, { v: 1, at: AT, note: '', plan: plan() })
+const signIn = (over = {}) => useStore.setState({ S: structuredClone(DEF), user: { id: uid, name: 'Ana', role: 'student', trainer: { name: 'Rui' }, ...over } })
+const open = async () => { keep(); await render(<Diet />) }
+
+const meal = slot => host.querySelector(`[data-slot="${slot}"]`)
+const sheet = () => [...host.querySelectorAll('.sheet')].pop()
+const find = (scope, label) => [...scope.querySelectorAll('button')]
+  .filter(b => b.textContent.trim() === label || b.getAttribute('aria-label') === label).pop()
+const tap = async (label, scope = host) => {
+  const el = typeof label === 'string' ? find(scope, label) : label
+  if (!el) throw new Error('no button "' + label + '" in: ' + scope.textContent)
+  await act(async () => el.click())
+  await settle()
+}
+const type = (label, value) => act(async () => {
+  const el = [...host.querySelectorAll('input, textarea')].filter(e => e.getAttribute('aria-label') === label).pop()
+  Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+})
+const state = () => diarySession(uid).getState()
+const queued = () => Object.values(state().queue)
+const entry = (slot, date = TODAY) => state().queue[`m|${date}|${slot}`]?.entry
+const monthDoc = (date, meals) => ({ days: { [date]: { meals } }, plans: {} })
+const logged = (name, items) => ({ at: 5, name, time: null, skipped: false, asPlanned: true, items, note: '' })
+
+beforeEach(() => {
+  uid = 'diarist' + ++n   // a session is kept per account
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 27, 12))
+  location = { state: null, search: '' }
+  window.scrollTo = vi.fn()
+  localStorage.setItem('gym_owner', uid)   // or the session asks the server nothing
+  myDiary.mockImplementation(async () => ({ months: [] }))
+  myDiaryMonth.mockImplementation(async () => ({ days: {}, plans: {} }))
+  putDiary.mockRejectedValue(Object.assign(new Error('down'), { status: 503 }))   // so the queue can be read
+  useUI.setState({ sheets: [], toast: vi.fn() })
+  signIn()
+  host = document.createElement('div'); document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  for (const c of queued()) expect(checkChange(c, Date.now())).toBeNull()   // the server takes everything
+  act(() => { useUI.setState({ sheets: [] }) })
+  act(() => root.unmount()); host.remove(); localStorage.clear()
+  vi.useRealTimers()
+})
+
+describe('logging the plan', () => {
+  it('one tap logs the meal as planned, with the day’s menu and no substitutions', async () => {
+    await open()
+    expect(host.textContent).toContain('Today')
+    await tap('Ate as planned', meal('breakfast'))
+    expect(queued().map(c => c.kind).sort()).toEqual(['day', 'meal'])
+    expect(entry('breakfast')).toMatchObject({ name: 'Breakfast', time: '07:00', skipped: false, asPlanned: true, note: '' })
+    expect(entry('breakfast').items).toEqual([bread, textItem('Black coffee')])
+    expect(meal('breakfast').textContent).toContain('as planned')
+    expect(meal('breakfast').textContent).toContain('Bread')
+    expect(host.textContent).toContain('200 of 700 kcal')
+    expect(host.textContent).toContain('Does not include items without values.')
+  })
+
+  it('skips a meal and unmarks it again', async () => {
+    await open()
+    await tap('Skip meal', meal('lunch'))
+    expect(entry('lunch')).toMatchObject({ skipped: true, asPlanned: false, items: [] })
+    expect(meal('lunch').textContent).toContain('Skipped')
+    await tap('Unmark', meal('lunch'))
+    expect(entry('lunch')).toEqual({ gone: true })
+    expect(find(meal('lunch'), 'Ate as planned')).toBeTruthy()
+  })
+
+  it('offers the menus, and switching writes the day', async () => {
+    await open()
+    await tap('Rest day')
+    expect(state().queue[`d|${TODAY}`].ref).toBe(`1:${AT}:b`)
+    expect(meal('dinner')).toBeTruthy()
+    expect(meal('lunch')).toBeNull()
+  })
+
+  it('writes to the date on screen after midnight, not to the new today', async () => {
+    vi.setSystemTime(new Date(2026, 11, 27, 23, 59))
+    await open()
+    vi.setSystemTime(new Date(2026, 11, 28, 0, 1))
+    await tap('Ate as planned', meal('breakfast'))
+    expect(entry('breakfast', '2026-12-27')).toBeTruthy()
+    expect(queued().every(c => c.date === '2026-12-27')).toBe(true)
+  })
+
+  it('walks days up to tomorrow', async () => {
+    await open()
+    await tap('Next day')
+    expect(find(host, 'Next day').disabled).toBe(true)
+    await tap('Ate as planned', meal('breakfast'))
+    expect(entry('breakfast', '2026-12-28')).toBeTruthy()
+  })
+
+  it('without a plan shows the five default meals, with no one-tap button and no target', async () => {
+    await render(<Diet />)
+    const names = [...host.querySelectorAll('[data-slot] strong')].map(el => el.textContent)
+    expect(names).toEqual(['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner'])
+    expect(find(host, 'Ate as planned')).toBeUndefined()
+    expect(host.textContent).toContain('0 kcal')
+    expect(host.textContent).not.toContain(' of ')
+  })
+})
+
+describe('the meal editor', () => {
+  it('swapping an item for its substitution keeps the meal as planned', async () => {
+    await open()
+    await tap('Edit', meal('breakfast'))
+    await tap('Tapioca', sheet().querySelector('.chips'))
+    await tap('Save', sheet())
+    expect(entry('breakfast')).toMatchObject({ asPlanned: true })
+    expect(entry('breakfast').items).toEqual([tapioca, textItem('Black coffee')])
+  })
+
+  it('changing a quantity or removing an item makes it a changed meal', async () => {
+    await open()
+    await tap('Edit', meal('breakfast'))
+    await tap(sheet().querySelector('.item-open'))
+    await type('Amount (g)', '150')
+    await tap('Done', sheet())
+    await tap('Save', sheet())
+    expect(entry('breakfast')).toMatchObject({ asPlanned: false })
+    expect(entry('breakfast').items[0].amount).toBe(150)
+    expect(meal('breakfast').textContent).toContain('with changes')
+  })
+
+  it('keeps the substitutions in place when an item before them is removed, and saving empty unmarks', async () => {
+    await open()
+    await tap('Edit', meal('breakfast'))
+    await tap('Remove Black coffee', sheet())
+    await tap('Remove Bread', sheet())
+    await tap('Save', sheet())
+    expect(queued()).toEqual([])   // nothing was logged, so there is nothing to unmark
+    await tap('Ate as planned', meal('breakfast'))
+    await tap('Edit', meal('breakfast'))
+    await tap('Remove Black coffee', sheet())
+    await tap('Remove Bread', sheet())
+    await tap('Save', sheet())
+    expect(entry('breakfast')).toEqual({ gone: true })
+  })
+
+  it('keeps the note, and a change of the note alone keeps the status', async () => {
+    await open()
+    await tap('Ate as planned', meal('lunch'))
+    await tap('Edit', meal('lunch'))
+    await type('Only you see this note', 'hungry')
+    await tap('Save', sheet())
+    expect(entry('lunch')).toMatchObject({ asPlanned: true, note: 'hungry' })
+    expect(meal('lunch').textContent).toContain('hungry')
+  })
+
+  it('adds a food, offering the plan’s foods first and no free text of it', async () => {
+    await open()
+    await tap('Edit', meal('lunch'))
+    await tap('Add item', sheet())
+    const listed = [...sheet().querySelectorAll('[data-food]')].map(el => el.dataset.food)
+    expect(listed).toEqual(['Bread', 'Tapioca', 'Rice', 'Soup', 'taco:1'])
+    await tap(sheet().querySelector('[data-food="taco:1"]'))
+    await tap('Add', sheet())
+    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
+    await tap('Save', sheet())
+    expect(entry('lunch').items.map(i => i.name)).toEqual(['Rice', 'Arroz'])
+    expect(entry('lunch').asPlanned).toBe(false)
+  })
+
+  it('copies the same meal of another day, never as planned', async () => {
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => monthDoc('2026-12-26', { lunch: logged('Lunch', [foodItem(food('Rice', 250), { amount: 200 })]) }))
+    await open()
+    await tap('Edit', meal('lunch'))
+    await tap('Copy from another day', sheet())   // yesterday is offered
+    await tap('Save', sheet())
+    expect(entry('lunch')).toMatchObject({ asPlanned: false })
+    expect(entry('lunch').items.map(i => i.name)).toEqual(['Rice'])
+  })
+
+  it('adds an extra meal by name', async () => {
+    await open()
+    await tap('Another meal')
+    await type('Meal name', '  Supper ')
+    await tap('Add', sheet())
+    await tap('Add item', sheet())
+    await tap(sheet().querySelector('[data-food="taco:1"]'))
+    await tap('Add', sheet())
+    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
+    expect(find(sheet(), 'Copy from another day')).toBeUndefined()
+    await tap('Save', sheet())
+    const change = queued().find(c => c.kind === 'meal')
+    expect(change.slot).toMatch(/^x-[0-9a-f]{16}$/)
+    expect(change.entry).toMatchObject({ name: 'Supper', time: null, asPlanned: false })
+  })
+})
+
+describe('what the screen says about the diary itself', () => {
+  it('warns that this device cannot keep it', async () => {
+    await open()
+    expect(host.textContent).toContain('This device cannot keep the diary. What is not sent is lost when the app closes.')
+  })
+
+  it('marks a meal the server refused, a removal too', async () => {
+    putDiary.mockImplementation(async changes => ({ results: changes.map(c => (c.kind === 'meal' ? { ok: false, code: 'too-many-meals' } : { ok: true, at: c.at })) }))
+    await open()
+    await tap('Ate as planned', meal('breakfast'))
+    expect(meal('breakfast').textContent).toContain('Not saved')
+    expect(meal('lunch').textContent).not.toContain('Not saved')
+    await tap('Unmark', meal('breakfast'))
+    expect(meal('breakfast').textContent).toContain('Not saved')
+  })
+
+  it('offers no action while the month is being read, then does, even when the read fails', async () => {
+    let fail
+    myDiaryMonth.mockImplementation(() => new Promise((_, reject) => { fail = reject }))
+    await open()
+    expect(host.textContent).toContain('Loading…')
+    expect(find(host, 'Ate as planned')).toBeUndefined()
+    expect(find(host, 'Another meal')).toBeUndefined()
+    await act(async () => fail(new TypeError('network')))
+    myDiaryMonth.mockRejectedValue(new TypeError('network'))
+    await settle()
+    expect(find(meal('breakfast'), 'Ate as planned')).toBeTruthy()
+  })
+
+  it('needs a connection for a month before the previous one', async () => {
+    vi.setSystemTime(new Date(2026, 11, 1, 12))
+    myDiaryMonth.mockRejectedValue(new TypeError('network'))
+    await open()
+    for (let i = 0; i < 32; i++) await act(async () => find(host, 'Previous day').click())
+    await settle()
+    expect(host.textContent).toContain('This month needs a connection.')
+    expect(find(host, 'Ate as planned')).toBeUndefined()
+  })
+})
+
+describe('the tabs', () => {
+  it('?tab=plan is the plan as before', async () => {
+    location = { state: null, search: '?tab=plan' }
+    await open()
+    expect(host.textContent).toContain('Create PDF')
+    expect(host.textContent).toContain('No sugar')
+    expect(find(host, 'Ate as planned')).toBeUndefined()
+  })
+
+  it('switching tabs keeps where the screen was opened from', async () => {
+    location = { state: { from: '/settings/my-trainer' }, search: '' }
+    await open()
+    await tap('Plan')
+    expect(nav).toHaveBeenCalledWith('/diet?tab=plan', { replace: true, state: location.state })
+  })
+})
+
+describe('DiaryCard on Home', () => {
+  it('is the one diet card, shows the day and opens the diary', async () => {
+    keep()
+    await render(<Home />)
+    const cards = [...host.querySelectorAll('.card')].filter(c => /Food diary|Meal plan/.test(c.textContent))
+    expect(cards).toHaveLength(1)
+    expect(cards[0].textContent).toContain('0 of 2 meals logged')
+    expect(cards[0].textContent).toContain('0 of 700 kcal')
+    await act(async () => cards[0].click())
+    expect(nav).toHaveBeenCalledWith('/diet', { state: { from: '/home' } })
+    await act(async () => clearDietCache(uid))
+    expect(host.textContent).toContain('0 of 5 meals logged')
+    expect(host.textContent).not.toContain('700')
+  })
+
+  it('counts what was logged', async () => {
+    keep()
+    await render(<><Diet /><DiaryCard /></>)
+    await tap('Ate as planned', meal('breakfast'))
+    expect(host.textContent).toContain('1 of 2 meals logged')
+  })
+
+  it('is not there for a plain account, a broken plan copy aside', async () => {
+    signIn({ role: undefined, trainer: undefined })
+    keep()
+    await render(<DiaryCard />)
+    expect(host.textContent).toBe('')
+    signIn()
+    localStorage.setItem('gym_diet_v1:' + uid, '{"v":1,"plan":{"menus":"x"}}')
+    await render(<DiaryCard />)
+    expect(host.textContent).toContain('0 of 5 meals logged')
+  })
+
+  it('stays for an unlinked student only with a diary', async () => {
+    signIn({ trainer: undefined })
+    await render(<DiaryCard />)
+    expect(host.textContent).toBe('')
+    myDiary.mockImplementation(async () => ({ months: ['2026-10'] }))
+    await act(() => diarySession(uid).load())
+    expect(host.textContent).toContain('Food diary')
+  })
+})

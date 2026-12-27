@@ -12,7 +12,7 @@ const wrap = { minWidth: 0, overflowWrap: 'anywhere' }
 const day = iso => fmtDate(iso, false, true)
 const Partial = ({ totals }) => totals.partial ? <div className="small dim">{t('Does not include items without values.')}</div> : null
 
-function Item({ item, sub }) {
+export function Item({ item, sub }) {
   const name = item.food === undefined ? item.text : item.name
   const amount = describeAmount(item)   // none for a free text, which then has the row to itself
   return <div className={'row between' + (sub ? ' small dim' : '')} style={{ alignItems: 'flex-start', paddingInlineStart: sub ? 14 : 0, marginTop: sub ? 2 : 8 }}>

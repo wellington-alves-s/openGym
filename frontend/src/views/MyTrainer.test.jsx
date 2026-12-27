@@ -292,7 +292,7 @@ describe('MyTrainer', () => {
       keep('u1')
       host = await open()
       tap(button(host, 'Meal plan'))
-      expect(mocks.nav).toHaveBeenCalledWith('/diet', { state: { from: '/settings/my-trainer' } })
+      expect(mocks.nav).toHaveBeenCalledWith('/diet?tab=plan', { state: { from: '/settings/my-trainer' } })
     })
 
     it('forgets it the moment the student leaves, even when /api/me then fails', async () => {
