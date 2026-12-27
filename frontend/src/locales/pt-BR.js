@@ -2383,6 +2383,15 @@ export const PT_BR_OVERRIDES = {
   'Enter a city': 'Informe a cidade',
   'A student is on this plan. Stop their billing plan first.': 'Há um aluno neste plano. Desligue o plano dele primeiro.',
   'The invoice changed somewhere else': 'A fatura mudou em outro lugar',
+  'Single classes': 'Aulas avulsas',
+  'Gym rent': 'Aluguel de academia',
+  'Transport': 'Transporte',
+  'Taxes and fees': 'Impostos e taxas',
+  'Advertising': 'Divulgação',
+  'Courses': 'Cursos',
+  'Choose a category': 'Escolha uma categoria',
+  'The cash book is full. Delete old entries first.': 'O caixa está cheio. Exclua entradas antigas antes.',
+  'Up to 30 categories of each kind.': 'Até 30 categorias de cada tipo.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

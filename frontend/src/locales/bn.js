@@ -3376,4 +3376,13 @@ export default {
   'Enter a city': 'Enter a city',
   'A student is on this plan. Stop their billing plan first.': 'A student is on this plan. Stop their billing plan first.',
   'The invoice changed somewhere else': 'The invoice changed somewhere else',
+  'Single classes': 'Single classes',
+  'Gym rent': 'Gym rent',
+  'Transport': 'Transport',
+  'Taxes and fees': 'Taxes and fees',
+  'Advertising': 'Advertising',
+  'Courses': 'Courses',
+  'Choose a category': 'Choose a category',
+  'The cash book is full. Delete old entries first.': 'The cash book is full. Delete old entries first.',
+  'Up to 30 categories of each kind.': 'Up to 30 categories of each kind.',
 }

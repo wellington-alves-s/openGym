@@ -3297,4 +3297,13 @@ export default {
   'Enter a city': 'Introduz uma cidade',
   'A student is on this plan. Stop their billing plan first.': 'Há um aluno neste plano. Termina primeiro o plano de pagamento dele.',
   'The invoice changed somewhere else': 'A fatura mudou noutro lugar',
+  'Single classes': 'Aulas avulsas',
+  'Gym rent': 'Aluguer de ginásio',
+  'Transport': 'Transportes',
+  'Taxes and fees': 'Impostos e taxas',
+  'Advertising': 'Divulgação',
+  'Courses': 'Cursos',
+  'Choose a category': 'Escolhe uma categoria',
+  'The cash book is full. Delete old entries first.': 'A caixa está cheia. Elimina primeiro entradas antigas.',
+  'Up to 30 categories of each kind.': 'Até 30 categorias de cada tipo.',
 }
