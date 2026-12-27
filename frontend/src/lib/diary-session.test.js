@@ -455,3 +455,32 @@ describe('the diary database', () => {
     expect(await db.update('k', v => v + 1)).toBe(2)
   })
 })
+
+describe('whether the food bank was read', () => {
+  const made = { kind: 'food', id: 'own:a', at: 10, food: { id: 'own:a', name: 'A', unit: 'g', per100: { kcal: 1, p: 1, c: 1, f: 1, fib: 0 } } }
+
+  it('what this device sent is not the server\u2019s bank', async () => {
+    const db = mem(), api = offline()
+    api.putDiary.mockImplementation(server().putDiary)
+    const s = session(db, { api })
+    await s.load()
+    expect(s.getState()).toMatchObject({ foodsRead: false, foodsFailed: true })
+    await s.write([made])
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    const again = session(db)
+    await again.load()
+    expect(again.getState().foods.foods['own:a']).toBeTruthy()
+    expect(again.getState().foodsRead).toBe(false)
+  })
+
+  it('a copy the server gave counts, on the next start too', async () => {
+    const db = mem()
+    const s = session(db, { api: server() })
+    expect(await s.readFoods()).toBe(true)
+    expect(s.getState()).toMatchObject({ foodsRead: true, foodsFailed: false })
+    const again = session(db)
+    await again.load()
+    expect(again.getState().foodsRead).toBe(true)
+  })
+})

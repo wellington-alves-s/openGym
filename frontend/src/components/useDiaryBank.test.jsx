@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkChange } from '../../../api/diary.js'
+import { DIARY_LIMITS, checkChange } from '../../../api/diary.js'
 
 /* The food sheets of the trainer's plan editor, serving the student: their own foods are changes of
    the diary, and the trainer's food bank is never asked. */
@@ -17,8 +17,8 @@ vi.mock('../lib/taco-data.js', () => ({
   ],
 }))
 
-const { changeFoods, getFoods } = await import('../lib/trainer-api.js')
-const { default: useDiaryBank } = await import('./useDiaryBank.jsx')
+const { changeFoods, getFoods, myDiary } = await import('../lib/trainer-api.js')
+const { default: useDiaryBank, DIARY_FOODS } = await import('./useDiaryBank.jsx')
 const { default: FoodPickerSheet } = await import('./FoodPickerSheet.jsx')
 const { default: DietItemSheet } = await import('./DietItemSheet.jsx')
 const { default: Modals } = await import('./Modals.jsx')
@@ -31,6 +31,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const per100 = { kcal: 100, p: 10, c: 20, f: 5, fib: 1 }
 const food = (id, name) => ({ id, name, unit: 'g', per100 })
 const change = (id, name) => ({ kind: 'food', id, at: 1, food: food(id, name) })
+const answer = (measures = {}) => ({ months: [], foods: { foods: {}, measures } })
+const spoon = { name: 'spoon', grams: 25 }, cup = { name: 'cup', grams: 80 }
+const offline = () => myDiary.mockRejectedValue(new TypeError('network'))
 
 let root, host, uid, n = 0
 const settle = () => act(() => new Promise(r => setTimeout(r, 0)))
@@ -62,6 +65,8 @@ const shown = () => [...host.querySelectorAll('[data-food]')].map(el => el.datas
 beforeEach(() => {
   uid = 'student' + ++n   // a session is kept per account
   vi.clearAllMocks()
+  localStorage.setItem('gym_owner', uid)   // or the session asks the server nothing
+  myDiary.mockImplementation(async () => answer())
   useUI.setState({ sheets: [], toast: vi.fn() })
   useStore.setState({ user: { id: uid } })
   host = document.createElement('div'); document.body.appendChild(host)
@@ -130,4 +135,50 @@ describe("the student's own foods", () => {
     await click('Delete')
     expect(queued().map(c => [c.kind, c.food ?? null, c.list ?? null])).toEqual([['food', null, null], ['measures', 'own:a', []]])
   })
+
+  const item = { food: 'taco:1', name: 'Arroz', unit: 'g', per100, amount: 100 }
+  const itemSheet = () => open(close => <DietItemSheet item={item} close={close} onChange={() => true} useBank={useDiaryBank(uid)} />)
+  const addCup = async () => { type('Measure name', 'cup'); type('Weight of one (g)', '80'); await click('Add measure') }
+
+  it('no measure is written while the server has not answered, then what it has is kept', async () => {
+    let arrive
+    const out = new Promise(r => { arrive = r })
+    myDiary.mockImplementation(async () => { await out; return answer({ 'taco:1': { at: 1, list: [spoon] } }) })
+    await itemSheet()
+    await addCup()
+    expect(queued()).toEqual([])
+    await act(async () => arrive())
+    await settle(); await settle()
+    expect(queued()).toEqual([expect.objectContaining({ kind: 'measures', food: 'taco:1', list: [spoon, cup] })])
+  })
+
+  it('a failed read says so, refuses the measure, and the retry brings the stored ones', async () => {
+    offline()
+    await itemSheet()
+    expect(host.textContent).toContain('Could not load your foods.')
+    await addCup()
+    expect(queued()).toEqual([])
+    expect(host.textContent).toContain('Could not save. Try again.')
+
+    myDiary.mockImplementation(async () => answer({ 'taco:1': { at: 1, list: [spoon] } }))
+    await click('Try again')
+    expect(host.textContent).not.toContain('Could not load your foods.')
+    expect(host.textContent).toContain('spoon (25 g)')
+    await click('Add measure')
+    expect(queued()).toEqual([expect.objectContaining({ list: [spoon, cup] })])
+  })
+
+  it('with the bank unread a food is still picked, and a new one made and shown', async () => {
+    offline()
+    const onAdd = vi.fn()
+    await picker({ onAdd })
+    act(() => { host.querySelector('[data-food="taco:1"]').click() })
+    await click('Add')
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ food: 'taco:1', amount: 100 }))
+    await newFood('Tapioca')
+    expect(queued().map(c => c.food.name)).toEqual(['Tapioca'])
+    expect(all('Edit Tapioca')).toHaveLength(1)
+  })
+
+  it('counts the limit as the server does', () => expect(DIARY_FOODS).toBe(DIARY_LIMITS.foods))
 })

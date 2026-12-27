@@ -40,6 +40,8 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   const months = new Map()        // server copies, by 'YYYY-MM'
   const index = new Set()         // months the server has
   let foods = emptyFoods()
+  // Whether `foods` holds the server's bank; only the device copy read, it may miss everything.
+  let foodsRead = false, foodsFailed = false
   let stored = {}                 // the queue as the database last gave it
   let seen = false                // whether it ever gave it
   let unsaved = carried           // what the database has not accepted yet
@@ -57,7 +59,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     const keys = new Set([...months.keys(), ...editable()])
     day = today()
     return {
-      ready, persistent, offline, queue: q,
+      ready, persistent, offline, queue: q, foodsRead, foodsFailed,
       index: [...new Set([...index, ...Object.values(q).filter(c => c.date).map(c => c.date.slice(0, 7))])].sort(),
       months: Object.fromEntries([...keys].map(m => [m, overlayMonth(months.get(m) ?? emptyMonth(), m, q)])),
       foods: overlayFoods(foods, q),
@@ -66,6 +68,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   const emit = () => { snapshot = view(); listeners.forEach(fn => fn()) }
   const setOffline = value => { if (offline !== value) { offline = value; emit() } }
   const failed = e => { if (current()) setOffline(isDown(e)); return false }
+  const setFoodsFailed = value => { if (foodsFailed !== value) { foodsFailed = value; emit() } }
 
   // One write of the file at a time, each with the queue as it is by then.
   const saveFile = () => {
@@ -113,7 +116,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
         if (doc && !dead) months.set(m, mergeMonth(months.get(m) ?? emptyMonth(), doc))
       }
       const bank = await db.get(key('foods'))
-      if (bank && !dead) foods = mergeFoods(foods, bank)
+      if (bank && !dead) { foods = mergeFoods(foods, bank); foodsRead ||= !!bank.read }
       const list = await db.get(key('index'))
       if (list && !dead) list.forEach(m => index.add(m))
     } catch { persistent = false }
@@ -143,12 +146,14 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     if (!dead) months.set(m, join(next))
   }
 
-  async function keepFoods(doc) {
+  // `answered`: `doc` is the server's bank. The copy is marked, since what was only sent lands in it too.
+  async function keepFoods(doc, answered = false) {
     if (!current()) return
     const join = old => mergeFoods(mergeFoods(old ?? emptyFoods(), foods), doc)
+    const mark = old => (answered || old?.read ? { ...join(old), read: true } : join(old))
     let next
-    try { next = await db.update(key('foods'), join) } catch { persistent = false }
-    if (!dead) foods = join(next)
+    try { next = await db.update(key('foods'), mark) } catch { persistent = false }
+    if (!dead) { foods = join(next); foodsRead ||= answered || !!next?.read }
   }
 
   async function keepIndex(list) {
@@ -159,15 +164,19 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
 
   async function fetchDiary() {
     if (!current()) return false
+    setFoodsFailed(false)
     try {
       const res = await api.myDiary()
       if (!current()) return false
       setOffline(false)
       if (Array.isArray(res?.months)) await keepIndex(res.months)
-      if (res?.foods?.foods) await keepFoods(res.foods)
+      if (res?.foods?.foods) await keepFoods(res.foods, true)
       emit()
       return true
-    } catch (e) { return failed(e) }
+    } catch (e) {
+      if (current()) setFoodsFailed(true)
+      return failed(e)
+    }
   }
 
   async function fetchMonth(m) {
@@ -267,6 +276,12 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     },
     flush,
     restore,   // resolves once what the device keeps has been read
+    // true once the server's bank was read, asking for it when it was not yet
+    async readFoods() {
+      await restore()
+      if (!foodsRead) await fetchDiary()
+      return foodsRead
+    },
     pending: () => Object.keys(queue()).length,
     // Whether what waits would outlive the app: it is in the database, or on a phone in the queue
     // file (writeJsonFile swallows a failure, so the file is read back).
@@ -286,6 +301,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
       months.clear()
       index.clear()
       foods = emptyFoods()
+      foodsRead = false
       if (all) { stored = {}; unsaved = {} }
       emit()
       await Promise.all((all ? [''] : ['month|', 'foods', 'index']).map(name => db.remove(key(name)).catch(() => {})))

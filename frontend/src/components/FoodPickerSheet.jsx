@@ -62,7 +62,7 @@ export default function FoodPickerSheet({ onAdd, close, useBank = useFoodBank, f
     confirmText: t('Delete'), danger: true,
     onConfirm: () => bank.change(doc => withoutFood(doc, food.id)).catch(e => useUI.getState().toast(foodsErrorText(e))),
   })
-  const own = bank.doc?.foods || []
+  const own = bank.doc?.foods || bank.known || []   // the diary's bank may be unread yet
   // Each id once, in the order first, own, table. An own food stands in for its copy in `first`, so
   // that it keeps its buttons.
   const all = new Map()
