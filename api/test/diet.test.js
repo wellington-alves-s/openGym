@@ -111,6 +111,13 @@ describe('checkPlan', () => {
     }
   });
 
+  it('counts menu and meal names after trimming', () => {
+    for (const make of [name => inMenu({ name }), name => inMeal({ name })]) {
+      assert.equal(checkPlan(make('  ' + 'x'.repeat(40) + '  ')), null);
+      assert.equal(checkPlan(make('  ' + 'x'.repeat(41) + '  ')), 'bad-name');
+    }
+  });
+
   it('refuses a repeated menu or meal id', () => {
     assert.equal(checkPlan(plan({ menus: [menu(), menu()] })), 'bad-plan');
     assert.equal(checkPlan(plan({ menus: [menu({ meals: [meal()] }, 'a'), menu({ meals: [meal()] }, 'b')] })), 'bad-plan');

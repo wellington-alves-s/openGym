@@ -116,6 +116,9 @@ describe('planHasItems, duplicateMenu, describeAmount', () => {
     expect(describeAmount(foodItem(milk(), { amount: 33.5 }))).toBe(`${half} ml`)
     expect(describeAmount(foodItem(bread(), { measure: unit(1) }))).toBe('1 unidade (50 g)')
     expect(describeAmount(foodItem(bread(), { measure: unit(2) }))).toBe('2 × unidade (100 g)')
+    // no thousands separator: "1,500 g" reads as 1.5 g in pt-BR
+    expect(describeAmount(foodItem(bread(), { amount: 1500 }))).toBe('1500 g')
+    expect(describeAmount(foodItem(bread(), { measure: unit(30) }))).toBe('30 × unidade (1500 g)')
   })
 })
 

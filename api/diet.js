@@ -5,9 +5,9 @@
  * `plan` is { until, note, menus: [ { id, name, meals: [ { id, name, time, note, items } ] } ] }; an item is
  * a food copy or a free text, with `subs` of the same two shapes (frontend/src/lib/diet.js builds them).
  * The draft starts as `plan: null`: the first menu's name is the client's language. Also checks the
- * trainer's own foods document. Only the fields checked here matter; an unknown key is bounded by the
- * byte ceiling. Every function returns a new document and never mutates its argument. Errors carry a
- * `.code`. No I/O here. */
+ * trainer's own foods document. Only the fields checked here matter; in a plan an unknown key is bounded by
+ * checkPlan's byte ceiling, while checkFoods has none (the route caps the body). Every function returns a new
+ * document and never mutates its argument. Errors carry a `.code`. No I/O here. */
 import { isDate } from './rx.js';
 
 export const DIET_LIMITS = { menus: 7, meals: 12, items: 30, subs: 5, name: 40, text: 120, mealNote: 500, planNote: 2000, amount: 5000, bytes: 262144, versions: 50 };
@@ -20,6 +20,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MACROS = ['kcal', 'p', 'c', 'f'];
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isName = (v, max) => typeof v === 'string' && v.length <= max && v.trim() !== '';
+const isTitle = v => typeof v === 'string' && isName(v.trim(), DIET_LIMITS.name);   // menu and meal names: the limit is after trimming
 const isNote = (v, max) => typeof v === 'string' && v.length <= max;
 const isUnit = v => v === 'g' || v === 'ml';
 const from0 = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
@@ -53,12 +54,12 @@ export function checkPlan(plan) {
   const menuIds = new Set(), mealIds = new Set();
   for (const menu of plan.menus) {
     if (!isObj(menu) || !newIn(menuIds, menu.id) || !Array.isArray(menu.meals)) return 'bad-plan';
-    if (!isName(menu.name, DIET_LIMITS.name)) return 'bad-name';
+    if (!isTitle(menu.name)) return 'bad-name';
     if (menu.meals.length > DIET_LIMITS.meals) return 'too-many-meals';
     for (const meal of menu.meals) {
       if (!isObj(meal) || !newIn(mealIds, meal.id) || !Array.isArray(meal.items) || !isNote(meal.note, DIET_LIMITS.mealNote)) return 'bad-plan';
       if (meal.time !== null && !(typeof meal.time === 'string' && TIME.test(meal.time))) return 'bad-plan';
-      if (!isName(meal.name, DIET_LIMITS.name)) return 'bad-name';
+      if (!isTitle(meal.name)) return 'bad-name';
       if (meal.items.length > DIET_LIMITS.items) return 'too-many-items';
       for (const item of meal.items) {
         if (!isItem(item)) return 'bad-item';

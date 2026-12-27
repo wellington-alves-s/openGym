@@ -63,7 +63,7 @@ export function duplicateMenu(plan, menuId, name) {
   return { ...plan, menus: [...plan.menus, { ...copy, id: newId(), name, meals }] }
 }
 
-const num = n => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const num = n => n.toLocaleString(undefined, { maximumFractionDigits: 2, useGrouping: false })
 
 export function describeAmount(item) {
   if (item.food === undefined) return ''
