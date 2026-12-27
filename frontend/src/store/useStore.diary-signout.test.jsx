@@ -5,7 +5,7 @@
    go. Deleting the account keeps nothing. (The diary database is a Map here: no IndexedDB.) */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const watch = vi.hoisted(() => ({ fail: false, owners: [] }))
+const watch = vi.hoisted(() => ({ fail: false, hang: false, owners: [] }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(), setRemoteAuth: vi.fn() }))
 vi.mock('./useUI.js', () => ({ useUI: { getState: () => ({ toast: vi.fn(), stopRest: vi.fn(), abandonWork: vi.fn() }) } }))
 vi.mock('../sheets.jsx', () => ({ askAddDeviceData: async () => true }))
@@ -14,6 +14,7 @@ vi.mock('../lib/diary-session.js', async importOriginal => {
   const real = await importOriginal()
   const guarded = (name, fn) => uid => {
     if (name !== 'flush') watch.owners.push([name, uid, localStorage.getItem('gym_owner')])
+    if (watch.hang) return new Promise(() => {})
     return watch.fail ? Promise.reject(new Error('diary')) : fn(uid)
   }
   return {
@@ -77,7 +78,7 @@ async function left() {
 
 beforeEach(() => {
   localStorage.clear()
-  up = true; sent = []; watch.fail = false; watch.owners.length = 0
+  up = true; sent = []; watch.fail = false; watch.hang = false; watch.owners.length = 0
   api.mockReset()
   api.mockImplementation(server())
   useStore.setState({ S: { ...clone(DEF), _ts: 1 }, user: null, ready: true })
@@ -146,5 +147,18 @@ describe('leaving an account with diary entries unsent', () => {
     watch.fail = true
     expect((await useStore.getState().signOut({ force: true })).stashed).toBe(true)
     expect(useStore.getState().user).toBeNull()
+  })
+
+  it('nor does a diary that never answers', async () => {
+    await owing()
+    watch.hang = true
+    vi.useFakeTimers()
+    try {
+      let done
+      useStore.getState().signOut({ force: true }).then(r => { done = r })
+      await vi.advanceTimersByTimeAsync(60000)   // past both waits: the send, then dropping the cache
+      expect(done?.stashed).toBe(true)
+      expect(useStore.getState().user).toBeNull()
+    } finally { vi.useRealTimers() }
   })
 })

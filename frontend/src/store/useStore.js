@@ -992,9 +992,13 @@ export const useStore = create((set, get) => {
     if (get().user) await diary(flushDiary, get().user.id)
   }
 
-  // The food diary is apart from all of this, and its failure never holds a sign-out.
+  // The food diary is apart from all of this: neither its failure nor a database that never answers
+  // holds a sign-out. Giving up discards nothing; a queue never read is not warned about, and stays.
   const diary = async (call, uid) => {
-    try { await call(uid) } catch (e) { console.warn('diary', e) }
+    let timer
+    try {
+      await Promise.race([call(uid), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 20000) })])
+    } catch (e) { console.warn('diary', e) } finally { clearTimeout(timer) }
   }
 
   // Forget where this device stood with the server — a different account, a sign-out. The copy
