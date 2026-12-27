@@ -45,7 +45,7 @@ A A foi a mostrada e aprovada em desenho de tela. A escolha interna entre A, B e
 
 - `categories[]`: só as criadas pelo personal: `id`, `type` (`in` ou `out`), `name` (1 a 40).
 - `entries[]`: `id`, `type`, `amount` (centavos, 1 a 99999999; o sinal vem do tipo), `date`
-  (`AAAA-MM-DD`), `category` (id), `description` (até 100, opcional).
+  (`AAAA-MM-DD`), `category` (id de uma categoria do mesmo tipo), `description` (até 100, opcional).
 
 Até 5000 entradas e 30 categorias próprias por tipo.
 
@@ -103,6 +103,8 @@ Financeiro
 ## 10. Falhas e dados incompletos
 
 - Se o caixa não carregar, **Meu caixa** mostra o erro e "tentar de novo"; **Alunos** continua funcionando.
+- Se o financeiro (as faturas) não carregar, **Meu caixa** também mostra o erro: sem as faturas o saldo
+  estaria errado.
 - Se o financeiro de algum aluno não puder ser lido, a tela diz de quem e mostra "—" em Receitas e Saldo;
   Despesas continua valendo.
 - Gravação recusada mostra o motivo no idioma da tela. Toda recusa do servidor tem um código e tradução.
