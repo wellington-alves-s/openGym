@@ -146,8 +146,8 @@ const trainerFile = (dir, trainerId, name) => path.join(dir, 'trainers', trainer
 
 // The file and the `.tmp` an interrupted atomicWrite leaves beside it: the same health data.
 function removeWithTmp(file) {
-  fs.rmSync(file + '.tmp', { force: true });
-  fs.rmSync(file, { force: true });
+  try { fs.rmSync(file, { force: true }); }
+  finally { fs.rmSync(file + '.tmp', { force: true }); }
 }
 
 function writeJson(file, value) {

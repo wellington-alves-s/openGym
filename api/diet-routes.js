@@ -1,6 +1,6 @@
 /* The diet plan's routes: one student's draft and versions, reusable models and the trainer's own foods, and what
- * the student reads. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on, and they answer to the
- * same guards as the prescription. Every change reads the file, checks and writes with no await between.
+ * the student reads. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on, and they answer
+ * to the same guards as the prescription. Every change reads the file, checks and writes with no await between.
  * Health data: nothing of a plan goes to the log or the audit. */
 import crypto from 'node:crypto';
 import { checkFoods, checkPlan, dietVersionOf, dietView, emptyDiet, publishDiet, restoreDiet, saveDietDraft } from './diet.js';

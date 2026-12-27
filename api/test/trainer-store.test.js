@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, writeNotes, removeNotesEverywhere, readRx, writeRx, removeRx, readProfile, writeProfile, removeDiet, removeDietEverywhere } from '../trainer-store.js';
+import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, writeNotes, removeNotesEverywhere, readRx, writeRx, removeRx, readProfile, writeProfile, writeDiet, removeDiet, removeDietEverywhere } from '../trainer-store.js';
 
 const T = 'trainer-0001';
 const rec = (over = {}) => ({ id: 'student-0001', name: 'Ana', status: 'invited', created: 1000, ...over });
@@ -115,6 +115,11 @@ describe('trainer store', () => {
     leave();
     removeDietEverywhere(dir, 'student-0001');
     assert.deepEqual(allFiles(dir), []);
+    // A .tmp that cannot be removed does not keep the plan itself.
+    writeDiet(dir, T, 'student-0001', {});
+    fs.mkdirSync(path.join(diet(T), 'student-0001.json.tmp'));
+    assert.throws(() => removeDiet(dir, T, 'student-0001'));
+    assert.equal(fs.existsSync(path.join(diet(T), 'student-0001.json')), false);
   });
 
   it('removeTrainerDir also takes the rx folder', () => {
