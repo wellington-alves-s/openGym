@@ -78,7 +78,7 @@ export default function CategoriesSheet({ book: opened, onSaved, onStale }) {
     <h3 style={{ marginBottom: 12 }}>{t('Categories')}</h3>
     <Segmented options={[{ value: 'out', label: t('Expenses') }, { value: 'in', label: t('Income') }]} value={type} onChange={pickType} />
     <ul style={{ listStyle: 'none', margin: '12px 0 16px', padding: 0 }}>
-      {categoriesOf(book, type).map(c => <li key={c.id} className="row between" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
+      {categoriesOf(book, type).map(c => <li key={c.id} className="row between" style={{ marginBottom: 10 }}>
         <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{c.name}</span>
         {!c.builtin && <div className="row" style={{ gap: 4 }}>
           <Button size="sm" type="button" onClick={idle(() => fill(c))}>{t('Edit')}</Button>
