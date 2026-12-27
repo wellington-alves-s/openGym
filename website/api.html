@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>149 endpoints</span>
+    <span>151 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3435,7 +3435,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: pause new plans for a student who is overdue</span>
   </summary>
   <div class="ep-body">
-<p>Off by default, set per student. While it is on and an invoice is more than <code>blockDays</code> overdue, it is in force (<code>paused</code>). Nothing the student already has is taken away. Approved trainers only.</p>
+<p>Off by default, set per student. While it is on and an invoice is more than <code>blockDays</code> overdue, it is in force (<code>paused</code>): the training plan and the diet plan stay at the versions that were current when it began. Nothing the student already has is taken away. Approved trainers only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -4817,7 +4817,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: publish the diet draft as a new version</span>
   </summary>
   <div class="ep-body">
-<p>Copies the draft into the next numbered version and makes it the current one. At most 50 versions are kept, the oldest goes first. A draft with no item is refused.</p>
+<p>Copies the draft into the next numbered version and makes it the current one. At most 50 versions are kept; the oldest goes first, never the current one nor the one a billing block is serving the student. A draft with no item is refused.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -5685,6 +5685,66 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </summary>
   <div class="ep-body">
 <p>The current published version with its program, never the draft. While a billing block is in force it is the version that was current when the block began, or <code>{ v: null }</code> if there was none. A program of exactly one phase also carries that phase's <code>bundle</code>, for the stage 2a app; with several phases there is no <code>bundle</code> key. <code>{ v: null }</code> when nothing is published. The plan is always the caller's own. For a student account whose trainer is approved and active; any other caller gets the same 404 as a path that does not exist.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The current version, or <code>{ v: null }</code>.<span class="r-sig">object | object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-studentDietRev">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/student/diet/rev</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: which version of my diet plan is current</span>
+  </summary>
+  <div class="ep-body">
+<p>Only the number, to check cheaply whether the app's copy of the diet plan is out of date. <code>v</code> is <code>null</code> when nothing is published. While a billing block is in force it is the version that was current when the block began. For a student account whose trainer is approved and active; any other caller gets the same 404 as a path that does not exist.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The current version number.<span class="r-sig">{ v: integer | null }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-studentDiet">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/student/diet</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: read the diet plan my trainer published</span>
+  </summary>
+  <div class="ep-body">
+<p>The current published version, never the draft. While a billing block is in force it is the version that was current when the block began, or <code>{ v: null }</code> if there was none. <code>{ v: null }</code> when nothing is published, and the app then drops its copy: a plan that should be there and cannot be read is a server error instead. The plan is always the caller's own. For a student account whose trainer is approved and active; any other caller gets the same 404 as a path that does not exist.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 

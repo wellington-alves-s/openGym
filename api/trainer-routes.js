@@ -329,7 +329,7 @@ export function trainerRoutes({
     ...joinRoutes,
     ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }),
     ...cashbookRoutes({ json, readBody, DATA, trainerGuard }),
-    ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, billing }),
+    ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;

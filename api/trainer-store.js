@@ -144,6 +144,12 @@ export function writeNotes(dir, trainerId, studentId, text) {
 const dietFile = (dir, trainerId, studentId) => path.join(dir, 'trainers', trainerId, 'diet', studentId + '.json');
 const trainerFile = (dir, trainerId, name) => path.join(dir, 'trainers', trainerId, name);
 
+// The file and the `.tmp` an interrupted atomicWrite leaves beside it: the same health data.
+function removeWithTmp(file) {
+  fs.rmSync(file + '.tmp', { force: true });
+  fs.rmSync(file, { force: true });
+}
+
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   atomicWrite(file, JSON.stringify(value), 0o600);
@@ -161,7 +167,7 @@ export function writeDiet(dir, trainerId, studentId, doc) {
 
 export function removeDiet(dir, trainerId, studentId) {
   if (!validId(trainerId) || !validId(studentId)) return;
-  fs.rmSync(dietFile(dir, trainerId, studentId), { force: true });
+  removeWithTmp(dietFile(dir, trainerId, studentId));
 }
 
 export function readDietModels(dir, trainerId) {
@@ -194,7 +200,7 @@ function removeEverywhere(dir, studentId, fileOf) {
   let failed;
   for (const t of trainers) {
     if (!validId(t)) continue;
-    try { fs.rmSync(fileOf(dir, t, studentId), { force: true }); }
+    try { removeWithTmp(fileOf(dir, t, studentId)); }
     catch (e) { failed ||= e; }
   }
   if (failed) throw failed;

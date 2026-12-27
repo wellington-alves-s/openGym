@@ -4353,7 +4353,8 @@ paths:
       summary: 'Trainer: pause new plans for a student who is overdue'
       description: |
         Off by default, set per student. While it is on and an invoice is more than `blockDays`
-        overdue, it is in force (`paused`). Nothing the student already has is taken away.
+        overdue, it is in force (`paused`): the training plan and the diet plan stay at the versions
+        that were current when it began. Nothing the student already has is taken away.
         Approved trainers only.
       requestBody:
         required: true
@@ -5370,7 +5371,8 @@ paths:
       summary: "Trainer: publish the diet draft as a new version"
       description: |
         Copies the draft into the next numbered version and makes it the current one. At most 50
-        versions are kept, the oldest goes first. A draft with no item is refused.
+        versions are kept; the oldest goes first, never the current one nor the one a billing
+        block is serving the student. A draft with no item is refused.
       requestBody:
         required: true
         content:
@@ -6067,6 +6069,64 @@ paths:
                     properties:
                       v: { type: 'null' }
               example: { v: 2, at: 1788700000000, note: "Week 3: more squats", program: { start: "2026-11-09", phases: [{ id: base, name: Base, weeks: 4, bundle: { opengym_plan: 1, unit: kg, week: { "1": "rx-a1b2c3d4" }, routines: [{ id: "rx-a1b2c3d4", name: Legs, ex: [{ id: back_squat }] }], customEx: [] } }] }, bundle: { opengym_plan: 1, unit: kg, week: { "1": "rx-a1b2c3d4" }, routines: [{ id: "rx-a1b2c3d4", name: Legs, ex: [{ id: back_squat }] }], customEx: [] } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/diet/rev:
+    get:
+      tags: [trainer]
+      operationId: studentDietRev
+      summary: 'Student: which version of my diet plan is current'
+      description: |
+        Only the number, to check cheaply whether the app's copy of the diet plan is out of date.
+        `v` is `null` when nothing is published. While a billing block is in force it is the
+        version that was current when the block began. For a student account whose trainer is
+        approved and active; any other caller gets the same 404 as a path that does not exist.
+      responses:
+        '200':
+          description: The current version number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [v]
+                properties:
+                  v: { oneOf: [{ type: integer }, { type: 'null' }] }
+              example: { v: 2 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/diet:
+    get:
+      tags: [trainer]
+      operationId: studentDiet
+      summary: 'Student: read the diet plan my trainer published'
+      description: |
+        The current published version, never the draft. While a billing block is in force it is
+        the version that was current when the block began, or `{ v: null }` if there was none.
+        `{ v: null }` when nothing is published, and the app then drops its copy: a plan that
+        should be there and cannot be read is a server error instead. The plan is always the
+        caller's own. For a student account whose trainer is approved and active; any other
+        caller gets the same 404 as a path that does not exist.
+      responses:
+        '200':
+          description: 'The current version, or `{ v: null }`.'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [v, at, note, plan]
+                    properties:
+                      v: { type: integer }
+                      at: { type: integer, description: 'When it was published, ms since epoch.' }
+                      note: { type: string }
+                      plan: { $ref: '#/components/schemas/DietPlan' }
+                  - type: object
+                    required: [v]
+                    properties:
+                      v: { type: 'null' }
+              example: { v: 2, at: 1788700000000, note: "More protein at lunch", plan: { until: null, note: "", menus: [{ id: m1, name: Training, meals: [{ id: b1, name: Breakfast, time: "07:00", note: "", items: [{ text: "Two eggs and fruit" }] }] }] } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 

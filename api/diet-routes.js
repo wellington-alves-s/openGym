@@ -1,5 +1,5 @@
-/* The trainer's side of the diet plan: one student's draft and versions, reusable models and the trainer's own
- * foods. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on, and they answer to the
+/* The diet plan's routes: one student's draft and versions, reusable models and the trainer's own foods, and what
+ * the student reads. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on, and they answer to the
  * same guards as the prescription. Every change reads the file, checks and writes with no await between.
  * Health data: nothing of a plan goes to the log or the audit. */
 import crypto from 'node:crypto';
@@ -26,9 +26,22 @@ export function dietKey(req, pathname) {
   return null;
 }
 
-export function dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, billing }) {   // billing: for the block freeze
+export function dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }) {
   const refuse = (res, code, status = 400) => json(res, status, { error: code.replace(/-/g, ' '), code });
   const dietOf = g => readDiet(DATA, g.trainer.id, g.rec.id) || emptyDiet();
+
+  // As studentRx in trainer-routes.js: the published version, or the one a block froze, else { v: null }. The app
+  // erases its copy on { v: null }, so a version that should be there and is not is an error.
+  const studentDiet = (req, res) => {
+    const g = studentAndTrainer(req, res); if (!g) return null;
+    const frozen = billing.frozenDiet(g.trainer.id, g.me.id);
+    const diet = readDiet(DATA, g.trainer.id, g.me.id);
+    const v = frozen === undefined ? diet?.current ?? null : frozen;
+    if (v === null) return { v: null };
+    const version = diet && dietVersionOf(diet, v);
+    if (!version) throw new Error('the diet version to serve is not on file');
+    return version;
+  };
 
   // As rxChange in trainer-routes.js. → { g, body, diet } with what was written, or null after the answer.
   const dietChange = async (req, res, apply) => {
@@ -38,7 +51,7 @@ export function dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard,
     if (!Number.isInteger(body._rev)) { refuse(res, 'bad-rev'); return null; }
     if (body._rev !== diet._rev) { json(res, 409, { error: 'the plan changed elsewhere', code: 'conflict', diet: dietView(diet) }); return null; }
     let next;
-    try { next = apply(diet, body); }
+    try { next = apply(diet, body, g); }
     catch (e) {
       if (!e.code || e.syscall) throw e;
       refuse(res, e.code, e.code === 'no-such-version' ? 404 : 400);
@@ -80,14 +93,19 @@ export function dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard,
     },
 
     'POST /api/trainer/students/{id}/diet/publish': async (req, res) => {
-      const done = await dietChange(req, res, (diet, body) => publishDiet(diet, body.note, Date.now())); if (!done) return;
+      const done = await dietChange(req, res, (diet, body, g) => {
+        // Settled before the current version changes, so a block that is due freezes the one the student has.
+        const keep = billing.frozenDiet(g.trainer.id, g.rec.id);
+        return publishDiet(diet, body.note, Date.now(), keep);
+      }); if (!done) return;
       audit(req, 'diet.publish', { user: done.g.trainer, target: done.g.rec, msg: `v${done.diet.current}` });
       json(res, 200, { diet: dietView(done.diet), v: done.diet.current });
     },
 
     'POST /api/trainer/students/{id}/diet/restore': async (req, res) => {
-      const done = await dietChange(req, res, (diet, body) => {
+      const done = await dietChange(req, res, (diet, body, g) => {
         if (!Number.isInteger(body.v)) throw Object.assign(new Error('bad-version'), { code: 'bad-version' });
+        billing.update(g.trainer.id, g.rec.id);   // as on publish; a restore drops no version
         return restoreDiet(diet, body.v, Date.now());
       }); if (!done) return;
       json(res, 200, { diet: dietView(done.diet) });
@@ -98,6 +116,16 @@ export function dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard,
       const version = dietVersionOf(dietOf(g), req.dietVersion);
       if (!version) return refuse(res, 'no-such-version', 404);
       json(res, 200, { version });
+    },
+
+    /* ---------- the student's side ---------- */
+    'GET /api/student/diet/rev': async (req, res) => {
+      const cur = studentDiet(req, res); if (!cur) return;
+      json(res, 200, { v: cur.v });
+    },
+
+    'GET /api/student/diet': async (req, res) => {
+      const cur = studentDiet(req, res); if (cur) json(res, 200, cur);
     },
 
     /* ---------- models: each with its own _rev ---------- */

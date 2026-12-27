@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer } from './trainer-harness.mjs';
+import { newInvoice } from '../billing.js';
 
 const user = (id, name, extra = {}) => ({ id, name, created: new Date().toISOString(), ...extra });
 const coach = (id, status = 'approved') => user(id, 'Coach ' + id, { role: 'trainer', trainerStatus: status });
@@ -281,4 +282,132 @@ test('removing a student who never joined removes their diet plan', async t => {
   assert.equal((await call(s, 'DELETE', '/api/trainer/students/student02')).status, 200);
   assert.equal(fs.existsSync(at(s, file)), false);
   assert.equal(fs.existsSync(at(s, DIET)), true);
+});
+
+/* ---------- the student's side, and the billing block ---------- */
+const MINE = ['/api/student/diet/rev', '/api/student/diet'];
+const RX = 'trainers/trainer01/rx/student01.json';
+const BILL = 'trainers/trainer01/billing/student01.json';
+const rxBundle = { opengym_plan: 1, unit: 'kg', week: { 1: 'r1' }, routines: [{ id: 'r1', name: 'A', ex: [{ id: 'squat' }] }], customEx: [] };
+const rxDoc = JSON.stringify({ _rev: 1, draft: { bundle: rxBundle, updated: 1 }, current: 1, versions: [{ v: 1, at: 1, note: '', bundle: rxBundle }] });
+const withRx = { ...seeded, [RX]: rxDoc };
+const INVOICE = newInvoice({ amount: 100, due: '2020-01-01', description: '' }, '2020-01-01');
+// A block switched on with an invoice long overdue; without `frozen` it is due but not recorded yet.
+const bill = (block = {}) => JSON.stringify({ subscription: null, block: { on: true, ...block }, invoices: [INVOICE] });
+// Written once the server is up, so that its boot check does not record the block first.
+const seedBill = (s, text = bill()) => { fs.mkdirSync(path.dirname(at(s, BILL)), { recursive: true }); fs.writeFileSync(at(s, BILL), text); };
+const mine = (s, p = MINE[1]) => call(s, 'GET', p, undefined, 'student01');
+const rev = async s => (await mine(s, MINE[0])).body;
+const setBlock = (s, on) => call(s, 'PUT', '/api/trainer/students/student01/billing/block', { on });
+const release = async (s, text, _rev) => {   // save and publish → the next _rev
+  const saved = await put(s, plan(text), _rev);
+  const done = await publish(s, saved.body.diet._rev);
+  assert.equal(done.status, 200);
+  return done.body.diet._rev;
+};
+
+test('the student reads the published plan, never the draft', async t => {
+  const s = await startServer(t, { ...ON, files: seeded });
+  const r = await mine(s);
+  assert.deepEqual([r.status, r.body], [200, { v: 1, at: 10, note: 'one', plan: plan('v1') }]);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const n = await mine(s, MINE[0]);
+  assert.deepEqual([n.body, n.headers.get('cache-control')], [{ v: 1 }, 'no-store']);
+  await release(s, 'two', 1);
+  assert.deepEqual([await rev(s), (await mine(s)).body.plan], [{ v: 2 }, plan('two')]);
+});
+
+test('nothing published is v null; anyone but a linked student gets 404, nobody 401', async t => {
+  const s = await startServer(t, ON);
+  for (const p of MINE) assert.deepEqual((await mine(s, p)).body, { v: null }, p);
+  for (const p of MINE) {
+    assert.equal((await s.call(p)).status, 401, p);
+    for (const as of ['trainer01', 'owner001']) {
+      const r = await s.call(p, { as });
+      assert.deepEqual([r.status, r.body], [404, NOT_FOUND], `${p} as ${as}`);
+    }
+  }
+  assert.equal((await s.call('/api/student/unlink', { method: 'POST', as: 'student01' })).status, 200);
+  for (const p of MINE) assert.deepEqual((await mine(s, p)).body, NOT_FOUND, p);
+});
+
+test('with trainer mode off the student has no diet routes', async t => {
+  const s = await startServer(t, { users: USERS, files: seeded });
+  for (const p of MINE) assert.equal((await mine(s, p)).status, 404, p);
+});
+
+test('publishing settles billing first: a block that is due keeps the plan the student has', async t => {
+  const s = await startServer(t, { ...ON, files: withRx });
+  seedBill(s);
+  let _rev = await release(s, 'two', 1);
+  assert.deepEqual(onDisk(s, BILL).block, { on: true, frozen: 1, frozenDiet: 1 });
+  assert.deepEqual([await rev(s), (await mine(s)).body.plan], [{ v: 1 }, plan('v1')]);
+  assert.equal((await setBlock(s, false)).status, 200);
+  assert.deepEqual(onDisk(s, BILL).block, { on: false });
+  assert.deepEqual(await rev(s), { v: 2 });
+
+  assert.equal((await setBlock(s, true)).status, 200);
+  _rev = await release(s, 'three', _rev);
+  assert.equal((await setBlock(s, true)).status, 200);   // on again: the frozen versions stay
+  assert.deepEqual(onDisk(s, BILL).block, { on: true, frozen: 1, frozenDiet: 2 });
+  assert.deepEqual(await rev(s), { v: 2 });
+  assert.equal((await setBlock(s, false)).status, 200);
+  assert.deepEqual(await rev(s), { v: 3 });
+});
+
+test('restore settles billing too', async t => {
+  const s = await startServer(t, { ...ON, files: withRx });
+  seedBill(s);
+  assert.equal((await call(s, 'POST', S + '/restore', { v: 1, _rev: 1 })).status, 200);
+  assert.deepEqual(onDisk(s, BILL).block, { on: true, frozen: 1, frozenDiet: 1 });
+});
+
+test('a block with no diet version, from before there was one or with nothing published, is v null', async t => {
+  const s = await startServer(t, { ...ON, files: withRx });
+  seedBill(s, bill({ frozen: 1 }));
+  await release(s, 'two', 1);
+  for (const p of MINE) assert.deepEqual((await mine(s, p)).body, { v: null }, p);
+});
+
+test('a version that should be there and is not is a 500, never v null', async t => {
+  const s = await startServer(t, { ...ON, files: withRx });
+  const dangling = JSON.stringify({ _rev: 1, draft: { plan: null, updated: 0 }, versions: [version(1, plan('v1'))], current: 7 });
+  const fails = async why => { for (const p of MINE) assert.equal((await mine(s, p)).status, 500, `${why} ${p}`); };
+  seedBill(s, bill({ frozen: 1, frozenDiet: 9 }));
+  await fails('frozen version');
+  fs.rmSync(at(s, DIET));
+  await fails('no diet file');
+  fs.rmSync(at(s, BILL));
+  fs.writeFileSync(at(s, DIET), dangling);
+  await fails('current');
+});
+
+test('a full history never prunes the version a block serves', async t => {
+  const full = JSON.stringify({ _rev: 1, draft: { plan: plan('new'), updated: 5 }, current: 50, versions: Array.from({ length: 50 }, (_, i) => version(i + 1, plan('v' + (i + 1)))) });
+  const s = await startServer(t, { ...ON, files: { ...withRx, [DIET]: full } });
+  seedBill(s, bill({ frozen: 1, frozenDiet: 1 }));
+  assert.equal((await publish(s, 1)).status, 200);
+  const { versions } = onDisk(s, DIET);
+  assert.deepEqual([versions.length, versions[0].v, versions[1].v], [50, 1, 3]);
+  assert.deepEqual((await mine(s)).body.plan, plan('v1'));
+});
+
+test('a damaged diet file matters to nothing else while no block is starting', async t => {
+  const s = await startServer(t, { ...ON, files: { ...withRx, [DIET]: '{oops' } });
+  for (const block of [null, { frozen: 1, frozenDiet: 1 }]) {
+    if (block) seedBill(s, bill(block));
+    for (const p of ['/api/student/rx', '/api/student/invoices']) assert.equal((await mine(s, p)).status, 200, p);
+    for (const p of MINE) assert.equal((await mine(s, p)).status, 500, p);
+  }
+});
+
+test('a damaged diet file as a block starts fails the billing calls, and the trainer can still end it', async t => {
+  const s = await startServer(t, { ...ON, files: { ...withRx, [DIET]: '{oops' } });
+  seedBill(s);
+  for (const p of [...MINE, '/api/student/rx', '/api/student/invoices', '/api/pay/' + INVOICE.code]) assert.equal((await mine(s, p)).status, 500, p);
+  const list = await call(s, 'GET', '/api/trainer/billing');
+  assert.equal(list.body.students.find(x => x.id === 'student01').unreadable, true);
+  assert.equal(fs.readFileSync(at(s, BILL), 'utf8'), bill());
+  assert.equal((await setBlock(s, false)).status, 200);
+  assert.equal((await mine(s, '/api/student/rx')).status, 200);
 });

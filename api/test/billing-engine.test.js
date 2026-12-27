@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tempData } from './helpers.mjs';
 import { DEFAULT_SETTINGS, EMPTY_FILE, newInvoice } from '../billing.js';
-import { writeStudent, writeRx } from '../trainer-store.js';
+import { writeStudent, writeRx, writeDiet } from '../trainer-store.js';
+import { emptyDiet } from '../diet.js';
 import { emptyRx } from '../rx.js';
 import { invoicePush } from '../push-messages.js';
 import { readSettings, writeSettings, readBillingFile, writeBillingFile, removeBillingFile, billedStudents, billingTrainers } from '../billing-store.js';
@@ -209,6 +210,27 @@ test('a damaged plan file stops the change, and the block takes the version once
   fs.rmdirSync(rxFile(dir));
   fs.writeFileSync(rxFile(dir), good);
   assert.equal(billing.frozen(T, S), 3);
+});
+
+test('a damaged diet file stops a block from starting, not the change that ends it', () => {
+  const { dir, billing } = setup();
+  const dietFile = path.join(dir, 'trainers', T, 'diet', S + '.json');
+  writeDiet(dir, T, S, { ...emptyDiet(), current: 2 });
+  const good = fs.readFileSync(dietFile, 'utf8');
+  fs.writeFileSync(dietFile, '{oops');
+  assert.equal(billing.frozenDiet(T, S), undefined);   // no block: the diet file is not even read
+  writeBillingFile(dir, T, S, LATE());
+  const stored = fs.readFileSync(fileOf(dir), 'utf8');
+  for (const call of [() => billing.update(T, S), () => billing.frozen(T, S), () => billing.frozenDiet(T, S)]) assert.throws(call, /malformed/);
+  assert.equal(fs.readFileSync(fileOf(dir), 'utf8'), stored);
+  billing.update(T, S, f => { f.block.on = false; });
+  assert.deepEqual(readBillingFile(dir, T, S).block, { on: false });
+  put(dir, stored);
+  billing.update(T, S, f => { f.invoices[0].status = 'paid'; });
+  assert.deepEqual(readBillingFile(dir, T, S).block, { on: true });
+  put(dir, stored);
+  fs.writeFileSync(dietFile, good);
+  assert.equal(billing.frozenDiet(T, S), 2);
 });
 
 test('a damaged record is an error, never "no block"', t => {

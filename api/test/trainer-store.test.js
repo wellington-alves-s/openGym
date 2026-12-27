@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, writeNotes, removeNotesEverywhere, readRx, writeRx, removeRx, readProfile, writeProfile } from '../trainer-store.js';
+import { validId, readStudent, listStudents, writeStudent, removeStudent, removeTrainerDir, writeNotes, removeNotesEverywhere, readRx, writeRx, removeRx, readProfile, writeProfile, removeDiet, removeDietEverywhere } from '../trainer-store.js';
 
 const T = 'trainer-0001';
 const rec = (over = {}) => ({ id: 'student-0001', name: 'Ana', status: 'invited', created: 1000, ...over });
@@ -101,6 +101,20 @@ describe('trainer store', () => {
     writeNotes(dir, 'trainer-0002', 'student-0001', 'x');
     assert.throws(() => removeNotesEverywhere(dir, 'student-0001'));
     assert.equal(fs.existsSync(path.join(dir, 'trainers', 'trainer-0002', 'notes', 'student-0001.json')), false);
+  });
+
+  it('removing a diet plan takes the .tmp an interrupted write left', () => {
+    const diet = trainer => path.join(dir, 'trainers', trainer, 'diet');
+    const leave = () => [T, 'trainer-0002'].forEach(trainer => {
+      fs.mkdirSync(diet(trainer), { recursive: true });
+      fs.writeFileSync(path.join(diet(trainer), 'student-0001.json.tmp'), '{');
+    });
+    leave();
+    removeDiet(dir, T, 'student-0001');
+    assert.deepEqual([fs.readdirSync(diet(T)).length, fs.readdirSync(diet('trainer-0002')).length], [0, 1]);
+    leave();
+    removeDietEverywhere(dir, 'student-0001');
+    assert.deepEqual(allFiles(dir), []);
   });
 
   it('removeTrainerDir also takes the rx folder', () => {

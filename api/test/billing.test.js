@@ -221,6 +221,28 @@ test('settleFile freezes the plan version while the block holds', () => {
   assert.equal(caughtUp.block.frozen, 2);
 });
 
+test('settleFile freezes the diet version with the plan, asking for it only when a block starts', () => {
+  const today = '2027-01-20';
+  const late = { ...EMPTY_FILE(), block: { on: true }, invoices: [inv('2027-01-01')] };
+  let asked = 0;
+  const diet = v => ({ currentDiet: () => { asked++; return v; } });
+  assert.deepEqual(settleFile(EMPTY_FILE(), ctx(today, diet(5))).file.block, { on: false });
+  assert.equal(asked, 0);
+
+  const frozen = settleFile(late, ctx(today, diet(5))).file;
+  assert.deepEqual(frozen.block, { on: true, frozen: 2, frozenDiet: 5 });
+  assert.deepEqual(settleFile(frozen, ctx(today, diet(6))).file.block, frozen.block);
+  assert.equal(asked, 1);   // a block in force never asks again
+
+  const off = structuredClone(frozen);
+  off.block.on = false;
+  assert.deepEqual(settleFile(off, ctx(today, diet(6))).file.block, { on: false });
+  assert.deepEqual(settleFile(late, ctx(today, diet(null))).file.block, { on: true, frozen: 2 });
+  // a block from before the diet plan never gains the field
+  const old = { ...late, block: { on: true, frozen: 1 } };
+  assert.deepEqual(settleFile(old, ctx(today, diet(6))).file.block, old.block);
+});
+
 test('settleFile notices: once each, only for an active student', () => {
   const file = { ...EMPTY_FILE(), invoices: [inv('2027-01-10'), inv('2027-01-05'), inv('2027-01-05', { status: 'review' })] };
   const kinds = r => r.notices.map(n => n.kind);

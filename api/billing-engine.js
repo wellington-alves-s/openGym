@@ -4,7 +4,7 @@
  * `update` is synchronous from the read to the write: two calls can never lose each other's change. */
 import { clockIn, settleFile } from './billing.js';
 import { readSettings, writeSettings, readBillingFile, writeBillingFile, billedStudents, billingTrainers } from './billing-store.js';
-import { readStudentStrict, readRxStrict } from './trainer-store.js';
+import { readStudentStrict, readRxStrict, readDiet } from './trainer-store.js';
 import { invoicePush } from './push-messages.js';
 
 export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Date.now }) {
@@ -22,11 +22,19 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
     const stored = readBillingFile(DATA, trainerId, studentId);
     const { date: today, hour } = clockIn(settings.tz, now());
     const currentVersion = readRxStrict(DATA, trainerId, studentId)?.current ?? null;
-    const settle = f => settleFile(f, { settings, status: record.status, inactive: record.inactive, currentVersion, today, hour });
+    // A diet file that cannot be read fails only an update that leaves a new block in force: one that pays the
+    // invoice or lifts the block still goes through.
+    let dietError;
+    const currentDiet = () => {
+      try { return readDiet(DATA, trainerId, studentId)?.current ?? null; }
+      catch (e) { dietError = e; return null; }
+    };
+    const settle = f => settleFile(f, { settings, status: record.status, inactive: record.inactive, currentVersion, currentDiet, today, hour });
 
     const before = settle(stored);
     const result = fn?.(before.file, { settings, today });
     const after = settle(before.file);
+    if (dietError && 'frozen' in after.file.block) throw dietError;
     if (JSON.stringify(after.file) !== JSON.stringify(stored)) writeBillingFile(DATA, trainerId, studentId, after.file);
 
     for (const { kind, invoice } of [...before.notices, ...after.notices]) {
@@ -44,6 +52,11 @@ export function createBilling({ DATA, trainerActive, sendPush, langOf, now = Dat
     // undefined: no block in force; else the plan version served (null: none). It throws when a file cannot be
     // read: that is not "no block", and a route must fail rather than serve the newest plan.
     frozen: (trainerId, studentId) => update(trainerId, studentId).file?.block.frozen,
+    // The same for the diet plan. A block from before there was one serves none.
+    frozenDiet: (trainerId, studentId) => {
+      const block = update(trainerId, studentId).file?.block;
+      return block && 'frozen' in block ? block.frozenDiet ?? null : undefined;
+    },
 
     settleAll() {
       for (const trainerId of billingTrainers(DATA)) {

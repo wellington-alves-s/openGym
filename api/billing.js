@@ -1,12 +1,13 @@
 /* The rules of billing a trainer's students. The shapes:
  *
  *   settings  { pix: { keyType, key, name, city } | null, tz, advanceDays, blockDays, plans: [ { id, name, amount, cycle } ] }
- *   file      { subscription: { planId, day, next } | null, block: { on, frozen? }, invoices: [ invoice ] }
+ *   file      { subscription: { planId, day, next } | null, block: { on, frozen?, frozenDiet? }, invoices: [ invoice ] }
  *   invoice   { id, code, amount, due, description, planId, cycle?, status: 'open' | 'review' | 'paid' | 'cancelled',
  *               created, reported?, paid?, method?, cancelled?, notified: { new?, due? } }
  *
  * Money is integer centavos and dates are 'YYYY-MM-DD' in the trainer's zone (`settings.tz`). "Overdue" is never
  * stored. `block.frozen` present means the block is in force; its value is the plan version served (null: none).
+ * `block.frozenDiet` is the same for the diet plan, absent when there was none.
  * `cycle` (only with a planId; missing in older files) is the due date the invoice was made with: the cycle of the
  * plan it stands for, however often `due` is moved.
  * Pure: no I/O, and no function changes its argument. */
@@ -142,8 +143,9 @@ export function transition(invoice, action, today, method) {
 export const isOverdue = (invoice, today) => invoice.status === 'open' && invoice.due < today;
 
 /* Brings one student's file up to date: invoices whose day has come, the plan freeze and the notices to send
- * (each marked on its invoice, so it is sent once). `status` is the student record's. */
-export function settleFile(file, { settings, status, inactive, currentVersion, today, hour }) {
+ * (each marked on its invoice, so it is sent once). `status` is the student record's. `currentDiet` is asked only
+ * as a block begins: its version goes in `block.frozenDiet`, the diet plan being numbered apart. */
+export function settleFile(file, { settings, status, inactive, currentVersion, currentDiet, today, hour }) {
   const next = structuredClone(file);
 
   const sub = next.subscription;
@@ -161,8 +163,12 @@ export function settleFile(file, { settings, status, inactive, currentVersion, t
 
   const late = addDays(today, -settings.blockDays);
   if (next.block.on && status === 'active' && next.invoices.some(x => isOverdue(x, late))) {
-    if (!('frozen' in next.block)) next.block.frozen = currentVersion ?? null;
-  } else delete next.block.frozen;
+    if (!('frozen' in next.block)) {
+      next.block.frozen = currentVersion ?? null;
+      const diet = currentDiet?.();
+      if (diet != null) next.block.frozenDiet = diet;
+    }
+  } else { delete next.block.frozen; delete next.block.frozenDiet; }
 
   const notices = [];
   if (status === 'active') for (const invoice of next.invoices) {
