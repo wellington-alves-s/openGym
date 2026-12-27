@@ -335,6 +335,17 @@ describe('CashEntrySheet', () => {
     expect(row(host, 'entry0000001')).toBeNull()
   })
 
+  it('does not ask to delete while a save is in flight, which would drop the delete', async () => {
+    mocks.putEntry.mockReturnValue(new Promise(() => {}))
+    const host = await open()
+    act(() => row(host, 'entry0000001').click())
+    const form = sheet()
+    await submit(form)
+    await press(form, 'Delete')
+    expect(mocks.putEntry).toHaveBeenCalledTimes(1)
+    expect(mocks.confirmSheet).not.toHaveBeenCalled()
+  })
+
   it('has no Delete on a new one', async () => {
     const form = await newEntry(await open())
     expect(buttons(form, 'Delete')).toHaveLength(0)

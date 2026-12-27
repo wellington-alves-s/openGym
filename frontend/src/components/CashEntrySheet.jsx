@@ -48,7 +48,8 @@ export default function CashEntrySheet({ book: opened, entry, today, type: start
     const body = { type, amount: cents, date, category: picked, description: description.trim() }
     run(() => putEntry(id, body), { id, ...body })
   }
-  const remove = () => confirmSheet({
+  // Not asked during a write: `run` would drop the confirmed delete without a word.
+  const remove = () => inFlight.current || confirmSheet({
     title: t('Delete this entry?'), confirmText: t('Delete'), danger: true, onConfirm: () => run(() => deleteEntry(id)),
   })
   const pickType = next => { if (next !== type) { setType(next); setCategory(null) } }
