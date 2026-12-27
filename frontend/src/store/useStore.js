@@ -31,6 +31,7 @@ import { WC_DEFAULT } from '../lib/workout-controls.js'
 import { sanitizeAccent } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { clearCache as clearRxCache } from '../lib/prescription-cache.js'
+import { clearDietCache } from '../lib/diet-cache.js'
 
 const KEY = 'gym_state_v1'
 // Where the saved copy stands with the server: the revision it descends from, and its own `_ts`
@@ -1003,6 +1004,7 @@ export const useStore = create((set, get) => {
   const clearLocalSession = () => {
     const hadMedia = referencedHashes(get().S).size > 0
     clearRxCache(get().user?.id)   // the trainer's program cached for this account: nobody else's to read
+    clearDietCache(get().user?.id)
     get().setUser(null)
     localStorage.removeItem('gym_guest')
     forgetSync()
@@ -1644,6 +1646,7 @@ export const useStore = create((set, get) => {
         syncFromSaved()
         if (other) {
           keepForPrevious(owner)
+          clearDietCache(owner)   // health data; the next sync of that account downloads it again
           forgetSync()
           localStorage.removeItem(KEY)
           // The new owner before the new copy, as on a sign-out: another tab still holding the

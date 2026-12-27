@@ -1,0 +1,54 @@
+// The student's diet plan on paper: every menu, with the substitutions and the totals.
+import { FOOD_SOURCE, describeAmount, mealTotals, menuTotals } from './diet.js'
+import { esc, paperDate, printShell } from './print-doc.js'
+import { isoOf, todayISO } from './format.js'
+import { dateLocale, t } from './i18n-core.js'
+
+const whole = n => Math.round(n).toLocaleString(dateLocale())
+
+/** The day's line, shared with the screen: kcal, then the macros and the fibre. */
+export const dayLine = tot => [
+  `${whole(tot.kcal)} kcal`,
+  t('Protein {0} g', whole(tot.p)),
+  t('Carbohydrate {0} g', whole(tot.c)),
+  t('Fat {0} g', whole(tot.f)),
+  t('Fibre {0} g', whole(tot.fib)),
+].join(' · ')
+
+const partial = tot => tot.partial ? `<div class="small muted">${esc(t('Does not include items without values.'))}</div>` : ''
+const row = (item, sub) => {
+  const name = item.food === undefined ? item.text : item.name
+  return `<tr${sub ? ' class="muted"' : ''}><td>${esc(sub ? t('or {0}', name) : name)}</td><td class="num">${esc(describeAmount(item))}</td></tr>`
+}
+
+function mealHTML(meal, heading) {
+  const tot = mealTotals(meal)
+  return `<div class="keep">${heading}
+    <table><thead><tr><th>${esc(meal.name)}${meal.time ? ' · ' + esc(meal.time) : ''}</th><th class="num">${whole(tot.kcal)} kcal</th></tr></thead>
+    <tbody>${meal.items.map(it => row(it) + (it.subs || []).map(s => row(s, true)).join('')).join('')}</tbody></table>
+    ${meal.note ? `<div class="small muted">${esc(t('Note'))}: ${esc(meal.note)}</div>` : ''}${partial(tot)}
+  </div>`
+}
+
+function menuHTML(menu) {
+  const tot = menuTotals(menu)
+  const heading = `<h2 class="sec-h">${esc(menu.name)}</h2><div class="diet-day">${esc(dayLine(tot))}</div>${partial(tot)}`
+  return menu.meals.length ? menu.meals.map((meal, i) => mealHTML(meal, i ? '' : heading)).join('') : `<div class="keep">${heading}</div>`
+}
+
+/** One printable page for a kept plan ({ at, plan }). */
+export function dietPrintHTML(rec, { owner = '' } = {}) {
+  const { plan } = rec
+  return printShell({
+    title: t('Meal plan'),
+    owner,
+    date: todayISO(),
+    facts: [
+      Number.isFinite(rec.at) ? t('Published {0}', paperDate(isoOf(new Date(rec.at)))) : '',
+      plan.until ? t('Valid until {0}', paperDate(plan.until)) : '',
+    ],
+    css: '.diet-day { font-weight: 650; margin-bottom: 4pt; } .keep table { margin-top: 8pt; } .keep td, .keep th { overflow-wrap: anywhere; }',
+    body: `${plan.note ? `<p>${esc(plan.note)}</p>` : ''}${plan.menus.map(menuHTML).join('')}
+      <p class="small muted">${esc(t('Food composition table: {0}', FOOD_SOURCE))}</p>`,
+  })
+}

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyTrainer from './MyTrainer.jsx'
 import { writeCache } from '../lib/prescription-cache.js'
+import { readDietCache, writeDietCache } from '../lib/diet-cache.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -276,5 +277,29 @@ describe('MyTrainer', () => {
     await settle()
     expect(mocks.myTrainer).toHaveBeenCalledTimes(2)
     expect(host.textContent).toContain('Rui')
+  })
+
+  describe('the meal plan', () => {
+    const keep = uid => writeDietCache(uid, { v: 1, at: 1, note: '', plan: { until: null, note: '', menus: [{ id: 'a', name: 'Day', meals: [] }] } })
+
+    it('has a button only once there is a plan, which opens it', async () => {
+      store.user = { id: 'u1' }
+      let host = await open()
+      expect(button(host, 'Meal plan')).toBeUndefined()
+      keep('u1')
+      host = await open()
+      tap(button(host, 'Meal plan'))
+      expect(mocks.nav).toHaveBeenCalledWith('/diet', { state: { from: '/settings/my-trainer' } })
+    })
+
+    it('forgets it the moment the student leaves, even when /api/me then fails', async () => {
+      store.user = { id: 'u1' }
+      keep('u1')
+      mocks.api.mockRejectedValue(new Error('offline'))
+      const host = await open()
+      tap(button(host, 'Leave trainer'))
+      await act(() => mocks.confirmSheet.mock.calls[0][0].onConfirm())
+      expect(readDietCache('u1')).toBeNull()
+    })
   })
 })

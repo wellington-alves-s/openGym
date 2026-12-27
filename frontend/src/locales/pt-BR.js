@@ -2435,6 +2435,11 @@ export const PT_BR_OVERRIDES = {
   'It is deleted for good, for both sides.': 'Ele é apagado de vez, para os dois lados.',
   'Your files are deleted too. The backup does not include them, so download them first.': 'Seus arquivos também são apagados. O backup não os inclui, então baixe-os antes.',
   'The files of this account are deleted too.': 'Os arquivos desta conta também são apagados.',
+  'Published {0}': 'Publicado em {0}',
+  'This plan expired on {0}.': 'Este plano venceu em {0}.',
+  'Carbohydrate {0} g': 'Carboidrato {0} g',
+  'Does not include items without values.': 'Não inclui itens sem valor.',
+  'Your trainer updated your diet plan': 'Seu personal atualizou seu plano alimentar',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

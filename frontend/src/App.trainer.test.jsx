@@ -23,7 +23,7 @@ const month = (id, name) => ({ id, name: '', weeks: 4, bundle: { opengym_plan: 1
   routines: [{ id: 'r1', name, emoji: 'dumbbell', ex: [{ id: '0025', sets: 3, reps: 5, weight: 60 }] }] } })
 const draftRx = { _rev: 3, current: null, versions: [], draft: { updated: 1, program: { start: null, phases: [month('p1', 'Draft push day'), month('p2', 'Draft pull day')] } } }
 vi.mock('./lib/trainer-api.js', () => ({
-  listStudents: vi.fn(async () => []), getEngagement: vi.fn(async () => ({ students: [] })), studentRxRev: vi.fn(async () => ({ v: null })), studentRx: vi.fn(),
+  listStudents: vi.fn(async () => []), getEngagement: vi.fn(async () => ({ students: [] })), studentRxRev: vi.fn(async () => ({ v: null })), studentRx: vi.fn(), studentDietRev: vi.fn(async () => ({ v: null })), studentDiet: vi.fn(),
   getRx: vi.fn(async () => ({ rx: draftRx })), saveRxDraft: vi.fn(async () => ({ rx: draftRx })),
   getModel: vi.fn(async () => ({ model: { id: 'm1', name: 'Base', _rev: 1, updated: 1, bundle: { opengym_plan: 1, unit: 'kg', week: {}, customEx: [],
     routines: [{ id: 'r1', name: 'Model day', emoji: 'dumbbell', ex: [{ id: '0025', sets: 3, reps: 5, weight: 60 }] }] } } })),

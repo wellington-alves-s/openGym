@@ -2,7 +2,7 @@
 // else they share besides the workouts, and leaving. The three switches save at once; the server
 // has the last word, so a refused save puts the switch back. A yes from before the text named all
 // that goes is asked for again (the card with Confirm).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -11,6 +11,7 @@ import { api } from '../lib/api.js'
 import { fmtDate, isoOf } from '../lib/format.js'
 import { myTrainer, setConsent, leaveTrainer } from '../lib/trainer-api.js'
 import { appliedVersion } from '../lib/prescription.js'
+import { clearDietCache, readDietCache, subscribeDiet } from '../lib/diet-cache.js'
 import { confirmSheet } from '../sheets.jsx'
 import { whatsappLink } from '../lib/whatsapp.js'
 import { Button } from '../components/ui.jsx'
@@ -28,6 +29,7 @@ export default function MyTrainer() {
   const inFlight = useRef(false)
   const planVersion = useStore(s => appliedVersion(s.S || {}))
   const uid = useStore(s => s.user?.id)
+  const hasDiet = !!useSyncExternalStore(subscribeDiet, () => readDietCache(uid))
   const load = useCallback(async () => {
     setInfo(null)
     try { setInfo(await myTrainer()) } catch { setInfo('failed') }
@@ -62,6 +64,7 @@ export default function MyTrainer() {
     onConfirm: async () => {
       try {
         await leaveTrainer()
+        clearDietCache(uid)   // at once: the plan was the trainer's
         // The same /api/me the app boots with: the user no longer has a trainer, so the app stops showing one.
         try {
           const me = await api('/api/me')
@@ -84,6 +87,7 @@ export default function MyTrainer() {
       <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
         <Button size="sm" icon="wallet" onClick={() => nav('/invoices', { state: { from: '/settings/my-trainer' } })}>{t('Invoices')}</Button>
         <Button size="sm" icon="folder" onClick={() => nav('/files', { state: { from: '/settings/my-trainer' } })}>{t('Files')}</Button>
+        {hasDiet && <Button size="sm" icon="clipboard" onClick={() => nav('/diet', { state: { from: '/settings/my-trainer' } })}>{t('Meal plan')}</Button>}
       </div>
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">

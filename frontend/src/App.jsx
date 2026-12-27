@@ -61,6 +61,7 @@ import ModelWorkspace from './views/trainer/ModelWorkspace.jsx'
 import { PhaseGate, UnderPageContext } from './lib/draft-session.js'
 import { isPendingTrainer, isApprovedTrainer, isStudent, homeFor } from './lib/roles.js'
 import PrescriptionSync from './components/PrescriptionSync.jsx'
+import DietSync from './components/DietSync.jsx'
 import { isPrescribed } from './lib/prescription.js'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
@@ -89,6 +90,7 @@ const Body = lazyView(() => import('./views/Body.jsx'))
 const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
 const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
 const Files = lazyView(() => import('./views/Files.jsx'))
+const Diet = lazyView(() => import('./views/Diet.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -398,6 +400,7 @@ function Shell() {
       {isStudent(user) && user.trainer && <Route path="/invoices" element={<Invoices />} />}
       <Route path="/invoices/:code" element={<InvoiceRoute />} />
       {isStudent(user) && <Route path="/files" element={<Files />} />}
+      {isStudent(user) && <Route path="/diet" element={<Diet />} />}
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />
@@ -435,6 +438,7 @@ function Shell() {
       <Toast />
       <TimerFlash />
       {user && (isStudent(user) || holdsRx) && <PrescriptionSync />}
+      {isStudent(user) && <DietSync />}
       {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
           over a running workout or the first-launch screens. */}
       {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer hidden={inWorkout || loc.pathname === '/workout'} />}
