@@ -111,12 +111,12 @@ describe('StudentFinance', () => {
     mocks.setBlock.mockResolvedValue({ student: paused })
     const host = show()
     const flip = el => el.querySelector('[role="switch"]')
-    expect(flip(host).getAttribute('aria-label')).toBe('Pause new training plans when overdue')
+    expect(flip(host).getAttribute('aria-label')).toBe('Pause new training and meal plans when overdue')
     expect(host.textContent).not.toContain('are paused')
     act(() => { flip(host).click(); flip(host).click() }); await settle()
     expect(mocks.setBlock.mock.calls).toEqual([['s1', true]])
     expect(billing.apply).toHaveBeenCalledWith(paused)
-    expect(show(paused).textContent).toContain('New training plans are paused for this student.')
+    expect(show(paused).textContent).toContain('New training and meal plans are paused for this student.')
   })
 
   it('says what failed, and reads again', async () => {

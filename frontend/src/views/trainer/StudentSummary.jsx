@@ -18,6 +18,7 @@ import { tappable } from '../../lib/use-sheet-keyboard.js'
 import { workoutDetailSheet } from '../../sheets.jsx'
 import { Button, TextArea } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
+import DietCard from '../../components/DietCard.jsx'
 import StudentDetail from './StudentDetail.jsx'
 import StudentFinance from './StudentFinance.jsx'
 import { askUnlink, hasLeft, lastWorkoutText, say } from './Students.jsx'
@@ -135,7 +136,10 @@ export default function StudentSummary({ student, view, input, engagement }) {
   </div>
   const finance = <StudentFinance student={student} billing={billing} />
   if (hasLeft(student)) return <>{overdue}{finance}{!student.gone && <PrivateNotes sid={student.id} />}</>
-  const plan = <StudentDetail student={student} paused={entry?.block?.paused} />
+  const plan = <>
+    <StudentDetail student={student} paused={entry?.block?.paused} />
+    <DietCard student={student} paused={entry?.block?.paused} />
+  </>
   // Reactivating a student may issue the invoice that is due.
   const options = <Options student={student} onSaved={billing.load} />
   if (!view) return <>{overdue}{plan}{finance}{options}<PrivateNotes sid={student.id} /></>

@@ -91,6 +91,8 @@ const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
 const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
 const Files = lazyView(() => import('./views/Files.jsx'))
 const Diet = lazyView(() => import('./views/Diet.jsx'))
+const StudentDiet = lazyView(() => import('./views/trainer/StudentDiet.jsx'))
+const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -359,6 +361,7 @@ function Shell() {
       <Route path="/students/:sid/body" element={<StudentPage tab="body" Screen={Body} />} />
       <Route path="/students/:sid/photos" element={<StudentPage tab="photos" Screen={ProgressPhotos} />} />
       <Route path="/students/:sid/files" element={<StudentFiles />} />
+      <Route path="/students/:sid/diet" element={<StudentDiet />} />
       {/* A student's draft program: the months, then a month's routines and the routine editor,
           on the workspace store of that month. */}
       <Route path="/students/:sid/plan" element={<PrescriptionWorkspace />}>
@@ -371,6 +374,7 @@ function Shell() {
       {/* The trainer's models: the list, then a model's routines and the routine editor. */}
       <Route path="/models" element={<Models />} />
       <Route path="/finance" element={<Finance />} />
+      <Route path="/diet-models/:mid" element={<DietModel />} />
       <Route path="/models/:mid/plan" element={<ModelWorkspace />}>
         <Route index element={<PrescriptionPlan />} />
         <Route path=":id" element={<RoutineEdit />} />

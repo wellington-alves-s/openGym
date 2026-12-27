@@ -61,6 +61,9 @@ describe('the approved trainer bar', () => {
     where.loc = { pathname: '/finance' }
     as(approved)
     expect(tabs().map(b => b.className)).toEqual(['', '', '', 'on', ''])
+    where.loc = { pathname: '/diet-models/d1' }
+    as(approved)
+    expect(tabs().map(b => b.className)).toEqual(['', '', 'on', '', ''])
   })
 
   it('goes to the tab path', () => {

@@ -18,7 +18,7 @@ vi.mock('../sheets.jsx', () => ({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const STUDENT = { id: 's1', name: 'Ana', role: 'student', trainer: { name: 'Rui' } }
-const PAUSED = 'New training plans are paused until it is paid.'
+const PAUSED = 'New training and meal plans are paused until it is paid.'
 const inv = (due, over = {}) => ({ code: 'c' + due, amount: 10000, due, description: '', status: 'open', overdue: due < '2027-01-10', paid: null, ...over })
 const answer = (invoices, over = {}) => ({ invoices, today: '2027-01-10', advanceDays: 5, paused: false, ...over })
 const date = iso => fmtDate(iso, false, true)

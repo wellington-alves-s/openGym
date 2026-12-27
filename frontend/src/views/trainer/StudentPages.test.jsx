@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listStudents: vi.fn(), getStudentData: vi.fn(), getNotes: vi.fn(), saveNotes: vi.fn(), updateStudent: vi.fn(), unlinkStudent: vi.fn(),
-  getRx: vi.fn(), publishRx: vi.fn(), getEngagement: vi.fn(),
+  getRx: vi.fn(), publishRx: vi.fn(), getEngagement: vi.fn(), getDiet: vi.fn(), getFoods: vi.fn(),
 }))
 const money = vi.hoisted(() => ({ getBilling: vi.fn(), invoiceAction: vi.fn() }))
 vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), ...money }))
@@ -100,6 +100,8 @@ beforeEach(() => {
   mocks.getRx.mockResolvedValue({ rx })
   mocks.publishRx.mockResolvedValue({ rx, v: 2 })
   mocks.getEngagement.mockResolvedValue({ students: [] })
+  mocks.getDiet.mockResolvedValue({ diet: { _rev: 0, draft: { plan: null, updated: 0 }, versions: [], current: null } })
+  mocks.getFoods.mockResolvedValue({ _rev: 1, foods: [], measures: {} })
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -155,6 +157,29 @@ describe('the summary', () => {
   })
 })
 
+describe('the meal plan', () => {
+  it('has a card after the training one, only for an active student', async () => {
+    await start('/students/b')
+    await until(() => card('Meal plan'))
+    expect(text().indexOf('Meal plan')).toBeGreaterThan(text().indexOf('Training'))
+    expect(text().indexOf('Meal plan')).toBeLessThan(text().indexOf('Finance'))
+    for (const [id, name] of [['a', 'Ana'], ['d', 'Dora']]) {
+      mocks.listStudents.mockResolvedValue([ana, bia, caio, dora])
+      await go('/students/' + id)
+      await until(() => page().querySelector('h2')?.textContent === name && text().includes('Finance'))
+      expect(card('Meal plan')).toBeUndefined()
+    }
+  })
+
+  it('opens its own screen for an approved trainer, without reading the training data', async () => {
+    await start('/students/b/diet')
+    await until(() => page().querySelector('[data-day-total]'))
+    expect(path()).toBe('/students/b/diet')
+    expect(page().querySelector('h2').textContent).toBe('Bia')
+    expect(mocks.getStudentData).not.toHaveBeenCalled()
+  })
+})
+
 describe('the files', () => {
   const addFile = () => button('Add file')
 
@@ -188,7 +213,7 @@ describe('the money', () => {
     expect(overdue().textContent).toContain('123.45')
     expect(page().querySelector('.card')).toBe(overdue())
     await press('Publish')
-    expect(host.querySelector('#modal-root').textContent).toContain('New training plans are paused for this student.')
+    expect(host.querySelector('#modal-root').textContent).toContain('New training and meal plans are paused for this student.')
     act(() => useUI.getState().closeAll())
     await press('Mark as paid', page().querySelector('[data-invoice="i1"]'))
     await press('Cash', host.querySelector('#modal-root'))

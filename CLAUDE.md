@@ -245,6 +245,16 @@ trainer in `cashbook.json` (own categories and entries; only a missing file read
 copied into it: `lib/cashbook.js` (`monthBook`) joins them on the client, and leaves income and balance out when a
 student's billing cannot be read. Nothing entered there is audited, and the app keeps it in memory only.
 
+The diet plan is `api/diet.js` (shape and limits, pure) and `diet-routes.js`, per trainer in `diet/<studentId>.json`
+(a draft and numbered versions), `diet-models.json` and `foods.json` (own foods and household measures); only a
+missing file reads as empty. A plan item is a copy (name, values, measure), never a reference, so editing a food
+changes no plan and the server holds no food table: the app has TACO (`lib/taco-data.js`, loaded with `import()`
+only when a food search opens) and the plan maths (`lib/diet.js`, `lib/foods.js`). A billing block freezes its
+version in `block.frozenDiet`, beside `block.frozen`. The student keeps only the published version, in a cache per
+account outside the synced state (`lib/diet-cache.js`, `lib/diet-sync.js`, `components/DietSync.jsx`, screen `/diet`).
+The trainer's editor is `components/DietEditor.jsx` (`/students/:sid/diet`, which reads no training data, and
+`/diet-models/:mid`), saved by `lib/diet-draft.js`; its models sit under a toggle on the Models page.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;

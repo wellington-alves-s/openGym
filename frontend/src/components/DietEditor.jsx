@@ -27,6 +27,30 @@ const title = text => { const s = text.trim(); return s && s.length <= L.name ? 
 const nameError = () => t('Write a name of up to 40 characters.')
 const itemName = item => (item.food === undefined ? item.text : item.name)
 
+// The top of the two screens around the editor. `back` is the bare path an edge swipe previews.
+export function DietHeader({ back, onBack, title }) {
+  return <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
+    <button type="button" className="iconbtn" data-back={back} onClick={onBack} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{title}</h2>
+      <div className="small dim">{t('Meal plan')}</div>
+    </div>
+  </div>
+}
+
+// What they say while the draft is not simply saved. `draft` is a use() of lib/diet-draft.js.
+export function DraftState({ draft, changedText, loadFailed }) {
+  const say = (text, label, onClick) => <div className="card" role="alert">
+    <div className="small muted" style={{ marginBottom: 10 }}>{text}</div>
+    <Button size="sm" icon="reset" onClick={onClick}>{label}</Button>
+  </div>
+  if (draft.status === 'loading') return <div className="dim small" role="status">{t('Loading…')}</div>
+  if (draft.status === 'failed') return say(loadFailed, t('Try again'), draft.retry)
+  if (draft.status === 'conflict') return say(changedText, t('Reload'), draft.reload)
+  if (draft.status === 'unsaved') return say(t('Could not save. Try again.'), t('Try again'), draft.retry)
+  return null
+}
+
 function Arrows({ name, i, count, onMove, onRemove }) {
   return <>
     <button type="button" className="iconbtn" aria-label={t('Move {0} up', name)} disabled={i === 0} onClick={() => onMove(-1)}><Icon name="chevronUp" /></button>
@@ -73,7 +97,7 @@ export default function DietEditor({ plan, onChange }) {
   // The plan can be swapped under an open sheet (a restore): what was to change may be gone, and
   // the sheet must hear that nothing happened.
   const findMeal = id => latest.current.menus.flatMap(m => m.meals).find(x => x.id === id)
-  const gone = () => { useUI.getState().toast(t('The plan changed somewhere else')); return false }
+  const gone = () => { useUI.getState().toast(t('The meal plan changed somewhere else')); return false }
   const addTo = (mealId, item) => (findMeal(mealId) ? setItems(mealId, items => [...items, item]) : gone())
 
   // Items have no id. A handle that survives the item's own edits, finding it by identity: it

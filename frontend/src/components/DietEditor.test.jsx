@@ -261,7 +261,7 @@ describe('what a sheet must not do', () => {
     swap(planOf())
     type(get('Amount (g)', sheet()), '50')
     expect(seen).toHaveLength(0)
-    expect(toast).toHaveBeenLastCalledWith('The plan changed somewhere else')
+    expect(toast).toHaveBeenLastCalledWith('The meal plan changed somewhere else')
     expect(sheet().textContent).toContain('100 g')
   })
 
@@ -272,7 +272,7 @@ describe('what a sheet must not do', () => {
     await click(sheet().querySelector('[data-food="taco:1"]'))
     await click('Add', sheet())
     expect(seen).toHaveLength(0)
-    expect(toast.mock.calls).toEqual([['The plan changed somewhere else']])
+    expect(toast.mock.calls).toEqual([['The meal plan changed somewhere else']])
   })
 })
 

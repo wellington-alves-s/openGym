@@ -1,4 +1,4 @@
-// The trainer's diet drafts, one per key (a student here): the document is loaded once and saved by
+// The trainer's diet drafts, one per key (a student, or a diet model): the document is loaded once and saved by
 // itself 800 ms after the last change, each save with the revision the one before returned. Sessions
 // live here and not in a component, as in lib/draft-session.js: leaving the page keeps the edits that
 // did not go up. Of a save's answer only the revision is kept, since the plan on screen may already
@@ -8,14 +8,14 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { emptyPlan } from './diet.js'
 import { t } from './i18n.js'
-import { getDiet, saveDietDraft } from './trainer-api.js'
+import { getDiet, getDietModel, saveDietDraft, saveDietModel } from './trainer-api.js'
 
 const DEBOUNCE_MS = 800
-const changedElsewhere = () => Object.assign(new Error(t('The plan changed somewhere else')), { status: 409 })
 const notSent = () => new Error(t('Could not save. Try again.'))
 
-// load(key) → { plan, rev }; save(key, plan, rev) → { rev }.
-export function createDietDrafts({ load, save }) {
+// load(key) → { plan, rev }; save(key, plan, rev) → { rev }. changedText: what a 409 says.
+export function createDietDrafts({ load, save, changedText = () => t('The meal plan changed somewhere else') }) {
+  const changedElsewhere = () => Object.assign(new Error(changedText()), { status: 409 })
   const sessions = new Map()   // key → session, only while the page is open or holds unsaved edits
   const loading = new Map()    // key → the load under way
   const pages = new Map()      // key → how many copies of the page are mounted
@@ -85,7 +85,7 @@ export function createDietDrafts({ load, save }) {
     s.flush().then(ok => {
       if (sessions.get(s.key) !== s || s.users > 0 || s.running) return
       if (ok) dispose(s)
-      else useUI.getState().toast(s.stopped ? t('The plan changed somewhere else') : t('Could not save. Try again.'))
+      else useUI.getState().toast(s.stopped ? changedText() : t('Could not save. Try again.'))
     })
   }
   function page(key) {
@@ -126,6 +126,17 @@ export function createDietDrafts({ load, save }) {
     }
   }
 
+  /* For a rename, or whoever reads the document next: resolves once what is waiting is on the
+     server, and forgets a session nobody has open, so the next visit reads the new revision.
+     Rejects while the edits cannot be sent. */
+  async function whenSaved(key) {
+    const s = sessions.get(key)
+    if (!s) return
+    if (s.stopped) throw changedElsewhere()
+    if (!await s.flush()) throw notSent()
+    if (!s.users && !s.running) dispose(s)
+  }
+
   // The page around the editor. status: 'loading' | 'ready' | 'failed' (not loaded) | 'unsaved' | 'conflict'.
   // `change` is bound to the document on screen, so one kept from before a reload changes nothing.
   function use(key) {
@@ -161,7 +172,7 @@ export function createDietDrafts({ load, save }) {
     loading.clear()
   })
 
-  return { use, run, drop }
+  return { use, run, drop, whenSaved, watch, has: key => sessions.has(key) }
 }
 
 // A student's draft. The server's starts as `plan: null`: the first menu is named in the trainer's
@@ -172,4 +183,11 @@ export const studentDietDrafts = createDietDrafts({
     return { plan: diet.draft.plan || emptyPlan(t('Menu {0}', 1)), rev: diet._rev }
   },
   save: async (sid, plan, rev) => ({ rev: (await saveDietDraft(sid, plan, rev)).diet._rev }),
+})
+
+// A diet model's plan, under the model's own revision.
+export const dietModelDrafts = createDietDrafts({
+  load: async mid => { const { model } = await getDietModel(mid); return { plan: model.plan, rev: model._rev } },
+  save: async (mid, plan, rev) => ({ rev: (await saveDietModel(mid, { plan, _rev: rev })).model._rev }),
+  changedText: () => t('The model changed somewhere else'),
 })

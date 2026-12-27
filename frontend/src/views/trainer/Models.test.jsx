@@ -11,10 +11,13 @@ import { DEF, useStore } from '../../store/useStore.js'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 /* The trainer's models: the list, a new one opened in the editor, renamed, deleted once confirmed. */
-const mocks = vi.hoisted(() => ({ listModels: vi.fn(), getModel: vi.fn(), createModel: vi.fn(), saveModel: vi.fn(), deleteModel: vi.fn(), confirmSheet: vi.fn() }))
+const mocks = vi.hoisted(() => ({ listModels: vi.fn(), getModel: vi.fn(), createModel: vi.fn(), saveModel: vi.fn(), deleteModel: vi.fn(), confirmSheet: vi.fn(),
+  listDietModels: vi.fn(), getDietModel: vi.fn(), createDietModel: vi.fn(), saveDietModel: vi.fn(), deleteDietModel: vi.fn() }))
 vi.mock('../../lib/trainer-api.js', () => ({
   listModels: (...a) => mocks.listModels(...a), getModel: (...a) => mocks.getModel(...a), createModel: (...a) => mocks.createModel(...a),
   saveModel: (...a) => mocks.saveModel(...a), deleteModel: (...a) => mocks.deleteModel(...a),
+  listDietModels: (...a) => mocks.listDietModels(...a), getDietModel: (...a) => mocks.getDietModel(...a), createDietModel: (...a) => mocks.createDietModel(...a),
+  saveDietModel: (...a) => mocks.saveDietModel(...a), deleteDietModel: (...a) => mocks.deleteDietModel(...a),
 }))
 vi.mock('../../sheets.jsx', () => ({ confirmSheet: (...a) => mocks.confirmSheet(...a) }))
 
@@ -33,6 +36,7 @@ async function mount() {
   await act(async () => root.render(<MemoryRouter initialEntries={['/models']}><Routes>
     <Route path="/models" element={<Models />} />
     <Route path="/models/:mid/plan" element={<Editor />} />
+    <Route path="/diet-models/:mid" element={<Editor />} />
   </Routes></MemoryRouter>))
   await settle()
 }
@@ -215,5 +219,63 @@ describe('Models', () => {
     await press(host, 'Try again')
     expect(mocks.listModels).toHaveBeenCalledTimes(2)
     expect(host.querySelectorAll('li')).toHaveLength(2)
+  })
+})
+
+/* The other half of the page: the diet models, the same list over its own routes. */
+describe('Diet models', () => {
+  const diets = [{ id: 'd1', name: 'Cutting', updated: Date.UTC(2026, 9, 5, 12), menus: 2, meals: 5 }]
+  const toDiet = async () => { await mount(); await press(host, 'Nutrition') }
+
+  it('the toggle shows the diet models with their menus and meals, and back the training ones', async () => {
+    mocks.listModels.mockResolvedValue(two)
+    mocks.listDietModels.mockResolvedValue(diets)
+    await toDiet()
+    expect([...host.querySelectorAll('li .tt')].map(e => e.textContent)).toEqual(['Cutting'])
+    expect(row('Cutting').textContent).toContain('2 menus · 5 meals')
+    await press(host, 'Training')
+    expect([...host.querySelectorAll('li .tt')].map(e => e.textContent)).toEqual(['Strength base', 'Deload'])
+  })
+
+  it('a tap opens a diet model, and a new one starts with one empty menu', async () => {
+    mocks.listModels.mockResolvedValue([])
+    mocks.listDietModels.mockResolvedValue(diets)
+    mocks.createDietModel.mockResolvedValue({ model: { id: 'd9' } })
+    await toDiet()
+    await press(host, 'New model')
+    type(nameField(), 'Bulking')
+    await submit()
+    expect(mocks.createDietModel).toHaveBeenCalledWith({ name: 'Bulking', plan: { until: null, note: '', menus: [{ id: expect.any(String), name: 'Menu 1', meals: [] }] } })
+    expect(mocks.createModel).not.toHaveBeenCalled()
+    expect(host.textContent).toContain('editor d9')
+    act(() => root.unmount()); host.remove()
+    await toDiet()
+    await act(async () => row('Cutting').querySelector('[role="button"]').click())
+    expect(host.textContent).toContain('editor d1')
+  })
+
+  it('renames with the rev it reads and deletes once confirmed, leaving the training models alone', async () => {
+    mocks.listModels.mockResolvedValue(two)
+    mocks.listDietModels.mockResolvedValue(diets)
+    mocks.getDietModel.mockResolvedValue({ model: { id: 'd1', _rev: 6 } })
+    mocks.saveDietModel.mockResolvedValue({ model: { id: 'd1', _rev: 7 } })
+    mocks.deleteDietModel.mockResolvedValue({ ok: true })
+    await toDiet()
+    await press(row('Cutting'), 'Rename Cutting')
+    type(nameField(), 'Lean')
+    await submit()
+    expect(mocks.saveDietModel).toHaveBeenCalledWith('d1', { name: 'Lean', _rev: 6 })
+    await press(row('Cutting'), 'Delete Cutting')
+    await act(async () => mocks.confirmSheet.mock.calls[0][0].onConfirm()); await settle()
+    expect(mocks.deleteDietModel).toHaveBeenCalledWith('d1')
+    expect(mocks.saveModel).not.toHaveBeenCalled()
+    expect(mocks.deleteModel).not.toHaveBeenCalled()
+  })
+
+  it('with none says how to make one', async () => {
+    mocks.listModels.mockResolvedValue([])
+    mocks.listDietModels.mockResolvedValue([])
+    await toDiet()
+    expect(host.textContent).toContain('No models yet. Make one here, or save a meal plan as a model.')
   })
 })

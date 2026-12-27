@@ -36,7 +36,7 @@ export default function InvoiceNotice() {
         <span className="lrow-i" style={{ background: notice.overdue ? 'var(--red)' : 'var(--orange)' }}><Icon name="wallet" /></span>
         <div style={{ minWidth: 0 }}>
           <div className="ttl">{notice.overdue ? t('Your invoice is overdue') : t('Your invoice is due {0}', fmtDate(notice.due, false, true))}</div>
-          {notice.paused && <div className="small dim">{t('New training plans are paused until it is paid.')}</div>}
+          {notice.paused && <div className="small dim">{t('New training and meal plans are paused until it is paid.')}</div>}
         </div>
       </div>
       <Icon name="chevronRight" className="chev" />

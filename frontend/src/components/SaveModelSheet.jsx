@@ -1,11 +1,11 @@
-// Save as model (the program view): a month's plan kept under a name, to start other months from.
+// Save as model: a month's plan (the program view), or with `create(name)` a diet plan, kept under a name.
 import { useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { createModel } from '../lib/trainer-api.js'
 import { Button } from './ui.jsx'
 
-export default function SaveModelSheet({ bundle, defaultName = '', close, onSaved }) {
+export default function SaveModelSheet({ bundle, defaultName = '', close, onSaved, create = name => createModel({ name, bundle }) }) {
   const [name, setName] = useState(defaultName.slice(0, 40))
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -17,7 +17,7 @@ export default function SaveModelSheet({ bundle, defaultName = '', close, onSave
     if (!n || n.length > 40) { setErr(t('Enter a name')); return }   // the field stops at 40
     inFlight.current = true; setBusy(true); setErr(null)
     try {
-      const { model } = await createModel({ name: n, bundle })
+      const { model } = await create(n)
       close()
       useUI.getState().toast(t('Saved as a model'))
       onSaved?.(model)

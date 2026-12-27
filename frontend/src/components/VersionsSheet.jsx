@@ -10,7 +10,10 @@ import { rxErrorText } from './PublishSheet.jsx'
 
 export const dateOf = at => fmtDate(isoOf(new Date(at)), false, true)
 
-export default function VersionsSheet({ sid, versions, latestRev, onDone, close }) {
+// The diet plan passes its own `send(v)` and error texts (DietVersionsSheet).
+export default function VersionsSheet({ sid, versions, latestRev, onDone, close,
+  send = async v => restoreRx(sid, v, await latestRev()),
+  errorText = rxErrorText }) {
   const restore = v => confirmSheet({
     title: t('Restore version {0}?', v),
     message: t('The draft becomes a copy of this version. Your student sees it only once you publish.'),
@@ -18,9 +21,9 @@ export default function VersionsSheet({ sid, versions, latestRev, onDone, close 
     onConfirm: async () => {
       close()
       try {
-        await restoreRx(sid, v, await latestRev())
+        await send(v)
         useUI.getState().toast(t('Version {0} is in the draft', v))
-      } catch (e) { useUI.getState().toast(rxErrorText(e)) }
+      } catch (e) { useUI.getState().toast(errorText(e)) }
       onDone?.()
     },
   })

@@ -207,6 +207,19 @@ when it shows a month (`lib/cashbook.js`), and shows no income or balance when a
 cannot be read. Nothing entered in it is audited, the admin dashboard has no view of it, and the app
 keeps it in memory only.
 
+A trainer can also write a student a diet plan. It is kept like the training plan but apart from it,
+in `trainers/<id>/diet/<studentId>.json` (a draft and numbered versions), with the trainer's diet
+models in `diet-models.json` and their own foods and household measures in `foods.json`, and only a
+missing file reads as empty. `api/diet.js` checks shape and limits and `diet-routes.js` holds the
+routes. Every item of a plan is a copy of the food (name, values, measure), so editing or deleting a
+food changes no plan, and the server has no food table: the TACO table ships with the app
+(`lib/taco-data.js`, its own chunk, loaded when a food search opens), where the totals are worked
+out too (`lib/diet.js`, `lib/foods.js`). A billing block freezes the diet version along with the
+training one, in `block.frozenDiet`. The student's app keeps the published version only, in a local
+cache per account that is not part of the synced document (`lib/diet-cache.js`,
+`lib/diet-sync.js`), so it opens and prints without a network. Deleting a student's account removes
+their diet plan from every trainer's folder.
+
 ## Exercise media
 
 The animations are licensed from Gym visual and not covered by the AGPL (NOTICE.md). The licence

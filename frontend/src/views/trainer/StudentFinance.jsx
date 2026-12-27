@@ -107,10 +107,10 @@ export default function StudentFinance({ student, billing }) {
     </div>
     {!left && <div className="row between" style={{ marginTop: 14 }}>
       <div style={{ minWidth: 0 }}>
-        {t('Pause new training plans when overdue')}
-        {block.paused && <div className="small" style={{ color: 'var(--red)' }}>{t('New training plans are paused for this student.')}</div>}
+        {t('Pause new training and meal plans when overdue')}
+        {block.paused && <div className="small" style={{ color: 'var(--red)' }}>{t('New training and meal plans are paused for this student.')}</div>}
       </div>
-      <Switch aria-label={t('Pause new training plans when overdue')} checked={block.on} aria-disabled={busy} onChange={on => run(() => setBlock(sid, on))} />
+      <Switch aria-label={t('Pause new training and meal plans when overdue')} checked={block.on} aria-disabled={busy} onChange={on => run(() => setBlock(sid, on))} />
     </div>}
     {invoices.some(x => x.status === 'cancelled') && <div className="chips" style={{ marginTop: 14 }}>
       <button className={'chip nocap' + (cancelled ? ' on' : '')} aria-pressed={cancelled} onClick={() => setCancelled(!cancelled)}>{t('Cancelled invoices')}</button>

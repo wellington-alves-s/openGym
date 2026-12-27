@@ -251,3 +251,25 @@ describe('studentDietDrafts', () => {
     studentDietDrafts.drop('s1')
   })
 })
+
+describe('whenSaved', () => {
+  it('sends what waits and forgets a session nobody has open; resolves with none', async () => {
+    await drafts.whenSaved('k1')
+    const page = await open()
+    change(page, 'a')
+    await act(async () => { await drafts.whenSaved('k1') })
+    expect(sentNotes()).toEqual([['a', 5]])
+    expect(drafts.has('k1')).toBe(true)
+  })
+
+  it('rejects while the edits cannot be sent, keeping them for the next try', async () => {
+    save.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+    const page = await open()
+    change(page, 'a')
+    await page.leave()
+    expect(drafts.has('k1')).toBe(true)
+    await act(async () => { await expect(drafts.whenSaved('k1')).rejects.toThrow('Could not save') })
+    await act(async () => { await drafts.whenSaved('k1') })
+    expect(drafts.has('k1')).toBe(false)
+  })
+})
