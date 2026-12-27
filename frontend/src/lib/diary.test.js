@@ -261,8 +261,10 @@ describe('across months', () => {
     let month = log(emptyMonth(), YESTERDAY, plan, 'lunch', { ...eaten([food('evil', '=cmd'), { text: 'Soup, hot', kcal: 90 }]), note: 'late' })
     month = log(month, YESTERDAY, plan, 'x-1', eaten([egg]))
     month = log(month, TODAY, plan, 'lunch', skip)
+    month = log(month, '2026-12-25', plan, 'lunch', { ...eaten([rice]), asPlanned: false })
     expect(diaryCsv({ '2026-12': month }, labels).split('\r\n')).toEqual([
       'Date,Meal,Status,Food,Qty,Unit,kcal,P,C,F,Fib,Note',
+      '2026-12-25,Lunch,changed,Rice,50,g,100,5,10,2.5,1,',
       "2026-12-26,Lunch,as planned,'=cmd,50,g,100,5,10,2.5,1,late",
       '2026-12-26,Lunch,as planned,"Soup, hot",,,90,,,,,',
       '2026-12-26,x-1,extra,Egg,50,g,100,5,10,2.5,1,',
