@@ -1,6 +1,6 @@
 // The student's food diary, one day at a time. The date on screen is this component's state, and it
 // is the date every record goes to, even when the app stays open past midnight.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { dayView, lastMenuName, logMeal, asPlanned as matchesPlan, plannedItems, switchMenu } from '../lib/diary.js'
 import { diarySession, useDiary } from '../lib/diary-session.js'
 import { readDietCache, subscribeDiet } from '../lib/diet-cache.js'
@@ -71,6 +71,7 @@ export default function DiaryDay({ uid }) {
   const state = useDiary(uid)
   const planRec = useSyncExternalStore(subscribeDiet, () => readDietCache(uid))
   const [date, setDate] = useState(todayISO)
+  const [, redraw] = useReducer(n => n + 1, 0)
   const monthKey = date.slice(0, 7)
   // Reads the month shown, and again when the network comes or goes.
   useEffect(() => { session.loadMonth(monthKey).catch(() => {}) }, [session, monthKey, state.offline])
@@ -88,16 +89,28 @@ export default function DiaryDay({ uid }) {
     if (changes.length) session.write(changes).catch(() => useUI.getState().toast(t('Could not save. Try again.')))
   }
   // Rebuilt at the moment of writing: a sync or a new plan may have come since the screen was drawn.
+  const mine = () => useStore.getState().user?.id === uid
   const log = (row, fields) => {
-    if (useStore.getState().user?.id !== uid) return
+    if (!mine()) return
     const now = viewOf(session.getState(), date, readDietCache(uid))
     const fresh = now.view.rows.find(r => r.slot === row.slot) || row
     const full = fields && { ...fields, asPlanned: fields.asPlanned ?? (!!fresh.planned && matchesPlan(fields.items, fresh.planned)) }
     write(logMeal({ date, view: now.view, day: now.day, row: fresh, fields: full, now: Date.now() }))
   }
+  // Past midnight the screen may still show today's menus on what is now a past day, which keeps its
+  // own copy: nothing of the newer plan is written over it, the screen catches up instead.
   const pick = menu => {
+    if (!mine()) return
     const now = viewOf(session.getState(), date, planRec)
+    if (!now.view.canSwitch) return redraw()
     write(switchMenu({ date, view: now.view, day: now.day, menu, planRec, now: Date.now() }))
+  }
+
+  const ate = slot => {
+    const now = viewOf(session.getState(), date, readDietCache(uid))
+    const row = now.view.rows.find(r => r.slot === slot)
+    if (now.view.ref !== view.ref || !row?.planned) return redraw()
+    log(row, { skipped: false, asPlanned: true, items: plannedItems(row.planned), note: '' })
   }
 
   const sheet = render => useUI.getState().openSheet(render)
@@ -123,7 +136,7 @@ export default function DiaryDay({ uid }) {
       {refused(`d|${date}`) && <Warn color="var(--red)">{t('Not saved')}</Warn>}
       <Totals view={view} />
       {view.rows.map(row => <Meal key={row.slot} row={row} refused={refused(`m|${date}|${row.slot}`)}
-        onAte={() => log(row, { skipped: false, asPlanned: true, items: plannedItems(row.planned), note: '' })}
+        onAte={() => ate(row.slot)}
         onSkip={() => log(row, { skipped: true, asPlanned: false, items: [], note: '' })}
         onUnmark={() => log(row, null)}
         onEdit={() => edit(row)} />)}

@@ -157,7 +157,65 @@ describe('logging the plan', () => {
   })
 })
 
+describe('a day that became past while the screen was open', () => {
+  const pasta = foodItem(food('Pasta', 400), { amount: 100 })
+  const v1 = `1:${AT}:a`
+  // breakfast under the first plan, then a new one published the same day, then midnight with no redraw
+  const overnight = async () => {
+    vi.setSystemTime(new Date(2026, 11, 27, 23, 50))
+    await open()
+    await tap('Ate as planned', meal('breakfast'))
+    const next = plan()
+    next.menus[0].meals[1].items = [pasta]
+    await act(async () => writeDietCache(uid, { v: 2, at: AT + 1, note: '', plan: next }))
+    await settle()
+    expect(meal('lunch').textContent).toContain('Plan: 400 kcal')
+    vi.setSystemTime(new Date(2026, 11, 28, 0, 1))
+  }
+
+  it('a menu chip writes nothing over the day’s own copy, and the screen catches up', async () => {
+    await overnight()
+    const before = state().queue[`d|${TODAY}`]
+    await tap('Rest day')
+    expect(state().queue[`d|${TODAY}`]).toEqual(before)
+    expect(before.ref).toBe(v1)
+    expect(find(host, 'Training day').disabled).toBe(true)
+    expect(find(host, 'Rest day')).toBeUndefined()
+  })
+
+  it('"Ate as planned" redraws instead of recording the newer plan, then records the day’s own', async () => {
+    await overnight()
+    await tap('Ate as planned', meal('lunch'))
+    expect(entry('lunch')).toBeUndefined()
+    expect(meal('lunch').textContent).toContain('Plan: 500 kcal')
+    await tap('Ate as planned', meal('lunch'))
+    expect(entry('lunch').items.map(i => i.name)).toEqual(['Rice'])
+    expect(state().queue[`d|${TODAY}`].ref).toBe(v1)
+  })
+})
+
 describe('the meal editor', () => {
+  const needs = 'Add at least one item first'
+
+  it('does not let a note be saved, and lost, with no item', async () => {
+    await render(<Diet />)   // no plan: Lunch opens empty
+    await tap('Edit', meal('lunch'))
+    expect(sheet().textContent).not.toContain(needs)
+    expect(find(sheet(), 'Save').disabled).toBe(false)
+    await type('Only you see this note', 'skipped the gym')
+    expect(sheet().textContent).toContain(needs)
+    expect(find(sheet(), 'Save').disabled).toBe(true)
+  })
+
+  it('does not let a new extra meal be saved with no item', async () => {
+    await open()
+    await tap('Another meal')
+    await type('Meal name', 'Supper')
+    await tap('Add', sheet())
+    expect(sheet().textContent).toContain(needs)
+    expect(find(sheet(), 'Save').disabled).toBe(true)
+  })
+
   it('swapping an item for its substitution keeps the meal as planned', async () => {
     await open()
     await tap('Edit', meal('breakfast'))

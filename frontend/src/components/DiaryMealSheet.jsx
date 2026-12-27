@@ -99,6 +99,8 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
   }
 
   const total = mealTotals({ items: rows.map(r => r.item) })
+  // With no item nothing is written: a note or a new extra meal would be gone without a word.
+  const needsItem = !rows.length && !entry && (!!note.trim() || !!row.extra)
   return <div {...lift}>
     <h3 style={{ overflowWrap: 'anywhere' }}>{row.name}</h3>
     <div className="list">
@@ -127,7 +129,8 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
       <Button size="sm" icon="copy" disabled={copying} onClick={copy}>{t('Copy from another day')}</Button>
     </div>}
     <div style={{ height: 14 }} />
-    <Button variant="primary" disabled={copying} onClick={save}>{t('Save')}</Button>
+    {needsItem && <div className="small dim" role="status" style={{ marginBottom: 8 }}>{t('Add at least one item first')}</div>}
+    <Button variant="primary" disabled={copying || needsItem} onClick={save}>{t('Save')}</Button>
   </div>
 }
 
