@@ -313,17 +313,22 @@ export function referencedHashes(state) {
 
 const round1 = n => Math.round(n * 10) / 10;
 const contentType = req => String(req.headers?.['content-type'] || '').split(';')[0].trim().toLowerCase();
-function contentLength(req) {
+export function contentLength(req) {
   const raw = req.headers?.['content-length'];
   if (raw == null || raw === '') return null;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
+/** Free bytes on the filesystem that holds `p`, or null. */
+export function freeBytes(p) {
+  try { const s = fs.statfsSync(p); return Number(s.bavail) * Number(s.bsize); }
+  catch { return null; }    // a filesystem that cannot say: no floor rather than no uploads
+}
 // Reads and discards what is left of a refused upload, so the answer reaches the client instead
 // of a connection reset (closing a socket with unread bytes makes the kernel send RST, and a
 // client that sees it before parsing the answer reports a dropped connection — see readBody in
 // server.js). A client that keeps sending past `limit` is not a mistaken one and is cut off.
-function drain(req, limit) {
+export function drain(req, limit) {
   if (req.readableEnded || req.destroyed) return;
   let seen = 0;
   req.on('data', d => { seen += d.length; if (seen > limit) req.destroy(); });
@@ -339,7 +344,7 @@ function drain(req, limit) {
  * On every rejection the write stream has closed before the promise settles, so the caller can
  * unlink the file without racing a late open().
  */
-function streamToFile(req, file, { max, maxMB, idleMs }) {
+export function streamToFile(req, file, { max, maxMB, idleMs }) {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('sha256');
     const head = [];
@@ -604,10 +609,6 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
       marks[hash] = now();
       writeMarks(e, marks);
     } catch (err) { log.error('media: could not write .gc.json for', e.id, err.message); }
-  }
-  function freeBytes(p) {
-    try { const s = fs.statfsSync(p); return Number(s.bavail) * Number(s.bsize); }
-    catch { return null; }    // a filesystem that cannot say: no floor rather than no uploads
   }
   const existed = (hash, f) => ({ status: 200, body: { ok: true, hash, mime: EXT_MIME[f.ext], size: f.size, existed: true } });
 
