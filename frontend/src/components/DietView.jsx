@@ -14,9 +14,10 @@ const Partial = ({ totals }) => totals.partial ? <div className="small dim">{t('
 
 function Item({ item, sub }) {
   const name = item.food === undefined ? item.text : item.name
+  const amount = describeAmount(item)   // none for a free text, which then has the row to itself
   return <div className={'row between' + (sub ? ' small dim' : '')} style={{ alignItems: 'flex-start', paddingInlineStart: sub ? 14 : 0, marginTop: sub ? 2 : 8 }}>
     <span style={wrap}>{sub ? t('or {0}', name) : name}</span>
-    <span className="small dim" style={{ ...wrap, textAlign: 'end', flex: '0 1 45%' }}>{describeAmount(item)}</span>
+    {amount && <span className="small dim" style={{ ...wrap, textAlign: 'end', flex: '0 1 45%' }}>{amount}</span>}
   </div>
 }
 

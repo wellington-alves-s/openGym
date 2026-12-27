@@ -26,7 +26,7 @@ function mealHTML(meal, heading) {
   return `<div class="keep">${heading}
     <table><thead><tr><th>${esc(meal.name)}${meal.time ? ' · ' + esc(meal.time) : ''}</th><th class="num">${whole(tot.kcal)} kcal</th></tr></thead>
     <tbody>${meal.items.map(it => row(it) + (it.subs || []).map(s => row(s, true)).join('')).join('')}</tbody></table>
-    ${meal.note ? `<div class="small muted">${esc(t('Note'))}: ${esc(meal.note)}</div>` : ''}${partial(tot)}
+    ${meal.note ? `<div class="small muted diet-note">${esc(t('Note'))}: ${esc(meal.note)}</div>` : ''}${partial(tot)}
   </div>`
 }
 
@@ -47,8 +47,12 @@ export function dietPrintHTML(rec, { owner = '' } = {}) {
       Number.isFinite(rec.at) ? t('Published {0}', paperDate(isoOf(new Date(rec.at)))) : '',
       plan.until ? t('Valid until {0}', paperDate(plan.until)) : '',
     ],
-    css: '.diet-day { font-weight: 650; margin-bottom: 4pt; } .keep table { margin-top: 8pt; } .keep td, .keep th { overflow-wrap: anywhere; }',
-    body: `${plan.note ? `<p>${esc(plan.note)}</p>` : ''}${plan.menus.map(menuHTML).join('')}
+    // The shared `th` is a faint uppercase column label; here it carries the meal's name as typed.
+    css: `.diet-day { font-weight: 650; margin-bottom: 4pt; }
+  .diet-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .keep table { margin-top: 8pt; } .keep td, .keep th { overflow-wrap: anywhere; }
+  .keep thead th { font-size: 10pt; letter-spacing: 0; text-transform: none; color: var(--ink); }`,
+    body: `${plan.note ? `<p class="diet-note">${esc(plan.note)}</p>` : ''}${plan.menus.map(menuHTML).join('')}
       <p class="small muted">${esc(t('Food composition table: {0}', FOOD_SOURCE))}</p>`,
   })
 }

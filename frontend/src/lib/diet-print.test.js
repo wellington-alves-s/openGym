@@ -33,6 +33,17 @@ describe('dietPrintHTML', () => {
     expect(html.split('Does not include items without values.').length).toBeGreaterThan(1)
   })
 
+  it('keeps the line breaks of the notes and the meal names as typed', () => {
+    const plan = structuredClone(rec.plan)
+    plan.note = 'a\nb'
+    plan.menus[0].meals[0].note = 'c\nd'
+    const out = dietPrintHTML({ ...rec, plan })
+    expect(out).toContain('<p class="diet-note">a\nb</p>')
+    expect(out).toContain(': c\nd</div>')
+    expect(out).toContain('.diet-note { white-space: pre-wrap')
+    expect(out).toContain('text-transform: none')
+  })
+
   it('escapes whatever people typed', () => {
     expect(html).toContain('&lt;b&gt;Bread&lt;/b&gt;')
     expect(html).toContain('&lt;i&gt;unit')
