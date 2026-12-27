@@ -40,6 +40,33 @@ export const createModel = ({ name, bundle }) => send('POST', '/api/trainer/mode
 export const saveModel = (id, { name, bundle, _rev }) => send('PUT', `/api/trainer/models/${seg(id)}`, { name, bundle, _rev })   // → { model }
 export const deleteModel = id => send('DELETE', `/api/trainer/models/${seg(id)}`)
 
+// A student's diet plan, like the prescribed one; a stale _rev rejects with 409 and `data.diet`.
+export const getDiet = id => api(`/api/trainer/students/${seg(id)}/diet`)   // → { diet }, the draft as diet.draft.plan (null at first)
+export const saveDietDraft = (id, plan, rev) => send('PUT', `/api/trainer/students/${seg(id)}/diet/draft`, { plan, _rev: rev })   // → { diet }
+export const publishDiet = (id, note, rev) => send('POST', `/api/trainer/students/${seg(id)}/diet/publish`, { note, _rev: rev })   // → { diet, v }
+export const restoreDiet = (id, v, rev) => send('POST', `/api/trainer/students/${seg(id)}/diet/restore`, { v, _rev: rev })   // → { diet }
+export const getDietVersion = (id, v) => api(`/api/trainer/students/${seg(id)}/diet/versions/${seg(v)}`)   // → { version }
+
+// Diet models. A stale _rev rejects with 409 and `data.model`.
+export const listDietModels = async () => (await api('/api/trainer/diet-models')).models || []
+export const getDietModel = id => api(`/api/trainer/diet-models/${seg(id)}`)   // → { model }
+export const createDietModel = ({ name, plan }) => send('POST', '/api/trainer/diet-models', { name, plan })   // → { model }
+export const saveDietModel = (id, { name, plan, _rev }) => send('PUT', `/api/trainer/diet-models/${seg(id)}`, { name, plan, _rev })   // → { model }
+export const deleteDietModel = id => send('DELETE', `/api/trainer/diet-models/${seg(id)}`)
+
+// The trainer's own foods and household measures: one document with its own _rev.
+export const getFoods = async () => (await api('/api/trainer/foods')).doc
+export const saveFoods = async doc => (await send('PUT', '/api/trainer/foods', { doc })).doc
+// One change to it: `fn` must be pure, since a 409 applies it again to what the other device wrote.
+export async function changeFoods(fn) {
+  const doc = await getFoods()
+  try { return await saveFoods(fn(doc)) }
+  catch (e) {
+    if (e?.status !== 409) throw e
+    return saveFoods(fn(e.data?.doc || await getFoods()))
+  }
+}
+
 // Joining with an invite code (public).
 export const joinInfo = code => api(`/api/join/${seg(code)}`)   // → { trainerName, studentName, shares }
 export const joinWithPassword = async (code, { name, password, consent }) =>

@@ -1,0 +1,175 @@
+// The trainer's diet drafts, one per key (a student here): the document is loaded once and saved by
+// itself 800 ms after the last change, each save with the revision the one before returned. Sessions
+// live here and not in a component, as in lib/draft-session.js: leaving the page keeps the edits that
+// did not go up. Of a save's answer only the revision is kept, since the plan on screen may already
+// be ahead of it. A 409 means it changed somewhere else: saving stops until reload().
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { emptyPlan } from './diet.js'
+import { t } from './i18n.js'
+import { getDiet, saveDietDraft } from './trainer-api.js'
+
+const DEBOUNCE_MS = 800
+const changedElsewhere = () => Object.assign(new Error(t('The plan changed somewhere else')), { status: 409 })
+const notSent = () => new Error(t('Could not save. Try again.'))
+
+// load(key) → { plan, rev }; save(key, plan, rev) → { rev }.
+export function createDietDrafts({ load, save }) {
+  const sessions = new Map()   // key → session, only while the page is open or holds unsaved edits
+  const loading = new Map()    // key → the load under way
+  const pages = new Map()      // key → how many copies of the page are mounted
+  let account = 0              // bumped on every change of signed-in user: older loads are void
+  const watchers = new Set()
+  const emit = () => watchers.forEach(fn => fn())
+  const watch = fn => { watchers.add(fn); return () => watchers.delete(fn) }
+
+  function createSession(key, doc) {
+    const s = { key, plan: doc.plan, rev: doc.rev, status: 'ready', users: 0, timer: null, inFlight: null,
+      dirty: false, failed: false, stopped: false, running: false, held: false }
+    const setStatus = status => { s.status = status; emit() }
+    s.conflict = () => { s.stopped = true; clearTimeout(s.timer); s.timer = null; setStatus('conflict') }
+    s.save = () => {
+      clearTimeout(s.timer); s.timer = null
+      if (s.stopped || s.held || s.inFlight || !s.dirty) return
+      s.dirty = false; s.failed = false
+      s.inFlight = save(key, s.plan, s.rev)
+        .then(({ rev }) => { s.rev = rev; setStatus('ready') })
+        .catch(e => {
+          s.dirty = true
+          if (e?.status === 409) s.conflict()
+          else { s.failed = true; setStatus('unsaved') }
+        })
+        .finally(() => { s.inFlight = null; if (s.dirty && !s.failed && !s.timer) s.save() })
+    }
+    s.schedule = () => { clearTimeout(s.timer); s.timer = setTimeout(s.save, DEBOUNCE_MS) }
+    s.change = fn => {
+      if (sessions.get(key) !== s) return   // bound before a reload or an account switch
+      const next = fn(s.plan)
+      if (next === s.plan) return
+      s.plan = next
+      if (!s.stopped) { s.dirty = true; s.failed = false; s.schedule() }
+      emit()
+    }
+    // → true once every edit is on the server, those made while a save was out included.
+    s.flush = async () => {
+      do { s.save(); while (s.inFlight) await s.inFlight } while (s.dirty && !s.failed && !s.stopped && !s.held)
+      return !s.dirty
+    }
+    return s
+  }
+
+  function dispose(s) {
+    s.stopped = true; clearTimeout(s.timer)
+    if (sessions.get(s.key) === s) { sessions.delete(s.key); emit() }
+  }
+  // Drops the session and what it did not send; an open page reads the document again.
+  const drop = key => { const s = sessions.get(key); if (s) dispose(s) }
+
+  function ensure(key) {
+    if (sessions.has(key)) return Promise.resolve()
+    if (!loading.has(key)) {
+      const at = account
+      const p = load(key).then(doc => {
+        // Nobody is looking any more, or someone else signed in: the next visit reads it afresh.
+        if (at !== account || !pages.get(key)) return
+        sessions.set(key, createSession(key, doc)); emit()
+      }).finally(() => { if (loading.get(key) === p) loading.delete(key) })
+      loading.set(key, p)
+    }
+    return loading.get(key)
+  }
+
+  // Nobody is looking: send what is left, and forget the session once it is all in.
+  function settle(s) {
+    s.flush().then(ok => {
+      if (sessions.get(s.key) !== s || s.users > 0 || s.running) return
+      if (ok) dispose(s)
+      else useUI.getState().toast(s.stopped ? t('The plan changed somewhere else') : t('Could not save. Try again.'))
+    })
+  }
+  function page(key) {
+    pages.set(key, (pages.get(key) || 0) + 1)
+    return () => { const n = pages.get(key) - 1; if (n) pages.set(key, n); else pages.delete(key) }
+  }
+  function acquire(s) {
+    s.users++
+    if (s.dirty && !s.timer && !s.inFlight && !s.stopped) s.schedule()   // edits a failed save left behind
+    return () => { if (--s.users === 0 && !s.running) settle(s) }
+  }
+
+  /* Publish and restore, which change the revision too: sends what is waiting, holds further saves,
+     calls fn(rev) → { rev, plan? }, adopts both and lets go. What was typed during a publish is saved
+     afterwards. Rejects without calling fn while the edits cannot be sent. */
+  async function run(key, fn) {
+    const s = sessions.get(key)
+    if (!s || s.running) throw notSent()
+    if (s.stopped) throw changedElsewhere()
+    s.running = true
+    try {
+      const sent = await s.flush()
+      if (sessions.get(key) !== s) throw notSent()
+      if (s.stopped) throw changedElsewhere()
+      if (!sent) throw notSent()
+      s.held = true
+      const res = await fn(s.rev).catch(e => { if (e?.status === 409) s.conflict(); throw e })
+      s.rev = res.rev
+      if (res.plan) { s.plan = res.plan; s.dirty = false; clearTimeout(s.timer); s.timer = null }
+      s.status = 'ready'; emit()
+      return res
+    } finally {
+      s.running = false; s.held = false
+      if (sessions.get(key) === s) {
+        if (!s.users) settle(s)
+        else if (s.dirty && !s.failed && !s.stopped) s.schedule()
+      }
+    }
+  }
+
+  // The page around the editor. status: 'loading' | 'ready' | 'failed' (not loaded) | 'unsaved' | 'conflict'.
+  // `change` is bound to the document on screen, so one kept from before a reload changes nothing.
+  function use(key) {
+    const session = useSyncExternalStore(watch, () => sessions.get(key) || null)
+    const status = useSyncExternalStore(watch, () => session?.status || '')
+    const plan = useSyncExternalStore(watch, () => session?.plan || null)
+    const [failed, setFailed] = useState(false)
+    useEffect(() => page(key), [key])
+    const open = useCallback(() => { setFailed(false); ensure(key).catch(() => setFailed(true)) }, [key])
+    useEffect(() => { if (!session) open() }, [session, open])
+    useEffect(() => (session ? acquire(session) : undefined), [session])
+    return {
+      status: session ? status : failed ? 'failed' : 'loading',
+      plan,
+      change: fn => session?.change(fn),
+      retry: () => (session ? session.save() : open()),
+      reload: () => drop(key),
+    }
+  }
+
+  // A tab closed or put away within 800 ms of an edit still saves it.
+  if (typeof window !== 'undefined') {
+    const saveAll = () => sessions.forEach(s => s.save())
+    window.addEventListener('pagehide', saveAll)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveAll() })
+  }
+
+  // Whatever the previous account had open or unsaved goes with it.
+  useStore.subscribe((next, prev) => {
+    if (next.user?.id === prev.user?.id) return
+    account++
+    sessions.forEach(dispose)
+    loading.clear()
+  })
+
+  return { use, run, drop }
+}
+
+// A student's draft. The server's starts as `plan: null`: the first menu is named in the trainer's
+// language, and nothing is saved until something changes.
+export const studentDietDrafts = createDietDrafts({
+  load: async sid => {
+    const { diet } = await getDiet(sid)
+    return { plan: diet.draft.plan || emptyPlan(t('Menu {0}', 1)), rev: diet._rev }
+  },
+  save: async (sid, plan, rev) => ({ rev: (await saveDietDraft(sid, plan, rev)).diet._rev }),
+})

@@ -3368,4 +3368,5 @@ export default {
   'or {0}': 'ou {0}',
   'Food composition table: {0}': 'Tabela de composição dos alimentos: {0}',
   'Your trainer updated your diet plan': 'O teu personal trainer atualizou o teu plano alimentar',
+  'Menu {0}': 'Menu {0}',
 }

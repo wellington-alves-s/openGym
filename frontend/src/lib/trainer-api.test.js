@@ -249,3 +249,68 @@ describe('the trainer models', () => {
     await expect(t.saveModel('m1', { bundle, _rev: 2 })).rejects.toMatchObject({ status: 409, data: { model: { _rev: 5 } } })
   })
 })
+
+describe('diet plans', () => {
+  const plan = { until: null, note: '', menus: [] }
+  it.each([
+    ['getDiet', ['a/b'], 'GET', '/api/trainer/students/a%2Fb/diet'],
+    ['saveDietDraft', ['s1', plan, 3], 'PUT', '/api/trainer/students/s1/diet/draft', { plan, _rev: 3 }],
+    ['publishDiet', ['s1', 'hi', 3], 'POST', '/api/trainer/students/s1/diet/publish', { note: 'hi', _rev: 3 }],
+    ['restoreDiet', ['s1', 2, 3], 'POST', '/api/trainer/students/s1/diet/restore', { v: 2, _rev: 3 }],
+    ['getDietVersion', ['s1', 2], 'GET', '/api/trainer/students/s1/diet/versions/2'],
+    ['getDietModel', ['m/1'], 'GET', '/api/trainer/diet-models/m%2F1'],
+    ['createDietModel', [{ name: 'A', plan }], 'POST', '/api/trainer/diet-models', { name: 'A', plan }],
+    ['saveDietModel', ['m1', { name: 'A', plan, _rev: 4 }], 'PUT', '/api/trainer/diet-models/m1', { name: 'A', plan, _rev: 4 }],
+    ['deleteDietModel', ['m1'], 'DELETE', '/api/trainer/diet-models/m1'],
+  ])('%s', async (name, args, method, path, body) => {
+    await t[name](...args)
+    expect(lastCall()[0]).toBe(path)
+    expect(lastCall()[1]?.method || 'GET').toBe(method)
+    if (body) expect(sent()).toEqual(body)
+  })
+
+  it('lists the diet models as an array', async () => {
+    api.mockResolvedValueOnce({ models: [{ id: 'm1' }] })
+    expect(await t.listDietModels()).toEqual([{ id: 'm1' }])
+    expect(lastCall()[0]).toBe('/api/trainer/diet-models')
+  })
+})
+
+describe('the food bank', () => {
+  const doc = (rev, ...names) => ({ _rev: rev, foods: names.map(n => ({ id: n })), measures: {} })
+  const add = n => d => ({ ...d, foods: [...d.foods, { id: n }] })
+  const conflict = current => Object.assign(new Error('conflict'), { status: 409, data: { code: 'conflict', doc: current } })
+
+  it('reads and writes the document itself', async () => {
+    api.mockResolvedValueOnce({ doc: doc(1, 'a') })
+    expect(await t.getFoods()).toEqual(doc(1, 'a'))
+    api.mockResolvedValueOnce({ doc: doc(2, 'a') })
+    expect(await t.saveFoods(doc(1, 'a'))).toEqual(doc(2, 'a'))
+    expect(lastCall()[1].method).toBe('PUT')
+    expect(sent()).toEqual({ doc: doc(1, 'a') })
+  })
+
+  it('a 409 applies the change again on the document it carries, and no food is lost', async () => {
+    api.mockResolvedValueOnce({ doc: doc(1, 'a') })
+      .mockRejectedValueOnce(conflict(doc(2, 'a', 'theirs')))
+      .mockImplementationOnce(async (path, opts) => JSON.parse(opts.body))
+    expect(await t.changeFoods(add('mine'))).toEqual(doc(2, 'a', 'theirs', 'mine'))
+    expect(api).toHaveBeenCalledTimes(3)
+  })
+
+  it('reads again when the 409 carries no document, and gives up after a second one', async () => {
+    api.mockResolvedValueOnce({ doc: doc(1) })
+      .mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409 }))
+      .mockResolvedValueOnce({ doc: doc(2, 'theirs') })
+      .mockRejectedValueOnce(conflict(doc(3)))
+    await expect(t.changeFoods(add('mine'))).rejects.toMatchObject({ status: 409 })
+    expect(api).toHaveBeenCalledTimes(4)
+    expect(sent()).toEqual({ doc: doc(2, 'theirs', 'mine') })
+  })
+
+  it('hands on any other refusal', async () => {
+    api.mockResolvedValueOnce({ doc: doc(1) }).mockRejectedValueOnce(Object.assign(new Error('no'), { status: 400, data: { code: 'too-big' } }))
+    await expect(t.changeFoods(add('x'))).rejects.toMatchObject({ data: { code: 'too-big' } })
+    expect(api).toHaveBeenCalledTimes(2)
+  })
+})

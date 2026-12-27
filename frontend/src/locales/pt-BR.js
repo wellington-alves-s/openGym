@@ -2440,6 +2440,7 @@ export const PT_BR_OVERRIDES = {
   'Carbohydrate {0} g': 'Carboidrato {0} g',
   'Does not include items without values.': 'Não inclui itens sem valor.',
   'Your trainer updated your diet plan': 'Seu personal atualizou seu plano alimentar',
+  'Menu {0}': 'Cardápio {0}',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
