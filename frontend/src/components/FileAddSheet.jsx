@@ -62,6 +62,6 @@ export default function FileAddSheet({ sid, role, onSent, close }) {
     {err && <div className="card small" role="alert" style={{ marginTop: 10, color: 'var(--red)' }}>{err}</div>}
     {pct !== null && <div className="prog-bar" role="progressbar" aria-label={t('Send')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>}
     <div style={{ height: 14 }} />
-    <Button variant="primary" type="submit" aria-disabled={!picked || !category || !clean || pct !== null}>{t('Send')}</Button>
+    <Button variant="primary" type="submit" disabled={!picked || !category || !clean} aria-disabled={pct !== null}>{t('Send')}</Button>
   </form>
 }

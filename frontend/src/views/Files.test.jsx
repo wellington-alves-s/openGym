@@ -197,9 +197,11 @@ describe('FileAddSheet', () => {
     await click(button('Send'))
     await click(button('Exams'))
     await type('   ')
+    expect(button('Send').disabled).toBe(true)   // looks it too: .btn:disabled dims
     await click(button('Send'))
     expect(sendFile).not.toHaveBeenCalled()
     await type('Exame 12/05\\2026 v1.2')
+    expect(button('Send').disabled).toBe(false)
     await click(button('Send'))
     await click(button('Send'))
     expect(sendFile).toHaveBeenCalledTimes(1)
