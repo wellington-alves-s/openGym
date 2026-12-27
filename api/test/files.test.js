@@ -191,3 +191,28 @@ test('a file removed while its bytes arrive stays removed', async t => {
   assert.equal(fs.existsSync(store.pathOf(STU, A)), false);
   assert.deepEqual(tmpLeft(dir), []);
 });
+
+// On NTFS, on macOS and on a bind mount from either, both ids name one file.
+test('an id that differs only in case is taken, and reaches nobody else\'s bytes', async t => {
+  const { store } = open(t);
+  const id = 'abcdefgh01', twin = 'ABCDEFGH01';
+  store.announce(STU, meta(id));
+  assert.throws(() => store.announce(STU, meta(twin)), refused('file-taken'));   // still waiting for its bytes
+  await store.receive(STU, id, req(PDF), { still: () => true });
+  assert.throws(() => store.announce(STU, meta(twin)), e => e.code === 'file-taken' && e.status === 409);
+  assert.equal(store.get(STU, twin), null);
+  await assert.rejects(store.receive(STU, twin, req(Buffer.from('%PDF-other')), { still: () => true }), refused('not-found'));
+  assert.equal(store.remove(STU, twin), false);
+  assert.deepEqual(store.list(STU).map(f => f.id), [id]);
+  assert.deepEqual(fs.readFileSync(store.pathOf(STU, id)), PDF);
+  store.remove(STU, id);
+  assert.equal(store.announce(STU, meta(twin)).existed, false);   // free once the file is gone
+});
+
+test('bytes a crash left without an entry do not block a retry', async t => {
+  const { store } = open(t);
+  store.announce(STU, meta(A));
+  fs.writeFileSync(store.pathOf(STU, A), 'left by a crash');
+  assert.equal((await store.receive(STU, A, req(PDF), { still: () => true })).existed, false);
+  assert.deepEqual(fs.readFileSync(store.pathOf(STU, A)), PDF);
+});

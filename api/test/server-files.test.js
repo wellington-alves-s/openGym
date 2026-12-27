@@ -228,3 +228,20 @@ test('files: deleting a student removes them with trainer mode off too', async t
   assert.equal((await s.call('/api/admin/user/delete', { method: 'POST', body: { id: 'stud0001' }, as: 'owner001' })).status, 200);
   assert.equal(fs.existsSync(folder(s)), false);
 });
+
+test('files: an id that differs only in case cannot replace, read or delete the other side\'s file', async t => {
+  const s = await startServer(t, ON);
+  const id = 'abcdefgh01', twin = 'ABCDEFGH01';
+  const other = Buffer.from('%PDF-1.4\nother\n%%EOF\n');
+  for (const [owner, intruder] of [['stud0001', 'coachAAA'], ['coachAAA', 'stud0001']]) {
+    await upload(s, owner, id);
+    const r = await announce(s, intruder, twin);
+    assert.deepEqual([r.status, r.body.code], [409, 'file-taken'], intruder);
+    assert.equal((await put(s, `${F}/${twin}`, intruder, other)).status, 404, intruder);
+    assert.equal((await download(s, intruder, twin)).status, 404, intruder);
+    assert.equal((await s.call(`${F}/${twin}`, { method: 'DELETE', as: intruder })).status, 200, intruder);   // nothing by that id
+    assert.deepEqual((await list(s, owner)).map(f => f.id), [id], intruder);
+    assert.deepEqual(Buffer.from(await (await download(s, owner, id)).arrayBuffer()), PDF, intruder);
+    assert.equal((await s.call(`${F}/${id}`, { method: 'DELETE', as: owner })).status, 200);
+  }
+});

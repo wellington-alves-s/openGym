@@ -65,9 +65,10 @@ export function createFileStore({ dir, limits = LIMITS, now = Date.now, minFreeM
     if (!goodName(name)) throw refusal(400, 'bad-name', 'bad file name');
     if (!FILE_CATEGORIES.includes(category)) throw refusal(400, 'bad-category', 'unknown category');
     const files = read(studentId).filter(live);
-    const have = files.find(f => f.id === id);
+    // Without case: on NTFS, macOS or a bind mount from them, ids that differ only in case are one file.
+    const have = files.find(f => f.id.toLowerCase() === id.toLowerCase());
     if (have) {
-      if (have.by !== by || have.trainerId !== trainerId || have.name !== name || have.category !== category) {
+      if (have.id !== id || have.by !== by || have.trainerId !== trainerId || have.name !== name || have.category !== category) {
         throw refusal(409, 'file-taken', 'that id is already in use');
       }
       return { entry: have, existed: true };
