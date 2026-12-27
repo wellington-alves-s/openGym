@@ -196,6 +196,18 @@ describe('the screen', () => {
     expect(find('Plan note').value).toBe('theirs')
   })
 
+  it('Reload after a save met a 409 reads the versions again, so the PDF is the latest published', async () => {
+    api.saveDietDraft.mockRejectedValue(Object.assign(new Error('x'), { status: 409 }))
+    api.getDietVersion.mockResolvedValue({ version: { v: 3, at: T, note: '', plan: planOf() } })
+    await screen()
+    type(find('Plan note'), 'mine')
+    await act(async () => { await studentDietDrafts.whenSaved('b').catch(() => {}) })
+    api.getDiet.mockResolvedValue({ diet: dietOf({ rev: 9, current: 3 }) })   // published elsewhere
+    await click('Reload')
+    await click('Create PDF')
+    expect(api.getDietVersion).toHaveBeenCalledWith('b', 3)
+  })
+
   it('restoring asks first, replaces the draft on screen and saves on with the new revision', async () => {
     api.restoreDiet.mockResolvedValue({ diet: dietOf({ rev: 7, plan: planOf([bread], { note: 'old' }) }) })
     await screen()

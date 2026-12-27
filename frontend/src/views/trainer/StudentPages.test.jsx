@@ -20,6 +20,8 @@ vi.mock('../Settings.jsx', async () => ({ SettingsRoute: (await import('./Studen
 vi.mock('./PrescriptionWorkspace.jsx', async load => ({ ...(await load()), default: (await import('./StudentPages.probe.test-util.jsx')).default }))
 
 import App from '../../App.jsx'
+import { MemoryRouter } from 'react-router-dom'
+import StudentSummary from './StudentSummary.jsx'
 import { DEF, useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import { EXDB, EXIDX } from '../../lib/exercises.js'
@@ -169,6 +171,13 @@ describe('the meal plan', () => {
       await until(() => page().querySelector('h2')?.textContent === name && text().includes('Finance'))
       expect(card('Meal plan')).toBeUndefined()
     }
+  })
+
+  it('has the card on a summary with no training data too', async () => {
+    await act(async () => root.render(<MemoryRouter><StudentSummary student={bia} /></MemoryRouter>))
+    await settle()
+    expect(host.textContent).toContain('Edit meal plan')
+    expect(mocks.getStudentData).not.toHaveBeenCalled()
   })
 
   it('opens its own screen for an approved trainer, without reading the training data', async () => {

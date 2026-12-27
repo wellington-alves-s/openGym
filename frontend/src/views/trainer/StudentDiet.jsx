@@ -69,7 +69,7 @@ export default function StudentDiet() {
 
   return <div className="narrow">
     <DietHeader back={base} onBack={() => nav(base)} title={student?.name} />
-    <DraftState draft={draft} changedText={t('The meal plan changed somewhere else')} loadFailed={t('Could not load the meal plan. Check your connection and try again.')} />
+    <DraftState draft={{ ...draft, reload: () => { draft.reload(); loadDiet() } }} changedText={t('The meal plan changed somewhere else')} loadFailed={t('Could not load the meal plan. Check your connection and try again.')} />
     {plan && <>
       {diet === 'failed' && <div className="card" role="alert">
         <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load')}</div>
