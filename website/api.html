@@ -4984,7 +4984,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: read one month of a student's food diary</span>
   </summary>
   <div class="ep-body">
-<p>Only with the student's consent (<code>diet</code> on, and version 3 or later of the text), and only the days from the day the link began. Built field by field: the student's notes never leave. Without consent the answer is <code>{ shared: false }</code>. Only for a student who has joined; another trainer's student, an unknown id and a malformed one all answer the same 404.</p>
+<p>Only with the student's consent (<code>diet</code> on, and version 3 or later of the text), and only the days from the day the link began. Built field by field: the student's notes never leave. Without consent the answer is <code>{ shared: false }</code>. Only for a student who has joined; another trainer's student, an unknown id and a malformed one all answer the same 404. Every read that serves the diary is audited (<code>student.diary</code>), with nothing of its content.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -5905,7 +5905,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">413</span>
-    <span class="p-desc"><code>too-big</code>: the body is over 1 MB.</span>
+    <span class="p-desc"><code>too-big</code>: the body is over 1 MB. A body over the server's general cap (5 MB) is also a 413, without a <code>code</code>.</span>
   </div>
     </div>
   </div>

@@ -43,6 +43,8 @@ const food = id => ({ id, name: 'Food ' + id, unit: 'g', per100: { kcal: 100, p:
 
 const at = (s, p) => path.join(s.dir, p);
 const bytes = (s, p) => fs.readFileSync(at(s, p), 'utf8');
+// The audit lines of a trainer reading a diary; no file means nothing was audited.
+const reads = s => (fs.existsSync(at(s, 'audit.log')) ? bytes(s, 'audit.log') : '').split('\n').filter(l => l.includes('"student.diary"')).map(l => JSON.parse(l));
 const fileOf = (month, id = 'student01') => `diary/${id}/${month}.json`;
 const get = (s, p, as = 'student01') => s.call(p, { as });
 const send = (s, changes, as = 'student01') => s.call(MINE, { method: 'PUT', body: { changes }, as });
@@ -139,6 +141,7 @@ test('the trainer reads the diary only with consent 3, from the link day, withou
   assert.deepEqual((await read()).body, { shared: false });
   await consent(2);
   assert.deepEqual((await read()).body, { shared: false });
+  assert.deepEqual(reads(s), []);   // nothing was served
   await consent(3);
   const r = await read();
   assert.deepEqual([r.status, r.headers.get('cache-control')], [200, 'no-store']);
@@ -146,6 +149,9 @@ test('the trainer reads the diary only with consent 3, from the link day, withou
   assert.equal(r.body.days['2026-03-10'].meals.breakfast.items[0].name, 'bread');
   const raw = JSON.stringify(r.body);
   assert.ok(!raw.includes('private note') && !raw.includes('Before'), raw);
+  // one line, saying who read whose diary and nothing of what or when in it
+  const [{ id, ts, ...line }, ...more] = reads(s);
+  assert.deepEqual([line, more], [{ ev: 'student.diary', ok: true, uid: 'trainer01', name: 'Coach trainer01', tgt: 'student01', tname: 'student01' }, []]);
   assert.deepEqual((await get(s, theirs('2026-04'), 'trainer01')).body, { shared: true, from: '2026-03-10', days: {}, plans: {} });
 });
 
@@ -171,7 +177,7 @@ test('nobody else gets another student\'s diary', async t => {
   await refuses(theirs('..%2f..'), 'trainer01', 404);
 });
 
-test('a damaged month file is a 500 and is never written over', async t => {
+test('a damaged file is a 500 and is never written over', async t => {
   const users = USERS.map(u => (u.id === 'student01' ? { ...u, consent: { diet: true, text: 3 } } : u));
   for (const bad of ['{"days":', '{"x":1}', 'null']) {
     const s = await startServer(t, { ...ON, users, files: { ...files, [fileOf(MONTH)]: bad } });
@@ -181,6 +187,12 @@ test('a damaged month file is a 500 and is never written over', async t => {
     assert.equal((await send(s, [meal({ date: OLD }), meal(), { kind: 'food', id: 'f1', at: 1, food: food('f1') }])).status, 500, bad);
     assert.equal(bytes(s, fileOf(MONTH)), bad);
     assert.deepEqual(fs.readdirSync(at(s, 'diary/student01')), [`${MONTH}.json`]);
+
+    const f = await startServer(t, { ...ON, files: { ...files, [fileOf('foods')]: bad } });
+    assert.equal((await get(f, MINE)).status, 500, bad);
+    assert.equal((await send(f, [meal(), { kind: 'food', id: 'f1', at: 1, food: food('f1') }])).status, 500, bad);
+    assert.equal(bytes(f, fileOf('foods')), bad);
+    assert.deepEqual(fs.readdirSync(at(f, 'diary/student01')), ['foods.json']);
   }
 });
 
@@ -214,6 +226,7 @@ test('nothing of the diary reaches the audit or the server log', async t => {
   const secret = entry({ items: [item('SECRETFOOD')], note: 'private note' });
   assert.deepEqual(oks(await send(s, [meal({ entry: secret }), meal({ slot: 'lunch', entry: { ...secret, skipped: 'SECRETFOOD' } })])), ['ok', 'bad-meal']);
   assert.equal((await get(s, theirs(MONTH), 'trainer01')).status, 200);
+  assert.equal(reads(s).length, 1);
   assert.equal((await get(s, theirs(MONTH), 'trainer02')).status, 404);   // audited
   assert.equal((await s.call('/api/student/unlink', { method: 'POST', as: 'student01' })).status, 200);
   for (const text of [bytes(s, 'audit.log'), s.log()]) assert.doesNotMatch(text, /SECRETFOOD|private note|Breakfast/);

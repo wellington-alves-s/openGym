@@ -1,6 +1,6 @@
 /* The food diary's routes: what the student writes and reads back, linked to a trainer or not, and what their
  * trainer reads under consent. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on.
- * Health data: nothing of a diary goes to the log or the audit. */
+ * Health data: nothing of a diary goes to the log or the audit, only that a trainer was served one. */
 import { DIARY_LIMITS, checkChange, applyToMonth, applyToFoods, projectDiary } from './diary.js';
 import { readDiaryMonth, writeDiaryMonth, readDiaryFoods, writeDiaryFoods, listDiaryMonths } from './diary-store.js';
 import { sharesOf } from './student-projection.js';
@@ -17,7 +17,7 @@ export function diaryKey(req, pathname) {
   return null;
 }
 
-export function diaryRoutes({ json, readBody, DATA, db, studentSession, rxGuard, linkedDayOf }) {
+export function diaryRoutes({ json, readBody, audit, DATA, db, studentSession, rxGuard, linkedDayOf }) {
   const refuse = (res, code, status = 400) => json(res, status, { error: code.replace(/-/g, ' '), code });
   const sizeOf = o => Buffer.byteLength(JSON.stringify(o));
 
@@ -78,7 +78,9 @@ export function diaryRoutes({ json, readBody, DATA, db, studentSession, rxGuard,
       const g = rxGuard(req, res); if (!g) return;
       if (!sharesOf(db.users.find(u => u.id === g.rec.id)?.consent).diet) return json(res, 200, { shared: false });
       const from = linkedDayOf(g.rec.linkedAt);
-      json(res, 200, { shared: true, from, ...projectDiary(readDiaryMonth(DATA, g.rec.id, req.diaryMonth), from) });
+      const month = projectDiary(readDiaryMonth(DATA, g.rec.id, req.diaryMonth), from);
+      audit(req, 'student.diary', { user: g.trainer, target: g.rec });
+      json(res, 200, { shared: true, from, ...month });
     }
   };
 }

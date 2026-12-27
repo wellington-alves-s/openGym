@@ -5509,6 +5509,7 @@ paths:
         the days from the day the link began. Built field by field: the student's notes never
         leave. Without consent the answer is `{ shared: false }`. Only for a student who has
         joined; another trainer's student, an unknown id and a malformed one all answer the same 404.
+        Every read that serves the diary is audited (`student.diary`), with nothing of its content.
       responses:
         '200':
           description: '`{ shared: false }`, or the shared part of the month.'
@@ -6259,7 +6260,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
         '413':
-          description: '`too-big`: the body is over 1 MB.'
+          description: '`too-big`: the body is over 1 MB. A body over the server''s general cap (5 MB) is also a 413, without a `code`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
