@@ -45,14 +45,17 @@ reconhecer o tipo pelos primeiros bytes, limite de disco) é reaproveitado.
 
 `DATA_DIR/files/<idDoAluno>/`, pastas 0700 e arquivos 0600:
 
-- `index.json`: a lista. Cada item: `id`, `name` (1 a 120, sem caracteres de controle nem barras), `category`
+- `index.json`: a lista. Cada item: `id`, `name` (1 a 120, sem extensão, sem caracteres de controle nem
+  barras), `category`
   (`diet`, `exam`, `planner`, `other`), `by` (`trainer` ou `student`), `trainerId`, `type` (PDF, JPG, PNG ou
   WebP), `size`, `at`.
 - Um arquivo por item, nomeado pelo `id`, nunca pelo nome que a pessoa digitou.
 
 Regras:
 
-- O tipo vem dos primeiros bytes, nunca do nome nem do tipo declarado.
+- O tipo vem dos primeiros bytes, nunca do nome nem do tipo declarado. A extensão na tela, no download e no
+  compartilhamento é sempre a desse tipo.
+- O `id` (e o do aluno) passa pela regra `validId` antes de qualquer caminho ser montado.
 - Até 10 MB por arquivo e 200 MB por aluno, somando os dois lados (MB = 1024 × 1024).
 - Até 300 arquivos por aluno e 60 envios por hora por conta (números meus).
 - O piso de disco livre do servidor é o mesmo das fotos (`MEDIA_MIN_FREE_MB`).
@@ -74,8 +77,9 @@ A configuração dele não muda.
 
 - O nome e a categoria vão no corpo do `POST`, nunca no endereço, que aparece em log do servidor web.
 - O arquivo só aparece na lista depois que os bytes chegam inteiros. Anúncio sem bytes expira em 1 hora.
-- Repetir o `POST` ou o `PUT` depois de uma resposta perdida não duplica. Um `id` que já existe com outro dono
-  ou outro conteúdo é recusado.
+- Repetir depois de uma resposta perdida não duplica. `PUT` num `id` já completo, do mesmo remetente, devolve o
+  item guardado, sem gravar nem notificar de novo. `POST` com um `id` que já existe e outro remetente, nome ou
+  categoria é recusado.
 - A permissão e o limite são conferidos de novo quando o envio termina: o vínculo pode ter acabado no meio.
 - Os bytes vão direto para um arquivo temporário; temporários que sobraram são apagados na partida.
 
@@ -87,12 +91,13 @@ A configuração dele não muda.
 | Enviar | só com personal | sim | não |
 | Excluir | todos | só os que ele enviou | não |
 
-- Excluir vale para os dois: o arquivo some dos dois lados e do disco.
+- Excluir pede confirmação e vale para os dois: o arquivo some dos dois lados e do disco.
 - Acesso negado responde igual a "não encontrado".
 - "Vínculo ativo" é a regra já usada no resto do app (`canAccessStudent`).
 - Aluno marcado como inativo ou com bloqueio de cobrança continua com os arquivos normalmente: o bloqueio
   congela só a ficha (minha decisão).
-- Não há chave de consentimento nova: enviar é o ato de compartilhar, e a tela de envio diz quem vai ver.
+- Não há chave de consentimento nova: enviar é o ato de compartilhar, e a tela de envio diz quem vai ver. A
+  chave "Dieta" que o aluno já tem não vale para arquivos, nem para a categoria plano alimentar.
 
 ## 9. Telas
 
@@ -110,12 +115,13 @@ Arquivos                          [ + Adicionar ]
   um botão na página "Meu personal". Sem personal, o botão de adicionar não aparece.
 - **Personal:** um cartão "Arquivos" no Resumo da página do aluno ativo, que abre `/students/:sid/files`. Não
   vira uma quinta aba.
-- **Adicionar:** escolher o arquivo, a categoria e o nome (já preenchido com o nome do arquivo), com progresso.
+- **Adicionar:** escolher o arquivo, a categoria e o nome (já preenchido com o nome do arquivo, sem a
+  extensão), com progresso.
 - **Fotos** são recodificadas no aparelho antes de subir, o que remove a localização, com até 2400 px no lado
   maior para um exame fotografado continuar legível. PDF vai como está.
-- **Abrir:** na web, imagem abre dentro do app e PDF é baixado. No app do celular, abre a folha de
-  compartilhamento do sistema, onde a pessoa escolhe o leitor. A cópia temporária é apagada na próxima abertura
-  e ao sair da conta.
+- **Abrir:** imagem abre dentro do app, na web e no celular, com um botão para baixar. PDF é baixado na web; no
+  app do celular abre a folha de compartilhamento do sistema, onde a pessoa escolhe o leitor. O botão de baixar
+  da imagem, no celular, usa a mesma folha. A cópia temporária é apagada na próxima abertura e ao sair da conta.
 - A lista fica só na memória, fora do estado sincronizado e do `localStorage`.
 - Sem internet a tela avisa e oferece tentar de novo.
 
@@ -135,12 +141,14 @@ a mesma do resto do app (Web Push), então **não chega nos apps de celular**, s
 - O backup de `data/` passa a incluir exames, sem cifragem: quem tem acesso ao PC do servidor consegue lê-los.
   Vai para o guia de hospedagem.
 - A exportação do app não inclui estes arquivos; o aluno os baixa pela tela.
+- O limite `MEDIA_UPLOAD_MAX` do servidor web passa a valer também para estes envios: o guia diz para mantê-lo
+  em 10 MB ou mais.
 
 ## 12. Limites conhecidos
 
 - Aluno sem vínculo não envia nem recebe.
 - Sem aviso nos apps de celular (seção 10).
-- No celular não há visualizador dentro do app; é a folha de compartilhamento.
+- No celular não há leitor de PDF dentro do app; é a folha de compartilhamento.
 - PDF não é examinado além dos primeiros bytes: é um arquivo de terceiro, aberto por fora do app.
 
 ## 13. Restrições
@@ -156,6 +164,8 @@ a mesma do resto do app (Web Push), então **não chega nos apps de celular**, s
 - Vínculo encerrado durante o envio: nada é gravado.
 - Excluir o personal mantém os arquivos; excluir o aluno apaga.
 - Tipo falso (nome `.pdf`, conteúdo outro) recusado; acima de 10 MB, de 200 MB e de 300 itens recusados.
+- `id` hostil (`..`, barras, vazio, longo demais) recusado sem tocar o disco.
+- A extensão mostrada e baixada segue o tipo detectado, mesmo que o nome diga outra coisa.
 - Repetir `POST` e `PUT` não duplica; anúncio sem bytes não aparece e expira.
 - Índice estragado não é sobrescrito.
 - Notificação e registro de atividade sem o nome do arquivo.
