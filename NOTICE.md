@@ -85,6 +85,15 @@ language-model assistance. They are not copied from a separate Portuguese
 dataset. Their review status and translation policy are documented alongside
 the source files.
 
+## Food composition table (TACO)
+
+The food values in `frontend/src/lib/taco-data.js` come from **TACO, Tabela Brasileira de
+Composição de Alimentos, 4ª edição**, published by NEPA/UNICAMP (Núcleo de Estudos e Pesquisas em
+Alimentação, Universidade Estadual de Campinas). The publication states: "É permitida a reprodução
+parcial ou total desta obra, desde que citada a fonte." openGym ships 593 of its 597 foods with
+kcal, protein, carbohydrate, fat and fibre per 100 g; the four whose values are still under
+analysis are left out. These values are not covered by openGym's AGPL licence.
+
 ## Gym check-in QR codes
 
 The gym check-in feature (a saved membership code shown as a QR code on the phone, added by
