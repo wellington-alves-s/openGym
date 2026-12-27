@@ -213,7 +213,7 @@ impressão, no celular pela folha do sistema.
 
 ## 12. Limites conhecidos
 
-- Leite e outros quatro itens sem análise precisam ser cadastrados pelo rótulo.
+- Quatro itens sem análise, dois deles leites, precisam ser cadastrados pelo rótulo.
 - Editar um alimento não atualiza os planos já montados: é preciso adicioná-lo de novo.
 - Não há como retirar um plano publicado, só publicar outro.
 - O app não avisa o aluno por push de que há plano novo.
