@@ -87,6 +87,7 @@ const CoachChat = lazyView(() => import('./views/CoachChat.jsx'))
 const Body = lazyView(() => import('./views/Body.jsx'))
 const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
 const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
+const Files = lazyView(() => import('./views/Files.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -394,6 +395,7 @@ function Shell() {
       <Route path="/body" element={<Body />} />
       {isStudent(user) && user.trainer && <Route path="/invoices" element={<Invoices />} />}
       <Route path="/invoices/:code" element={<InvoiceRoute />} />
+      {isStudent(user) && <Route path="/files" element={<Files />} />}
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />

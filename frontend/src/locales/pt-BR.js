@@ -2420,6 +2420,19 @@ export const PT_BR_OVERRIDES = {
   'Sent a file': 'Enviou um arquivo',
   'Deleted a file': 'Excluiu um arquivo',
   'Downloaded a file': 'Baixou um arquivo',
+  'Files': 'Arquivos',
+  'Add file': 'Adicionar arquivo',
+  'No files yet': 'Nenhum arquivo ainda',
+  'From your trainer': 'Do seu personal',
+  'From your student': 'Do seu aluno',
+  'Sent by you': 'Enviado por você',
+  'Choose file': 'Escolher arquivo',
+  'File name': 'Nome do arquivo',
+  'Download': 'Baixar',
+  'Your trainer will see this file.': 'Seu personal vai ver este arquivo.',
+  'Your student will see this file.': 'Seu aluno vai ver este arquivo.',
+  'Delete this file?': 'Excluir este arquivo?',
+  'It is deleted for good, for both sides.': 'Ele é apagado de vez, para os dois lados.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

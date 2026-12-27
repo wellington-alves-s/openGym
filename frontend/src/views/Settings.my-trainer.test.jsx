@@ -90,3 +90,23 @@ describe('the My trainer row', () => {
     expect(host.textContent).toContain('the my trainer screen')
   })
 })
+
+describe('the Files row', () => {
+  it('is there for a student with and without a trainer, and opens the files', () => {
+    for (const user of [{ id: 'u1', name: 'Ana', role: 'student' }, { id: 'u1', name: 'Ana', role: 'student', trainer: { name: 'Rui' } }]) {
+      mocks.user = user
+      mocks.navs = []
+      mount()
+      act(() => rowTitled('Files').click())
+      expect(mocks.navs).toEqual([['/files', { state: { from: '/settings' } }]])
+    }
+  })
+
+  it('is not there for a trainer, a user with no role, or a guest', () => {
+    for (const user of [{ id: 'u2', name: 'Rui', role: 'trainer', trainerStatus: 'approved' }, { id: 'u3', name: 'Dana' }, null]) {
+      mocks.user = user
+      mount()
+      expect(rowTitled('Files'), JSON.stringify(user)).toBeUndefined()
+    }
+  })
+})

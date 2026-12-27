@@ -57,7 +57,7 @@ import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
 import MyTrainer from './MyTrainer.jsx'
 import TrainerWhatsapp from '../components/TrainerWhatsapp.jsx'
-import { isApprovedTrainer } from '../lib/roles.js'
+import { isApprovedTrainer, isStudent } from '../lib/roles.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
 import { csvExportSheet } from '../components/CsvExportSheet.jsx'
 import GymReminderPage, { GymEditPage } from './GymReminder.jsx'
@@ -1147,6 +1147,10 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         </button>
       </Section>
       {isApprovedTrainer(user) && <TrainerWhatsapp />}
+      {/* Not a settings page: with a trainer or without, the files have their own screen. */}
+      {isStudent(user) && <Section>
+        <Row icon="folder" iconTint="var(--blue)" title={t('Files')} accessory="chevron" onClick={() => nav('/files', { state: { from: '/settings' } })} className="sp-root-row" />
+      </Section>}
       {ROOT_GROUPS.map(g => g.filter(id => pageVisible(id, ctx))).filter(g => g.length).map(g => (
         <Section key={g[0]}>
           {g.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}

@@ -185,6 +185,12 @@ describe('MyTrainer', () => {
     expect(mocks.nav).toHaveBeenCalledWith('/invoices', { state: { from: '/settings/my-trainer' } })
   })
 
+  it('opens the files, saying where it came from', async () => {
+    const host = await open()
+    tap(button(host, 'Files'))
+    expect(mocks.nav).toHaveBeenCalledWith('/files', { state: { from: '/settings/my-trainer' } })
+  })
+
   it('shows workouts as always on, not as a switch', async () => {
     const host = await open()
     expect(host.textContent).toContain('Workouts')
