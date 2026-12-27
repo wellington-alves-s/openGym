@@ -6,12 +6,19 @@ const PREFIX = 'gym_diet_v1:'
 const EVENT = 'gym-diet'
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v)
+const isText = v => typeof v === 'string'
+const isTextOrNull = v => v === null || isText(v)
+// Everything the screen and the PDF render or add up, as api/diet.js checkPlan requires it: a bad
+// copy would stay until the next version, since the sync only compares `v`.
 const okItem = it => isObj(it) && (it.food === undefined
-  ? typeof it.text === 'string'
-  : typeof it.name === 'string' && isObj(it.per100) && Number.isFinite(it.amount) && (it.measure === undefined || (typeof it.measure?.name === 'string' && Number.isFinite(it.measure.count))))
-const okMeal = m => isObj(m) && Array.isArray(m.items) && m.items.every(it => okItem(it) && Array.isArray(it.subs) && it.subs.every(okItem))
-const okMenu = m => isObj(m) && typeof m.id === 'string' && typeof m.name === 'string' && Array.isArray(m.meals) && m.meals.every(okMeal)
-const okRecord = r => Number.isFinite(r?.v) && Array.isArray(r.plan?.menus) && r.plan.menus.length > 0 && r.plan.menus.every(okMenu)
+  ? isText(it.text) && ['kcal', 'p', 'c', 'f'].every(k => it[k] === undefined || Number.isFinite(it[k]))
+  : isText(it.name) && isText(it.unit) && ['kcal', 'p', 'c', 'f', 'fib'].every(k => Number.isFinite(it.per100?.[k])) && Number.isFinite(it.amount)
+    && (it.measure === undefined || (isText(it.measure?.name) && Number.isFinite(it.measure.count))))
+const okMeal = m => isObj(m) && isText(m.name) && isTextOrNull(m.time) && isText(m.note) && Array.isArray(m.items)
+  && m.items.every(it => okItem(it) && Array.isArray(it.subs) && it.subs.every(okItem))
+const okMenu = m => isObj(m) && isText(m.id) && isText(m.name) && Array.isArray(m.meals) && m.meals.every(okMeal)
+const okPlan = p => isObj(p) && isTextOrNull(p.until) && isText(p.note) && Array.isArray(p.menus) && p.menus.length > 0 && p.menus.every(okMenu)
+const okRecord = r => Number.isFinite(r?.v) && okPlan(r.plan)
 
 // The server leaves `subs` out of an item that has none (lib/diet.js); the copy kept here always has it.
 const withSubs = plan => ({

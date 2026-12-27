@@ -27,6 +27,20 @@ describe('diet cache', () => {
     expect(readDietCache('u1')).toBeNull()
   })
 
+  it('keeps everything a published plan may hold', () => {
+    const full = plan()
+    full.until = '2027-01-31'
+    full.note = 'Water'
+    const meal = full.menus[0].meals[0]
+    meal.time = null
+    meal.items = [
+      { ...foodItem({ ...rice, unit: 'ml' }, { measure: { name: 'cup', grams: 200, count: 0.5 } }), subs: [textItem('Juice', { kcal: 90 })] },
+      textItem('Coffee', { kcal: 2, p: 0, c: 0, f: 0 }),
+    ]
+    writeDietCache('u1', rec({ plan: full }))
+    expect(readDietCache('u1').plan).toEqual({ ...full, menus: [{ ...full.menus[0], meals: [{ ...meal, items: [meal.items[0], { ...meal.items[1], subs: [] }] }] }] })
+  })
+
   it('returns the same object until the stored value changes', () => {
     writeDietCache('u1', rec())
     const first = readDietCache('u1')
@@ -37,15 +51,30 @@ describe('diet cache', () => {
   })
 
   it('reads anything off shape as no plan', () => {
-    const good = () => JSON.parse(JSON.stringify(rec()))
+    // the stored form, with its `subs`: each case below then has one thing wrong
+    writeDietCache('u1', rec())
+    const stored = localStorage.getItem('gym_diet_v1:u1')
+    expect(readDietCache('u1')).not.toBeNull()
+    const good = () => JSON.parse(stored)
     const broken = [
       '{nope', 'null', '[]',
       { ...good(), v: '2' }, { ...good(), v: null }, { ...good(), plan: undefined },
-      { ...good(), plan: { menus: 'x' } }, { ...good(), plan: { menus: [] } }, { ...good(), plan: { menus: [null] } },
-      { ...good(), plan: { menus: [{ id: 'a', name: 'A' }] } },
-      { ...good(), plan: { menus: [{ id: 'a', meals: [] }] } },
-      { ...good(), plan: { menus: [{ id: 'a', name: 'A', meals: [{ id: 'm', name: 'M' }] }] } },
     ]
+    const edited = edit => { const r = good(); edit(r.plan); return r }
+    broken.push(
+      edited(p => { p.menus = 'x' }),
+      edited(p => { p.menus = [] }),
+      edited(p => { p.menus = [null] }),
+      edited(p => { delete p.menus[0].meals }),
+      edited(p => { delete p.menus[0].name }),
+      edited(p => { delete p.menus[0].meals[0].items }),
+      edited(p => { p.note = {} }),
+      edited(p => { delete p.note }),
+      edited(p => { p.until = 5 }),
+      edited(p => { p.menus[0].meals[0].name = { x: 1 } }),
+      edited(p => { p.menus[0].meals[0].time = 7 }),
+      edited(p => { p.menus[0].meals[0].note = {} }),
+    )
     const item = edit => { const r = good(); edit(r.plan.menus[0].meals[0].items); return r }
     broken.push(
       item(items => items.push(null)),
@@ -55,6 +84,12 @@ describe('diet cache', () => {
       item(items => { items[0].subs = 'x' }),
       item(items => { items[0].subs = [{ food: 't2', name: 'Feijão', amount: 1 }] }),
       item(items => { items[1].text = 5 }),
+      item(items => { items[1].kcal = '10' }),
+      item(items => { delete items[0].unit }),
+      item(items => { items[0].per100 = {} }),
+      item(items => { delete items[0].per100.fib }),
+      item(items => { items[0].per100.kcal = '100' }),
+      item(items => { items[0].subs = [{ ...items[0], subs: undefined, per100: {} }] }),
     )
     for (const x of broken) {
       put(x)
