@@ -843,7 +843,7 @@ set in `.env`:
 | `MEDIA_GC_GRACE_DAYS` | `14` | how long a file nobody uses any more is kept |
 | `MEDIA_UPLOADS_PER_HOUR` | `600` | uploads per profile per hour; at most two run at once |
 | `MEDIA_MIN_FREE_MB` | `512` | uploads are refused while the disk under `./data` has less free; `0` = no floor |
-| `MEDIA_UPLOAD_MAX` | `48m` | the web container's body limit on `/api/media/` (nginx syntax); keep it above `MEDIA_VIDEO_MAX_MB` |
+| `MEDIA_UPLOAD_MAX` | `48m` | the web container's body limit on `/api/media/` (nginx syntax); keep it above `MEDIA_VIDEO_MAX_MB`, and at 10 MB or more with [trainer mode](#trainer-mode-optional), whose files between trainer and student pass through it too |
 
 Every MB here is 1024 × 1024 bytes. The API reads the `MEDIA_*` caps; the app gets them from
 `/api/config` and refuses a file the server would refuse before uploading it.
@@ -888,7 +888,10 @@ tar czf opengym-backup-$(date +%F).tar.gz data/
 
 That archive contains all profiles, passkeys and workout history — and, if the activity log is
 on, `audit.log` with everyone's sign-in times. With [trainer mode](#trainer-mode-optional) it also
-holds financial records: trainers' Pix keys, every invoice and the trainers' cash books. Worth knowing before you ship the
+holds financial records: trainers' Pix keys, every invoice and the trainers' cash books. And
+`data/files/` holds the PDFs and photos students and trainers exchanged, medical exams included,
+unencrypted: whoever can read the folder or the archive can read them. No device keeps a copy to
+upload again, so never leave that folder out. Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 

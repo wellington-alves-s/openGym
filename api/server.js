@@ -19,6 +19,8 @@ import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
 import { billingKey } from './billing-routes.js';
 import { cashbookKey } from './cashbook-routes.js';
+import { createFileStore } from './files.js';
+import { fileKey, fileRoutes } from './file-routes.js';
 import { createBilling } from './billing-engine.js';
 import { isApprovedTrainer, isStudent, purgeStalePendingTrainers } from './trainer-access.js';
 import { removeTrainerDir, removeNotesEverywhere, readStudent } from './trainer-store.js';
@@ -1496,6 +1498,8 @@ function removeAccount(u) {
   try { coachConfig.clearProfileAuth(u.id); } catch { /* nothing stored */ }
   // Their photos and videos — the one place a profile's folder under uploads/ is removed.
   try { MEDIA.removeUser(u.id); } catch (e) { console.error('media: could not remove uploads of', u.id, e.message); }
+  // And what they exchanged with a trainer, whatever the mode is now. A trainer has no folder: their students keep the files.
+  try { FILES.removeStudent(u.id); } catch (e) { console.error('files: could not remove the files of', u.id, e.message); }
   saveDb();
 }
 
@@ -2065,6 +2069,11 @@ const MEDIA_ON = MEDIA_LIMITS.enabled;
 const MEDIA = createMediaStore({ dir: path.join(DATA, 'uploads'), limits: MEDIA_LIMITS, readState });
 // Leftovers of uploads the previous process was receiving when it stopped.
 try { MEDIA.cleanTmp(); } catch (e) { console.error('media: boot cleanup failed', e.message); }
+// The files a trainer and a student exchange (files.js). Its routes need TRAINER_MODE, the store does
+// not: deleting an account removes its files whatever the mode is now.
+const FILES = createFileStore({ dir: path.join(DATA, 'files'), minFreeMB: MEDIA_LIMITS.minFreeMB });
+try { FILES.cleanTmp(); } catch (e) { console.error('files: boot cleanup failed', e.message); }
+const FILE_UPLOADS = createWindow({ max: 60, windowMs: 3600000 });
 // Per profile, not per address: every upload is signed in, and behind a proxy one address can be
 // a whole household. The hourly budget is generous (an import of a backup re-uploads everything
 // at once); the two-in-flight cap in media.js is what keeps one phone from holding many sockets.
@@ -2075,7 +2084,7 @@ const MEDIA_SWEEPS = createWindow({ max: 10, windowMs: 3600000 });
 // window writes one audit line per window, not one per request.
 const mediaThrottleNoted = new Map();
 setInterval(() => {
-  MEDIA_BURST.sweep(); MEDIA_SWEEPS.sweep();
+  MEDIA_BURST.sweep(); MEDIA_SWEEPS.sweep(); FILE_UPLOADS.sweep();
   for (const [k, until] of mediaThrottleNoted) if (until < Date.now()) mediaThrottleNoted.delete(k);
 }, 600000).unref();
 // Every one of these makes the server send pushes, one per subscription of the account. A
@@ -3018,6 +3027,11 @@ const routes = {
     requireAdmin, requireOwner, isAdmin, removeAccount,
     readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null), billing
   }) : {}),
+  // Files between a trainer and a student, whatever MEDIA_UPLOADS says.
+  ...(TRAINER_MODE ? fileRoutes({
+    json, readBody, readSession, db, audit, files: FILES, sendFile: sendMediaFile, sendPush,
+    langOf: id => readStateCached(id)?.lang, budget: FILE_UPLOADS
+  }) : {}),
 
   /* ---------- photos & videos ---------- */
   // Absent, not refusing, when MEDIA_UPLOADS=0: a 404 is what a server from before the feature
@@ -3132,7 +3146,7 @@ const server = http.createServer(async (req, res) => {
   // above stays a plain lookup, and so csrfOk and the catch-all see one name for every file.
   const mm = /^\/api\/media\/([0-9a-f]{64})$/.exec(url.pathname);
   if (mm) { key = req.method + ' /api/media/{hash}'; req.mediaHash = mm[1]; }
-  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || key;
+  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || fileKey(req, url.pathname) || key;
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (!csrfOk(req, key)) {

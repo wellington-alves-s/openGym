@@ -55,7 +55,7 @@ test('hostile ids and bad names touch no disk', t => {
     assert.throws(() => store.announce(id, meta(A)), refused('bad-id'), id);
     assert.equal(store.get(id, A), null);
   }
-  for (const name of ['', '  ', 'a/b', 'a\\b', 'a\nb', 'x'.repeat(121)]) assert.throws(() => store.announce(STU, meta(A, { name })), refused('bad-name'), JSON.stringify(name));
+  for (const name of ['', '  ', 'a/b', 'a\\b', 'a\nb', 'x'.repeat(121), 'a\ud800', '\udc00b', 'a\u202egpj', '\u202ab', 'a\u2066b', 'a\u2069']) assert.throws(() => store.announce(STU, meta(A, { name })), refused('bad-name'), JSON.stringify(name));
   assert.throws(() => store.announce(STU, meta(A, { category: 'food' })), refused('bad-category'));
   assert.deepEqual(fs.readdirSync(dir), []);
 });
@@ -139,4 +139,55 @@ test('a third upload for a student at once is busy, and both slots come back', a
   finish(three); finish(four);
   await Promise.all(again);
   assert.equal(store.list(STU).length, 3);
+});
+
+test('accents, emoji and right-to-left letters are fine in a name', t => {
+  const { store } = open(t);
+  for (const [i, name] of ['Avaliação', 'Dieta 💪', 'בדיקה'].entries()) {
+    assert.equal(store.announce(STU, meta('file0000001' + i, { name })).entry.name, name);
+  }
+});
+
+// An upload with no declared length, held open: `during` runs once it is under way, then the bytes end.
+async function midUpload(store, id, during) {
+  const r = Object.assign(new Readable({ read() {} }), { headers: {} });
+  const done = store.receive(STU, id, r, { still: () => true });
+  r.push(PDF.subarray(0, 5));
+  await new Promise(resolve => setImmediate(resolve));
+  await during();
+  r.push(PDF.subarray(5));
+  r.push(null);
+  return done;
+}
+
+test('an id announced again by another sender mid-upload does not get the first one\'s bytes', async t => {
+  for (const over of [{ by: 'student' }, { trainerId: 'coachBBB' }]) {
+    const { dir, store } = open(t);
+    store.announce(STU, meta(A));
+    await assert.rejects(midUpload(store, A, () => {
+      store.remove(STU, A);
+      store.announce(STU, meta(A, over));
+    }), refused('not-found'));
+    assert.deepEqual([store.get(STU, A).by, store.get(STU, A).trainerId, store.get(STU, A).type], [over.by || 'trainer', over.trainerId || 'coachAAA', undefined]);
+    assert.equal(fs.existsSync(store.pathOf(STU, A)), false);
+    assert.deepEqual(tmpLeft(dir), []);
+  }
+});
+
+test('the space left is judged again when the bytes are in', async t => {
+  const { dir, store } = open(t, { limits: { ...LIMITS, totalBytes: PDF.length + 5 } });
+  store.announce(STU, meta(A)); store.announce(STU, meta(B));
+  await assert.rejects(midUpload(store, A, () => store.receive(STU, B, req(PDF), { still: () => true })), refused('files-quota'));
+  assert.deepEqual(store.list(STU).map(f => f.id), [B]);
+  assert.equal(fs.existsSync(store.pathOf(STU, A)), false);
+  assert.deepEqual(tmpLeft(dir), []);
+});
+
+test('a file removed while its bytes arrive stays removed', async t => {
+  const { dir, store } = open(t);
+  store.announce(STU, meta(A));
+  await assert.rejects(midUpload(store, A, () => store.remove(STU, A)), refused('not-found'));
+  assert.deepEqual(store.list(STU), []);
+  assert.equal(fs.existsSync(store.pathOf(STU, A)), false);
+  assert.deepEqual(tmpLeft(dir), []);
 });

@@ -29,7 +29,8 @@ export function sniffFile(head) {
 const refusal = (status, code, error) => new MediaError(status, code, error ? { error } : {});
 const notFound = () => refusal(404, 'not-found', 'no such file');
 const overQuota = () => refusal(413, 'files-quota', 'there is no space left for files');
-const goodName = n => typeof n === 'string' && n.trim() !== '' && [...n].length <= 120 && !/[\p{Cc}/\\]/u.test(n);
+// Lone surrogates do not survive UTF-8, and a bidi control can make a name read as another one.
+const goodName = n => typeof n === 'string' && n.trim() !== '' && [...n].length <= 120 && !/[\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069/\\]/u.test(n);
 const bytesOf = files => files.reduce((sum, f) => sum + (f.type ? f.size : 0), 0);
 function ensureDir(p) {
   fs.mkdirSync(p, { recursive: true, mode: 0o700 });
@@ -111,7 +112,8 @@ export function createFileStore({ dir, limits = LIMITS, now = Date.now, minFreeM
       if (!still()) throw notFound();
       const files = read(studentId);
       const entry = files.find(f => f.id === id);
-      if (!entry) throw notFound();
+      // Removed meanwhile, or removed and announced again by someone else: not the entry these bytes are for.
+      if (!entry || entry.by !== announced.by || entry.trainerId !== announced.trainerId) throw notFound();
       if (entry.type) return { entry, existed: true };
       if (bytesOf(files) + got.size > limits.totalBytes) throw overQuota();
       syncFile(tmp);

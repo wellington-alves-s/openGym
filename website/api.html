@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>132 endpoints</span>
+    <span>137 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -4200,6 +4200,259 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-listStudentFiles">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/media/files/{student}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">List the files a trainer and a student exchanged</span>
+  </summary>
+  <div class="ep-body">
+<p>The student sees every file of theirs, with or without a trainer. A trainer with an active link sees only the files exchanged with them, and <code>bytes</code> and <code>count</code> add up those alone. A file is listed once its bytes are in.</p>
+<p>These routes do not depend on <code>MEDIA_UPLOADS</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">student <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student's account id. A student uses their own, a trainer the id of one of their linked students.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The files, and the space they take.<span class="r-sig">{ files: <a href="#schema-StudentFile">StudentFile</a>[], bytes: integer, count: integer }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such file or student for this caller: not the student and not their linked trainer, a file that is not there, or one the caller may not reach. One answer for all of them.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-announceStudentFile">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/media/files/{student}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Announce a file about to be sent</span>
+  </summary>
+  <div class="ep-body">
+<p>The first of two steps: the name and the category go here, never in an address, and <code>PUT /api/media/files/{student}/{id}</code> then sends the bytes. Sending the same announcement again answers the same 200. Without its bytes it expires after an hour. A student needs a trainer to send to. Up to 300 files per student.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">student <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student's account id. A student uses their own, a trainer the id of one of their linked students.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Made by the app: 8 to 40 of <code>A-Z a-z 0-9 _ -</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 120 chars)</span></span>
+    <span class="p-desc">Without an extension. No slashes, control characters or bidirectional controls.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">category<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;diet&quot; | &quot;exam&quot; | &quot;planner&quot; | &quot;other&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<pre><code>{
+  &quot;id&quot;: &quot;k3v9x2m1q8&quot;,
+  &quot;name&quot;: &quot;Blood test&quot;,
+  &quot;category&quot;: &quot;exam&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Announced. <code>type</code> and <code>size</code> are absent until the bytes are in.<span class="r-sig">{ file: <a href="#schema-StudentFile">StudentFile</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-id</code>, <code>bad-name</code>, <code>bad-category</code>, <code>too-many-files</code>, or <code>not-linked</code>: a student with no trainer.<span class="r-sig"><code>{&quot;error&quot;:&quot;there is no trainer to send files to&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such file or student for this caller: not the student and not their linked trainer, a file that is not there, or one the caller may not reach. One answer for all of them.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>file-taken</code>: the id exists with another sender, name or category.<span class="r-sig"><code>{&quot;error&quot;:&quot;that id is already in use&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-downloadStudentFile">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/media/files/{student}/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Download a file</span>
+  </summary>
+  <div class="ep-body">
+<p>The bytes, always as an attachment named by the id and the detected type, never by the name a person gave it. <code>Cache-Control: no-store</code> and the same protective headers as <code>GET /api/media/{hash}</code>. A trainer's download is audited, without the name.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">student <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student's account id, as in <code>GET /api/media/files/{student}</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The file id.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The file.<span class="r-sig">sets <code>Content-Disposition</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such file or student for this caller: not the student and not their linked trainer, a file that is not there, or one the caller may not reach. One answer for all of them.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-sendStudentFile">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/media/files/{student}/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Send the bytes of an announced file</span>
+  </summary>
+  <div class="ep-body">
+<p>The raw file, by the same sender who announced it. PDF, JPEG, PNG or WebP, decided by the first bytes, whatever type is declared. Up to 10 MB a file and 200 MB per student, both sides together (MB = 1024 × 1024). Repeating it for a complete file stores and notifies nothing. The link and the space are checked again once the bytes are in. The other side gets one push notice, without the file's name.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">student <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student's account id, as in <code>GET /api/media/files/{student}</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The file id.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The file was already complete.<span class="r-sig">{ file: <a href="#schema-StudentFile">StudentFile</a>, existed: true }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s2">201</span>
+    <span class="p-desc">Stored.<span class="r-sig">{ file: <a href="#schema-StudentFile">StudentFile</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>not-linked</code>: a student with no trainer.<span class="r-sig"><code>{&quot;error&quot;:&quot;there is no trainer to send files to&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No access to this student, or no announcement of this id by the caller (never made, expired or someone else's). <code>not-found</code>: the link or the announcement ended while the bytes were arriving.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">408</span>
+    <span class="p-desc">No bytes arrived for 60 seconds (<code>timeout</code>). The connection is closed.<span class="r-sig"><code>{&quot;error&quot;:&quot;the upload stalled&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">413</span>
+    <span class="p-desc"><code>media-too-large</code>: over 10 MB (<code>maxMB</code>). <code>files-quota</code>: the student's 200 MB are used up.<span class="r-sig"><code>{&quot;error&quot;:&quot;that file is too large&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;there is no space left for files&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">415</span>
+    <span class="p-desc"><code>media-type</code>: the bytes are not a PDF, JPEG, PNG or WebP.<span class="r-sig"><code>{&quot;error&quot;:&quot;that file type is not accepted&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>locked</code>: more than 60 uploads this hour by this account. <code>busy</code>: two uploads for this student are already in flight.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many uploads, try again later&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;too many uploads at once, try again in a moment&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">507</span>
+    <span class="p-desc">The server's disk has less than <code>MEDIA_MIN_FREE_MB</code> free (<code>storage-full</code>).<span class="r-sig"><code>{&quot;error&quot;:&quot;the server is running out of disk space&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-deleteStudentFile">
+  <summary>
+    <span class="m delete">DELETE</span>
+    <span class="ep-path"><code>/api/media/files/{student}/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Delete a file</span>
+  </summary>
+  <div class="ep-body">
+<p>For both sides and from the disk. The student deletes any file of theirs, a trainer only the ones they sent (404 for the rest). An id that is already gone answers the same 200.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">student <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The student's account id, as in <code>GET /api/media/files/{student}</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The file id.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Gone.<span class="r-sig">{ ok: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such file or student for this caller: not the student and not their linked trainer, a file that is not there, or one the caller may not reach. One answer for all of them.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-trainerModelsList">
   <summary>
     <span class="m get">GET</span>
@@ -6412,6 +6665,54 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
        is <b>representative, not enforced</b>: the server stores it opaquely and the app
        grows it over time.</p>
     <div class="eps">
+
+<details class="ep sch" id="schema-StudentFile">
+  <summary>
+    <span class="sch-name"><code>StudentFile</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A file exchanged between a trainer and a student.</span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Without an extension; the one to show is <code>type</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">category</span>
+    <span class="p-type">&quot;diet&quot; | &quot;exam&quot; | &quot;planner&quot; | &quot;other&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">by</span>
+    <span class="p-type">&quot;trainer&quot; | &quot;student&quot;</span>
+    <span class="p-desc">The side that sent it.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">type</span>
+    <span class="p-type">&quot;pdf&quot; | &quot;jpg&quot; | &quot;png&quot; | &quot;webp&quot;</span>
+    <span class="p-desc">Detected from the bytes.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">size</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Bytes.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">at</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">When the bytes were in</span>
+  </div>
+</div>
+  </div>
+</details>
 
 <details class="ep sch" id="schema-Error">
   <summary>

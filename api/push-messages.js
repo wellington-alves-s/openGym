@@ -14,6 +14,10 @@ const COPY = {
       due: ['Invoice due today', 'Open openGym to pay with Pix.'],
       reported: ['Payment to confirm', '{0} says they paid.'],
     },
+    file: {
+      trainer: ['New file', 'Your trainer sent you a file.'],
+      student: ['New file', 'New file from {0}.'],
+    },
   },
   'pt-BR': {
     restTitle: 'Descanso terminado 💪',
@@ -26,6 +30,10 @@ const COPY = {
       new: ['Nova fatura', 'Seu personal enviou uma fatura.'],
       due: ['Fatura vence hoje', 'Abra o openGym para pagar com Pix.'],
       reported: ['Pagamento a confirmar', '{0} disse que pagou.'],
+    },
+    file: {
+      trainer: ['Novo arquivo', 'Seu personal enviou um arquivo.'],
+      student: ['Novo arquivo', 'Novo arquivo de {0}.'],
     },
   },
 };
@@ -77,6 +85,16 @@ export function dayReminderPush(lang, routine) {
 export function invoicePush(lang, kind, invoiceId, name = '') {
   const [title, body] = copyFor(lang).invoice[kind];
   return { title, body: body.replace('{0}', () => name), tag: `invoice-${kind}-${invoiceId}` };
+}
+
+// A file exchanged between trainer and student (file-routes.js). `from` is the side that sent it, `name` the
+// student's. Never the file's name: this is shown on a lock screen. European Portuguese reads pt-BR here.
+export function filePush(lang, from, studentId, name = '') {
+  const [title, body] = copyFor(lang === 'pt' ? 'pt-BR' : lang).file[from];
+  return {
+    title, body: body.replace('{0}', () => name), tag: `file-${studentId}`,
+    open: from === 'trainer' ? '#/files' : `#/students/${studentId}/files`,
+  };
 }
 
 // The missed-workout nudge (nudge.js). Its copy is translated in the frontend packs and generated

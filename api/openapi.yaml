@@ -4898,6 +4898,221 @@ paths:
         '403': { $ref: '#/components/responses/TrainerPending' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/media/files/{student}:
+    parameters:
+      - name: student
+        in: path
+        required: true
+        description: The student's account id. A student uses their own, a trainer the id of one of their linked students.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: listStudentFiles
+      summary: List the files a trainer and a student exchanged
+      description: |
+        The student sees every file of theirs, with or without a trainer. A trainer with an
+        active link sees only the files exchanged with them, and `bytes` and `count` add up
+        those alone. A file is listed once its bytes are in.
+
+        These routes do not depend on `MEDIA_UPLOADS`.
+      responses:
+        '200':
+          description: The files, and the space they take.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files: { type: array, items: { $ref: '#/components/schemas/StudentFile' } }
+                  bytes: { type: integer }
+                  count: { type: integer }
+              example: { files: [{ id: "k3v9x2m1q8", name: "Blood test", category: exam, by: student, type: pdf, size: 348160, at: 1798300000000 }], bytes: 348160, count: 1 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/FileHidden' }
+    post:
+      tags: [trainer]
+      operationId: announceStudentFile
+      summary: Announce a file about to be sent
+      description: |
+        The first of two steps: the name and the category go here, never in an address, and
+        `PUT /api/media/files/{student}/{id}` then sends the bytes. Sending the same
+        announcement again answers the same 200. Without its bytes it expires after an hour.
+        A student needs a trainer to send to. Up to 300 files per student.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name, category]
+              properties:
+                id: { type: string, description: 'Made by the app: 8 to 40 of `A-Z a-z 0-9 _ -`.' }
+                name: { type: string, minLength: 1, maxLength: 120, description: 'Without an extension. No slashes, control characters or bidirectional controls.' }
+                category: { type: string, enum: [diet, exam, planner, other] }
+            example: { id: "k3v9x2m1q8", name: "Blood test", category: exam }
+      responses:
+        '200':
+          description: Announced. `type` and `size` are absent until the bytes are in.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file: { $ref: '#/components/schemas/StudentFile' }
+        '400':
+          description: '`bad-id`, `bad-name`, `bad-category`, `too-many-files`, or `not-linked`: a student with no trainer.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "there is no trainer to send files to", code: "not-linked" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/FileHidden' }
+        '409':
+          description: '`file-taken`: the id exists with another sender, name or category.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "that id is already in use", code: "file-taken" }
+
+  /api/media/files/{student}/{id}:
+    parameters:
+      - name: student
+        in: path
+        required: true
+        description: The student's account id, as in `GET /api/media/files/{student}`.
+        schema: { type: string }
+      - name: id
+        in: path
+        required: true
+        description: The file id.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: downloadStudentFile
+      summary: Download a file
+      description: |
+        The bytes, always as an attachment named by the id and the detected type, never by the
+        name a person gave it. `Cache-Control: no-store` and the same protective headers as
+        `GET /api/media/{hash}`. A trainer's download is audited, without the name.
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string }, example: 'attachment; filename="k3v9x2m1q8.pdf"' }
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/FileHidden' }
+    put:
+      tags: [trainer]
+      operationId: sendStudentFile
+      summary: Send the bytes of an announced file
+      description: |
+        The raw file, by the same sender who announced it. PDF, JPEG, PNG or WebP, decided by
+        the first bytes, whatever type is declared. Up to 10 MB a file and 200 MB per student,
+        both sides together (MB = 1024 × 1024). Repeating it for a complete file stores and
+        notifies nothing. The link and the space are checked again once the bytes are in.
+        The other side gets one push notice, without the file's name.
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file: { $ref: '#/components/schemas/StudentFile' }
+        '200':
+          description: The file was already complete.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file: { $ref: '#/components/schemas/StudentFile' }
+                  existed: { type: boolean, enum: [true] }
+        '400':
+          description: '`not-linked`: a student with no trainer.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "there is no trainer to send files to", code: "not-linked" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: >-
+            No access to this student, or no announcement of this id by the caller (never made,
+            expired or someone else's). `not-found`: the link or the announcement ended while the
+            bytes were arriving.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "not found" }
+        '408':
+          description: No bytes arrived for 60 seconds (`timeout`). The connection is closed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "the upload stalled", code: "timeout" }
+        '413':
+          description: '`media-too-large`: over 10 MB (`maxMB`). `files-quota`: the student''s 200 MB are used up.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                tooLarge: { value: { error: "that file is too large", code: "media-too-large", maxMB: 10 } }
+                quota: { value: { error: "there is no space left for files", code: "files-quota" } }
+        '415':
+          description: '`media-type`: the bytes are not a PDF, JPEG, PNG or WebP.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "that file type is not accepted", code: "media-type" }
+        '429':
+          description: '`locked`: more than 60 uploads this hour by this account. `busy`: two uploads for this student are already in flight.'
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                locked: { value: { error: "too many uploads, try again later", code: "locked", retryAfter: 1740 } }
+                busy: { value: { error: "too many uploads at once, try again in a moment", code: "busy", retryAfter: 5 } }
+        '507':
+          description: The server's disk has less than `MEDIA_MIN_FREE_MB` free (`storage-full`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "the server is running out of disk space", code: "storage-full" }
+    delete:
+      tags: [trainer]
+      operationId: deleteStudentFile
+      summary: Delete a file
+      description: |
+        For both sides and from the disk. The student deletes any file of theirs, a trainer only
+        the ones they sent (404 for the rest). An id that is already gone answers the same 200.
+      responses:
+        '200':
+          description: Gone.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+              example: { ok: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/FileHidden' }
+
   /api/trainer/models:
     get:
       tags: [trainer]
@@ -5821,6 +6036,15 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: "not found" }
 
+    FileHidden:
+      description: >-
+        No such file or student for this caller: not the student and not their linked trainer,
+        a file that is not there, or one the caller may not reach. One answer for all of them.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: "not found" }
+
     ProofRefused:
       description: >-
         No acceptable proof that the owner is here: `passkey-required` (no password that
@@ -5848,6 +6072,17 @@ components:
           example: { error: "that code is wrong, used or expired", code: "link-invalid" }
 
   schemas:
+    StudentFile:
+      type: object
+      description: A file exchanged between a trainer and a student.
+      properties:
+        id: { type: string }
+        name: { type: string, description: 'Without an extension; the one to show is `type`.' }
+        category: { type: string, enum: [diet, exam, planner, other] }
+        by: { type: string, enum: [trainer, student], description: The side that sent it. }
+        type: { type: string, enum: [pdf, jpg, png, webp], description: Detected from the bytes. }
+        size: { type: integer, description: Bytes. }
+        at: { type: integer, description: When the bytes were in, epoch ms. }
     Error:
       type: object
       required: [error]

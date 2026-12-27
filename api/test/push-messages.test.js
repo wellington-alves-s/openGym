@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayReminderPush, invoicePush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
+import { dayReminderPush, filePush, invoicePush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
 
 test('localizes every server-generated notification in pt-BR', () => {
   assert.deepEqual(restTimerPush('pt-BR'), {
@@ -57,4 +57,10 @@ test('invoice notices, in English and pt-BR', () => {
   assert.deepEqual(invoicePush('en', 'reported', 'i1', 'Ana'), { title: 'Payment to confirm', body: 'Ana says they paid.', tag: 'invoice-reported-i1' });
   assert.deepEqual(invoicePush('pt-BR', 'reported', 'i1', 'Ana'), { title: 'Pagamento a confirmar', body: 'Ana disse que pagou.', tag: 'invoice-reported-i1' });
   assert.equal(invoicePush('fr', 'reported', 'i1', 'A$&').body, 'A$& says they paid.');
+});
+
+test('filePush says who sent, never what, and names the screen to open', () => {
+  assert.deepEqual(filePush('en', 'trainer', 'stud0001'), { title: 'New file', body: 'Your trainer sent you a file.', tag: 'file-stud0001', open: '#/files' });
+  assert.deepEqual(filePush('pt', 'student', 'stud0001', 'Ana'), { title: 'Novo arquivo', body: 'Novo arquivo de Ana.', tag: 'file-stud0001', open: '#/students/stud0001/files' });
+  assert.equal(filePush('pt-BR', 'trainer', 'stud0001').body, 'Seu personal enviou um arquivo.');
 });
