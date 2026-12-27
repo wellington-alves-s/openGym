@@ -63,7 +63,7 @@ Arquivos da raiz: `index.html`, `vite.config.js`, `capacitor.config.json`, `pack
 | `exercise-names/`, `exercise-desc/`, `instr/` | Nomes, descrições e instruções dos exercícios por idioma. **Gerados** de `catalogue/`, não edite |
 | `seasonal/` | Temas sazonais |
 
-Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 1.037 arquivos, a maioria testes.
+Os testes ficam ao lado do código (`*.test.js`, `*.test.jsx`); `src/` tem 1.049 arquivos, a maioria testes.
 `test-setup.js` configura o vitest.
 
 **Telas (`views/`)**: `Home`, `Workout`, `Plan`, `RoutineEdit`, `History`, `Stats`, `Muscles`,
