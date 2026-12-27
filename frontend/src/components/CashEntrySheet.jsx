@@ -7,6 +7,7 @@ import { deleteEntry, putEntry } from '../lib/cashbook-api.js'
 import { cashError, categoriesOf, newId } from '../lib/cashbook.js'
 import { centsText, parseBRL } from '../lib/money.js'
 import { t } from '../lib/i18n.js'
+import { useRevealActiveChip } from '../lib/use-sheet-keyboard.js'
 import { confirmSheet } from '../sheets.jsx'
 import { Button, Segmented } from './ui.jsx'
 
@@ -26,6 +27,9 @@ export default function CashEntrySheet({ book: opened, entry, today, type: start
   const [id] = useState(() => entry?.id || newId())
   const categories = categoriesOf(book, type)
   const picked = categories.some(c => c.id === category) ? category : null
+  // An entry of a far category must not open with nothing looking picked.
+  const strip = useRef(null)
+  useRevealActiveChip(strip, picked)
 
   const run = async (write, sent) => {
     if (inFlight.current) return
@@ -62,7 +66,7 @@ export default function CashEntrySheet({ book: opened, entry, today, type: start
       value={amount} onChange={e => setAmount(e.target.value)} />
     <div className="small muted" style={{ margin: '10px 0 4px' }}>{t('Date')}</div>
     <input className="input" type="date" aria-label={t('Date')} value={date} onChange={e => setDate(e.target.value)} />
-    <div className="chips" style={{ margin: '10px 0' }}>
+    <div className="chips" ref={strip} style={{ margin: '10px 0' }}>
       {categories.map(c => <button key={c.id} type="button" className={'chip nocap' + (picked === c.id ? ' on' : '')} aria-pressed={picked === c.id}
         onClick={() => { setCategory(c.id); setErr(null) }}>{c.name}</button>)}
     </div>
