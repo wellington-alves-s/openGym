@@ -221,3 +221,25 @@ describe('sw.js re-registers a rotated push subscription with the page\'s device
     expect(await (await (await globalThis.caches.open(DEVICE_CACHE)).match(DEVICE_URL)).text()).toBe('dev1234abcd')
   })
 })
+
+describe('sw.js a notification that names a screen', () => {
+  it('opens it in the open window or a new one; another notification only brings the app forward', async () => {
+    await loadSW()
+    const shown = [], went = [], opened = []
+    globalThis.self.registration.scope = 'https://gym.test/'
+    globalThis.self.registration.showNotification = async (title, options) => shown.push(options)
+    globalThis.self.clients.openWindow = async url => opened.push(url)
+    await fire('push', { data: { json: () => ({ title: 'x', open: '#/files' }) } })
+    expect(shown[0].data).toEqual({ open: '#/files' })
+    const win = { focus: async () => win, navigate: async url => went.push(url) }
+    const tap = data => fire('notificationclick', { notification: { data, close() {} } })
+    globalThis.self.clients.matchAll = async () => [win]
+    await tap(shown[0].data)
+    await tap(undefined)
+    await tap({ open: 'https://evil.test/' })
+    expect(went).toEqual(['https://gym.test/#/files'])
+    globalThis.self.clients.matchAll = async () => []
+    await tap(shown[0].data)
+    expect(opened).toEqual(['./#/files'])
+  })
+})

@@ -2410,6 +2410,16 @@ export const PT_BR_OVERRIDES = {
   'Its entries ({0}) move to Other.': 'As entradas dela ({0}) passam para Outros.',
   'Your students’ invoices, your billing history and your cash book are deleted too.': 'As faturas dos seus alunos, o histórico financeiro e o seu caixa também são apagados.',
   'A student': 'um aluno',
+  'Only PDF, JPG, PNG and WebP files.': 'Apenas arquivos PDF, JPG, PNG e WebP.',
+  'That file is over 10 MB.': 'Esse arquivo passa de 10 MB.',
+  'That photo is too large to open.': 'Essa foto é grande demais para abrir.',
+  'Could not read that file.': 'Não foi possível ler esse arquivo.',
+  'Up to 300 files per student.': 'Até 300 arquivos por aluno.',
+  'Too many uploads. Try again later.': 'Muitos envios. Tente mais tarde.',
+  'The server refuses a file this large.': 'O servidor recusa um arquivo desse tamanho.',
+  'Sent a file': 'Enviou um arquivo',
+  'Deleted a file': 'Excluiu um arquivo',
+  'Downloaded a file': 'Baixou um arquivo',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

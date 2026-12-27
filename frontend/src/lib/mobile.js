@@ -300,7 +300,7 @@ export async function shareExport(json, filename) {
 // The same for a binary export — the backup with photos and videos (lib/backup-media.js). The
 // file crosses the native bridge as base64 in 3 MB pieces, never as one string the size of the
 // whole zip, which could be a few hundred MB.
-export async function shareExportBlob(blob, filename) {
+export async function shareExportBlob(blob, filename, title = filename) {
   const { Filesystem, Directory } = await import('@capacitor/filesystem')
   const { Share } = await import('@capacitor/share')
   const { toBase64 } = await import('./media-store-fs.js')
@@ -312,7 +312,25 @@ export async function shareExportBlob(blob, filename) {
     if (!blob.size) break
   }
   const { uri } = await Filesystem.getUri({ path: filename, directory: Directory.Cache })
-  await Share.share({ title: filename, url: uri })
+  await Share.share({ title, url: uri })
+}
+
+// A file from the trainer exchange goes to another app through a cache folder of its own, emptied
+// before the next one and at sign-out, not right after sharing: the receiver may still be reading.
+// `name` comes from lib/files.js fileNameOf, so it holds no path.
+const SHARED_DIR = 'shared-files'
+export async function clearSharedFiles() {
+  try {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem')
+    await Filesystem.rmdir({ path: SHARED_DIR, directory: Directory.Cache, recursive: true })
+  } catch { /* no folder yet */ }
+}
+export async function shareFile(blob, name) {
+  await clearSharedFiles()
+  const { Filesystem, Directory } = await import('@capacitor/filesystem')
+  // A folder that could not be removed is still there to write into; a real problem fails the write.
+  try { await Filesystem.mkdir({ path: SHARED_DIR, directory: Directory.Cache, recursive: true }) } catch { /* exists */ }
+  await shareExportBlob(blob, `${SHARED_DIR}/${name}`, name)
 }
 
 // Hand a self-contained HTML document (lib/plan-share.js planPrintHTML) to the OS print flow.

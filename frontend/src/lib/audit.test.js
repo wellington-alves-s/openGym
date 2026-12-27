@@ -200,3 +200,9 @@ describe('in Brazilian Portuguese', () => {
     expect(fmtWhen(Date.now(), Date.now())).toMatch(/^hoje /)
   })
 })
+
+describe('the files between trainer and student', () => {
+  it('names each of their events', () => {
+    expect(['file.add', 'file.delete', 'file.read'].map(auditLabel)).toEqual(['Sent a file', 'Deleted a file', 'Downloaded a file'])
+  })
+})

@@ -216,15 +216,22 @@ self.addEventListener('push', e => {
       icon: 'icon-512.png',
       badge: 'icon-180.png',
       tag,
-      renotify: true
+      renotify: true,
+      data: { open: data.open }
     })
   })())
 })
+// A push may name the screen it is about (`open`); only a route of the app itself is followed.
 self.addEventListener('notificationclick', e => {
   e.notification.close()
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(clients => {
+  const named = e.notification.data?.open
+  const open = /^#\//.test(named) ? named : ''
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async clients => {
     const c = clients.find(c => 'focus' in c)
-    return c ? c.focus() : self.clients.openWindow('./')
+    if (!c) return self.clients.openWindow('./' + open)
+    const win = await c.focus()   // first: the tap's permission to focus does not wait
+    if (!open) return
+    try { await win.navigate(new URL(open, self.registration.scope).href) } catch { /* the window is at least in front */ }
   }))
 })
 // The push service rotated the subscription (key change, expiry): subscribe again with the same

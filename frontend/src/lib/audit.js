@@ -75,7 +75,11 @@ const LABELS = {
   // Photos and videos of custom exercises: "Reset everything" clearing a profile's files, and the
   // upload or clean-up throttle pausing a profile (`msg` says which).
   'media.sweep': () => t('Cleared unused photos and videos'),
-  'media.throttled': () => t('Too many photo or video requests')
+  'media.throttled': () => t('Too many photo or video requests'),
+  // The files a trainer and a student exchange. Never the file's name.
+  'file.add': () => t('Sent a file'),
+  'file.delete': () => t('Deleted a file'),
+  'file.read': () => t('Downloaded a file')
 }
 // An unknown event is shown raw rather than dropped or rendered as "undefined": a dashboard
 // that is one version behind the server should still say *something* truthful.
