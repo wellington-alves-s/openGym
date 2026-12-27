@@ -118,6 +118,15 @@ describe('My cash', () => {
     expect(host.querySelector('[data-fig="received"]').textContent).toContain(fmtBRL(30600))
   })
 
+  it('shows the description under an entry and under an invoice, when there is one', async () => {
+    const list = [student('s1', 'Ana', [inv('a3', 'paid', 30000, '2026-12-05', { paid: '2026-12-04', description: 'December plan' })])]
+    const host = await open({ list })
+    const lines = id => [...row(host, id).querySelectorAll('.lrow-s')].map(x => x.textContent)
+    expect(lines('entry0000002')).toEqual(['07/12', 'two of them'])
+    expect(lines('a3')).toEqual(['04/12', 'December plan'])
+    expect(lines('entry0000001')).toEqual(['03/12'])
+  })
+
   it('says so for a month with nothing in it', async () => {
     const host = await open()
     act(() => labelled(host, 'Next month').click())
@@ -248,6 +257,25 @@ describe('CashEntrySheet', () => {
     await submit(form)
     expect(heading(host)).toBe('January 2027')
     expect(rows(host)).toEqual(['entry0000009'])
+  })
+
+  it.each([
+    ['Income', 'Expense entry', 'Gym rent', 'out', 'All'],
+    ['Expenses', 'Income entry', 'Single classes', 'in', 'All'],
+    ['Income', 'Income entry', 'Single classes', 'in', 'Income'],
+    ['Expenses', 'Expense entry', 'Gym rent', 'out', 'Expenses'],
+  ])('with %s on, saving an %s leaves the chip on what shows it', async (chip, kind, category, side, after) => {
+    const added = entry('entry0000009', side, 100, TODAY, side === 'in' ? 'classes' : 'rent')
+    mocks.putEntry.mockResolvedValue({ cashbook: { categories: [], entries: [added] } })
+    const host = await open()
+    await press(host, chip)
+    const form = await newEntry(host)
+    await press(form, kind)
+    type(labelled(form, 'Amount (R$)'), '1')
+    await press(form, category)
+    await submit(form)
+    expect(buttons(host, after)[0].getAttribute('aria-pressed')).toBe('true')
+    expect(rows(host)).toContain('entry0000009')
   })
 
   it('drops the category when the type changes', async () => {

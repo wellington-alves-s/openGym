@@ -27,8 +27,14 @@ export default function CashBook({ students, today, month, stepper, onMonth }) {
 
   const { income, expense, balance, unread, rows } = monthBook(book, students, month)
   const listed = rows.filter(r => !TYPES[filter] || r.type === TYPES[filter])
-  // An entry dated outside the month shown takes the screen there, so it does not seem lost.
-  const onSaved = (cashbook, entry) => { saved(cashbook); if (entry) onMonth(entry.date.slice(0, 7)) }
+  // An entry the screen would not show moves it there (month, and All over a chip that hides it), so it
+  // does not seem lost.
+  const onSaved = (cashbook, entry) => {
+    saved(cashbook)
+    if (!entry) return
+    onMonth(entry.date.slice(0, 7))
+    setFilter(f => (TYPES[f] && TYPES[f] !== entry.type ? 'all' : f))
+  }
   const openEntry = entry => useUI.getState().openSheet(close => <CashEntrySheet book={book} entry={entry} today={today}
     type={filter === 'in' ? 'in' : 'out'} onSaved={onSaved} onStale={load} close={close} />)
   const figure = (key, label, cents, color) => <div data-fig={key} className="row between" style={{ marginBottom: 10 }}>
@@ -56,6 +62,7 @@ export default function CashBook({ students, today, month, stepper, onMonth }) {
         <span className="lrow-m">
           <span className="lrow-t" style={{ overflowWrap: 'anywhere' }}>{r.kind === 'invoice' ? r.name + ' · ' + t('Monthly fees') : categoryLabel(book, r.type, r.category)}</span>
           <span className="lrow-s">{r.date.slice(8) + '/' + r.date.slice(5, 7)}</span>
+          {r.description && <span className="lrow-s dim" style={{ overflowWrap: 'anywhere' }}>{r.description}</span>}
         </span>
         <span className="lrow-v" style={{ whiteSpace: 'nowrap' }}>{(r.type === 'in' ? '+ ' : '− ') + fmtBRL(r.amount)}</span>
       </button>)}
