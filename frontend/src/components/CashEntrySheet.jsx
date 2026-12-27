@@ -72,6 +72,6 @@ export default function CashEntrySheet({ book: opened, entry, today, type: start
     {err && <div className="card small" role="alert" style={{ marginTop: 10, color: 'var(--red)' }}>{err}</div>}
     <div style={{ height: 14 }} />
     <Button variant="primary" type="submit" aria-disabled={busy}>{t('Save')}</Button>
-    {entry && <Button variant="danger" type="button" aria-disabled={busy} onClick={remove}>{t('Delete')}</Button>}
+    {entry && <><div style={{ height: 8 }} /><Button variant="danger" type="button" aria-disabled={busy} onClick={remove}>{t('Delete')}</Button></>}
   </form>
 }
