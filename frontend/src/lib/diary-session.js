@@ -41,6 +41,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   const index = new Set()         // months the server has
   let foods = emptyFoods()
   let stored = {}                 // the queue as the database last gave it
+  let seen = false                // whether it ever gave it
   let unsaved = carried           // what the database has not accepted yet
   let ready = false, persistent = true, offline = false, durable = true
   let dead = false, wiped = false
@@ -80,12 +81,21 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
       const kept = await db.update(key('queue'), q => fn(newest(q ?? {}, mine)))
       if (wiped) return   // wiped while the write was out: nothing comes back to memory
       stored = kept
+      seen = true
       // what arrived while this write was out still waits
       unsaved = Object.fromEntries(Object.entries(unsaved).filter(([k, c]) => mine[k] !== c))
       persistent = durable
     } catch {
-      if (wiped) return
       persistent = false
+      // a full disk still reads: what already waited must not go unseen. Only until the first read, so
+      // that an item sent since never comes back from the database's old copy.
+      if (!seen) {
+        try {
+          const found = await db.get(key('queue'))
+          if (!seen) { stored = found ?? {}; seen = true }
+        } catch { /* read again on the next change */ }
+      }
+      if (wiped) return
       const all = fn(queue())
       const left = part => Object.fromEntries(Object.keys(part).filter(k => Object.hasOwn(all, k)).map(k => [k, all[k]]))
       stored = left(stored)

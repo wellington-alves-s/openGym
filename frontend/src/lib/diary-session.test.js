@@ -62,6 +62,22 @@ describe('the device queue', () => {
     expect(meals(s)).toEqual(['lunch'])
   })
 
+  it('a disk already full at start still shows, counts and sends what waited, once', async () => {
+    const real = mem()
+    await real.set('u1|queue', { 'm|2026-12-27|lunch': lunch })
+    const api = server()
+    // reads, but refuses every write
+    const s = session({ ...real, ready: Promise.resolve(true), update: async () => { throw new Error('full') } }, { api })
+    await s.load()
+    expect(meals(s)).toEqual(['lunch'])
+    expect(s.pending()).toBe(1)
+    await s.flush()
+    await s.flush()
+    expect(api.putDiary.mock.calls).toEqual([[[lunch]]])
+    expect(s.pending()).toBe(0)
+    expect(meals(s)).toEqual(['lunch'])
+  })
+
   it('a store that fails only on the settle sends once per flush', async () => {
     const real = mem()
     let full = false
