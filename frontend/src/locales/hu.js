@@ -1772,6 +1772,8 @@ export default {
   'name + body part, and a photo or video if you like': 'név + testrész, és ha szeretnéd, egy fotó vagy videó',
   '{0} photos or videos have not reached your server yet.': '{0} fotó vagy videó még nem ért el a szerveredre.',
   '{0} photo or video has not reached your server yet.': '{0} fotó vagy videó még nem ért el a szerveredre.',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Fotó vagy videó hozzáadása',
   'Up to {0} photos or videos per workout.': 'Edzésenként legfeljebb {0} fotó vagy videó.',

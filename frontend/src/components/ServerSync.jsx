@@ -164,7 +164,7 @@ export async function leaveServer(kind, { exportBackup, exportBackupZip, done })
   const r = await attempt(kind)
   if (!r) return
   if (r.owed && !r.stashed) {
-    ui().openSheet(close => <OwedSheet kind={kind} count={r.count} media={r.media || 0} exportBackup={exportBackup} exportBackupZip={exportBackupZip} done={done} close={close} />, { kind: 'center', locked: true })
+    ui().openSheet(close => <OwedSheet kind={kind} count={r.count} media={r.media || 0} diary={r.diary || 0} exportBackup={exportBackup} exportBackupZip={exportBackupZip} done={done} close={close} />, { kind: 'center', locked: true })
     return
   }
   done(r)
@@ -173,10 +173,12 @@ export async function leaveServer(kind, { exportBackup, exportBackupZip, done })
 // `media`: photos or videos of custom exercises the server has not confirmed (useStore
 // unsyncedChanges). They are owed like any change, so the sheet names them; while there are any,
 // its export writes the backup with them (the plain JSON would leave exactly those out).
-export function OwedSheet({ kind, count: count0, media: media0 = 0, exportBackup, exportBackupZip, done, close }) {
+// `diary`: food diary changes still queued, named too; no backup holds the diary.
+export function OwedSheet({ kind, count: count0, media: media0 = 0, diary: diary0 = 0, exportBackup, exportBackupZip, done, close }) {
   const sync = useStore(s => s.sync)
   const [count, setCount] = useState(count0)
   const [media, setMedia] = useState(media0)
+  const [diary, setDiary] = useState(diary0)
   const [busy, setBusy] = useState(false)
   const [tried, setTried] = useState(false)
   const view = connectionView(sync)
@@ -195,7 +197,7 @@ export function OwedSheet({ kind, count: count0, media: media0 = 0, exportBackup
     setBusy(false)
     if (!r) return
     if (!r.owed || r.stashed) return finish(r)
-    setCount(r.count); setMedia(r.media || 0); setTried(true)
+    setCount(r.count); setMedia(r.media || 0); setDiary(r.diary || 0); setTried(true)
   }
   const anyway = async () => {
     setBusy(true)
@@ -207,10 +209,11 @@ export function OwedSheet({ kind, count: count0, media: media0 = 0, exportBackup
   }
   return <div style={{ textAlign: 'center', padding: '4px 0' }}>
     <h3 style={{ marginBottom: 8 }}>{t('Not everything is on your server yet')}</h3>
-    {(count !== 0 || !media) && <div style={{ marginBottom: 6, fontWeight: 600 }}>
+    {(count !== 0 || (!media && !diary)) && <div style={{ marginBottom: 6, fontWeight: 600 }}>
       {count > 0 ? t('Not on your server yet: {0}', changeCount(count)) : t('Some changes on this device have not reached your server.')}
     </div>}
     {media > 0 && <div style={{ marginBottom: 6, fontWeight: 600 }}>{tn('{0} photo or video has not reached your server yet.', '{0} photos or videos have not reached your server yet.', media)}</div>}
+    {diary > 0 && <div style={{ marginBottom: 6, fontWeight: 600 }}>{tn('{0} food diary entry has not reached your server yet.', '{0} food diary entries have not reached your server yet.', diary)}</div>}
     {(tried || refused) && view && <div className="small" style={{ color: 'var(--red)', marginBottom: 6 }}>{view.line}</div>}
     {/* It names the button below it: Try again, or Pair again / Sign in where the server refuses. */}
     <div className="muted small" style={{ marginBottom: 18, lineHeight: 1.5 }}>

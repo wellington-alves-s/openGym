@@ -1769,6 +1769,8 @@ export default {
   'name + body part, and a photo or video if you like': 'ad + vücut bölgesi, istersen bir fotoğraf veya video',
   '{0} photos or videos have not reached your server yet.': '{0} fotoğraf veya video henüz sunucuna ulaşmadı.',
   '{0} photo or video has not reached your server yet.': '{0} fotoğraf veya video henüz sunucuna ulaşmadı.',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Fotoğraf veya video ekle',
   'Up to {0} photos or videos per workout.': 'Antrenman başına en fazla {0} fotoğraf veya video.',

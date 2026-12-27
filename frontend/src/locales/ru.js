@@ -1856,6 +1856,8 @@ export default {
   '{0} set · {1} work': '{0} подход · рабочих: {1}',
   '{0} file could not be included': 'Не удалось добавить {0} файл',
   '{0} photo or video has not reached your server yet.': 'Фото или видео, ещё не попавшее на ваш сервер: {0}.',
+  '{0} food diary entries have not reached your server yet.': { one: '{0} food diary entry has not reached your server yet.', few: '{0} food diary entries have not reached your server yet.', many: '{0} food diary entries have not reached your server yet.' },
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   '{0} photo or video': 'Фото или видео: {0}',
   'Its photo or video is deleted with it.': 'Фото или видео тоже будет удалено.',
   'Its photo or video moves to the new workout.': 'Фото или видео перейдёт в новую тренировку.',

@@ -1759,6 +1759,8 @@ export default {
   'name + body part, and a photo or video if you like': 'назва + частина тіла, а за бажання ще фото чи відео',
   '{0} photos or videos have not reached your server yet.': { one: 'Фото чи відео, яке ще не дійшло до твого сервера: {0}.', few: 'Фото й відео, які ще не дійшли до твого сервера: {0}.', many: 'Фото й відео, які ще не дійшли до твого сервера: {0}.' },
   '{0} photo or video has not reached your server yet.': 'Фото чи відео, яке ще не дійшло до твого сервера: {0}.',
+  '{0} food diary entries have not reached your server yet.': { one: '{0} food diary entry has not reached your server yet.', few: '{0} food diary entries have not reached your server yet.', many: '{0} food diary entries have not reached your server yet.' },
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Додати фото чи відео',
   'Up to {0} photos or videos per workout.': 'Не більше {0} фото чи відео на тренування.',

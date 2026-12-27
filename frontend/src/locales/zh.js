@@ -1769,6 +1769,8 @@ export default {
   'name + body part, and a photo or video if you like': '名称 + 身体部位，可附照片或视频',
   '{0} photos or videos have not reached your server yet.': '有 {0} 个照片或视频尚未到达你的服务器。',
   '{0} photo or video has not reached your server yet.': '有 {0} 个照片或视频尚未到达你的服务器。',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': '添加照片或视频',
   'Up to {0} photos or videos per workout.': '每次训练最多 {0} 个照片或视频。',

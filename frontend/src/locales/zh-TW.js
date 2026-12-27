@@ -1753,6 +1753,8 @@ export default {
   'name + body part, and a photo or video if you like': '名稱 + 鍛鍊部位，亦可自由附帶照片或影片',
   '{0} photos or videos have not reached your server yet.': '尚有 {0} 個相片或影片尚未成功上傳至伺服器。',
   '{0} photo or video has not reached your server yet.': '尚有 {0} 個相片或影片尚未成功上傳至伺服器。',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': '新增照片或影片',
   'Up to {0} photos or videos per workout.': '每次訓練最多可附加 {0} 個相片或影片。',

@@ -1817,6 +1817,8 @@ export default {
   'name + body part, and a photo or video if you like': 'নাম + শরীরের অংশ, আর চাইলে একটি ছবি বা ভিডিও',
   '{0} photos or videos have not reached your server yet.': '{0}টি ছবি বা ভিডিও এখনও আপনার সার্ভারে পৌঁছায়নি।',
   '{0} photo or video has not reached your server yet.': '{0}টি ছবি বা ভিডিও এখনও আপনার সার্ভারে পৌঁছায়নি।',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'ছবি বা ভিডিও যোগ করুন',
   'Up to {0} photos or videos per workout.': 'প্রতি ওয়ার্কআউটে সর্বোচ্চ {0}টি ছবি বা ভিডিও।',

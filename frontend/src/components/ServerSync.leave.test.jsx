@@ -72,3 +72,14 @@ describe('the sheet that offers going ahead anyway, when that fails', () => {
     act(() => root.unmount()); host.remove()
   })
 })
+
+describe('the sheet when only the food diary waits', () => {
+  it('says so in its own line, without the generic one', () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    act(() => root.render(<OwedSheet kind="signout" count={0} diary={2} exportBackup={vi.fn()} exportBackupZip={vi.fn()} done={vi.fn()} close={vi.fn()} />))
+    expect(host.textContent).toContain('2 food diary entries have not reached your server yet.')
+    expect(host.textContent).not.toContain('Some changes on this device have not reached your server.')
+    act(() => root.unmount())
+  })
+})

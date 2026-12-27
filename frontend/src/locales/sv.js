@@ -1790,6 +1790,8 @@ export default {
   'name + body part, and a photo or video if you like': 'namn + kroppsdel, och ett foto eller en video om du vill',
   '{0} photos or videos have not reached your server yet.': '{0} foton eller videor har inte nått din server än.',
   '{0} photo or video has not reached your server yet.': '{0} foto eller video har inte nått din server än.',
+  '{0} food diary entries have not reached your server yet.': '{0} food diary entries have not reached your server yet.',
+  '{0} food diary entry has not reached your server yet.': '{0} food diary entry has not reached your server yet.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Lägg till foto eller video',
   'Up to {0} photos or videos per workout.': 'Upp till {0} foton eller videor per pass.',

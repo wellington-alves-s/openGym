@@ -1769,6 +1769,8 @@ export default {
   'name + body part, and a photo or video if you like': 'nome + parte do corpo, e uma foto ou vídeo se quiseres',
   '{0} photos or videos have not reached your server yet.': '{0} fotos ou vídeos ainda não chegaram ao teu servidor.',
   '{0} photo or video has not reached your server yet.': '{0} foto ou vídeo ainda não chegou ao teu servidor.',
+  '{0} food diary entries have not reached your server yet.': '{0} registos do diário alimentar ainda não chegaram ao teu servidor.',
+  '{0} food diary entry has not reached your server yet.': '{0} registo do diário alimentar ainda não chegou ao teu servidor.',
   // --- a logged workout's own photos and videos ---
   'Add photo or video': 'Adicionar foto ou vídeo',
   'Up to {0} photos or videos per workout.': 'Até {0} fotos ou vídeos por treino.',

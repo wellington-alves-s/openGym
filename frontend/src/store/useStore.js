@@ -32,6 +32,7 @@ import { sanitizeAccent } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { clearCache as clearRxCache } from '../lib/prescription-cache.js'
 import { clearDietCache } from '../lib/diet-cache.js'
+import { diaryPending, flushDiary, forgetDiary, wipeDiary } from '../lib/diary-session.js'
 
 const KEY = 'gym_state_v1'
 // Where the saved copy stands with the server: the revision it descends from, and its own `_ts`
@@ -987,6 +988,13 @@ export const useStore = create((set, get) => {
     await get().pushState()   // never throws — an owed copy stays owed when it does not land
     while (pushing) await pushing
     await settleMedia(get().S)
+    // the food diary's queue too, while this device is still the account's
+    if (get().user) await diary(flushDiary, get().user.id)
+  }
+
+  // The food diary is apart from all of this, and its failure never holds a sign-out.
+  const diary = async (call, uid) => {
+    try { await call(uid) } catch (e) { console.warn('diary', e) }
   }
 
   // Forget where this device stood with the server — a different account, a sign-out. The copy
@@ -1001,7 +1009,7 @@ export const useStore = create((set, get) => {
   // Everything a sign-out leaves behind on this device, whichever way it was triggered. The owner
   // goes before the wiped copy is written: another tab must learn that the copy is nobody's before
   // it sees the new copy, or it joins its own copy of the account into it (QA 2026-10-06).
-  const clearLocalSession = () => {
+  const clearLocalSession = ({ uid = get().user?.id, dropDiary = forgetDiary } = {}) => {
     const hadMedia = referencedHashes(get().S).size > 0
     clearRxCache(get().user?.id)   // the trainer's program cached for this account: nobody else's to read
     clearDietCache(get().user?.id)
@@ -1012,6 +1020,9 @@ export const useStore = create((set, get) => {
     localStorage.removeItem(KEY)
     localStorage.removeItem('gym_owner_name')
     localStorage.removeItem('gym_owner')
+    // Only now the owner is gone, or another tab could write a month back. A sign-out keeps the
+    // unsent queue for this account; a deleted account keeps nothing (wipeDiary).
+    const diaryGone = uid ? diary(dropDiary, uid) : null
     seenOwner = null   // a guest's tab now: it joins what other signed-out tabs save (as setUser)
     handedOver = false
     // Signed out, this device is nobody's: the sign-in screen is in the instance's language.
@@ -1037,7 +1048,7 @@ export const useStore = create((set, get) => {
         .then(all => mediaStore.retainOnly(new Set(Object.values(all).flatMap(e => [...referencedHashes(e?.state)])), { keepPutAfter: since }))
         .catch(() => {})
     }
-    return wiped
+    return Promise.all([wiped, diaryGone])
   }
 
   /* The changes a forced sign-out or disconnect keeps, so that no change is ever lost silently.
@@ -1108,7 +1119,9 @@ export const useStore = create((set, get) => {
   }
   // What a sign-out or disconnect answers when something is owed: how many changes, and how many
   // photos or videos, when there are any.
-  const owedResult = (left, extra = {}) => ({ owed: true, count: left.count, ...(left.media ? { media: left.media } : {}), ...extra })
+  const owedResult = (left, extra = {}) => ({ owed: true, count: left.count, ...(left.media ? { media: left.media } : {}), ...(left.diary ? { diary: left.diary } : {}), ...extra })
+  // What a kept copy of the state is for. The diary's queue stays where it is and needs none.
+  const stateOwed = left => left.count !== 0 || !!left.media
   const stashOwed = async () => {
     const user = get().user
     if (!user) return true
@@ -1653,6 +1666,7 @@ export const useStore = create((set, get) => {
           // previous account's copy must not join it into this one (QA 2026-10-06).
           localStorage.setItem('gym_owner_name', u.name || '')
           localStorage.setItem('gym_owner', u.id)
+          diary(forgetDiary, owner)   // the cached months go; what was not sent waits for that account
           seenOwner = u.id
           persist(restartedState(get().S), false)
           setSync({ pending: false, lastSynced: 0, lastError: null })
@@ -1782,13 +1796,17 @@ export const useStore = create((set, get) => {
     //
     // `media` counts the custom exercises whose photo or video the server has not confirmed
     // (lib/media-owed.js); present only when there are any, and they are owed on their own.
+    // `diary` likewise counts the food diary changes still queued on this device (0 until the
+    // queue has been read, which signing out does first).
     unsyncedChanges() {
       if (!get().user) return { owed: false, count: 0 }
       const media = pendingRefCount(get().S)
-      const withMedia = media ? { media } : {}
-      if (!owes()) return { owed: media > 0, count: 0, ...withMedia }
+      let diary = 0
+      try { diary = diaryPending(get().user.id) } catch (e) { console.warn('diary', e) }
+      const extra = { ...(media ? { media } : {}), ...(diary ? { diary } : {}) }
+      if (!owes()) return { owed: media > 0 || diary > 0, count: 0, ...extra }
       const count = countChanges(get().S, readFingerprint())
-      return { owed: count !== 0 || media > 0, count, ...withMedia }
+      return { owed: count !== 0 || media > 0 || diary > 0, count, ...extra }
     },
 
     // The changes a forced sign-out or disconnect kept on this device, waiting for their server
@@ -1871,8 +1889,8 @@ export const useStore = create((set, get) => {
       const left = get().unsyncedChanges()
       if (left.owed && !force) return owedResult(left)
       await stopTimers()
-      if (left.owed && !(await stashOwed())) return owedResult(left, { stashed: false })
-      if (!left.owed && !(await stashActive())) return { owed: true, count: 0, stashed: false }
+      if (stateOwed(left) && !(await stashOwed())) return owedResult(left, { stashed: false })
+      if (!stateOwed(left) && !(await stashActive())) return { owed: true, count: 0, stashed: false }
       // The device is signed out either way. A request that did not get through leaves the cookie
       // behind, still valid, so the logout is owed until the server answers it (see boot).
       try { await api('/api/logout', { method: 'POST', body: '{}' }) } catch (e) { if (!MOBILE) logoutOwed(true) }
@@ -1931,8 +1949,8 @@ export const useStore = create((set, get) => {
       if (left.owed && !force) return owedResult(left)
       await stopTimers()
       await api('/api/logout/all', { method: 'POST', body: '{}' })
-      if (left.owed && !(await stashOwed())) return owedResult(left, { stashed: false })
-      if (!left.owed && !(await stashActive())) return { owed: true, count: 0, stashed: false }
+      if (stateOwed(left) && !(await stashOwed())) return owedResult(left, { stashed: false })
+      if (!stateOwed(left) && !(await stashActive())) return { owed: true, count: 0, stashed: false }
       await clearLocalSession()
       return left.owed ? owedResult(left, { stashed: true }) : { owed: false }
     },
@@ -1951,7 +1969,7 @@ export const useStore = create((set, get) => {
       const all = await readStashes()
       const key = stashKey(serverBase(), uid)
       if (all[key]) { delete all[key]; await writeStashes(all) }
-      await clearLocalSession()
+      await clearLocalSession({ uid, dropDiary: wipeDiary })
       if (MOBILE) {
         await forgetRemote()
         pairedBase = null
