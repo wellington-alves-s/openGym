@@ -559,8 +559,8 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Charging students.** A trainer can set up billing plans, issue invoices and send each one as a
   link with a Pix code and its QR code. No money passes through openGym: the student pays in their
   bank app, taps "I have paid", and the trainer checks the bank and confirms. Nothing is confirmed
-  automatically. Per student, the trainer can pause new training plans once an invoice is overdue:
-  the student keeps the plan they have and everything they recorded. "I have paid" lifts the pause
+  automatically. Per student, the trainer can pause new training and meal plans once an invoice is
+  overdue: the student keeps the plans they have and everything they recorded. "I have paid" lifts the pause
   until the trainer says the money did not arrive. Due dates follow the trainer's time zone. The
   server checks every hour, and when it starts, for invoices to issue. Whoever turned notifications
   on hears of a new invoice and on its due day, and the trainer when a student says they paid.
@@ -585,7 +585,7 @@ TRAINER_MODE=1             # personal trainers and their students
   it is off, payment links stop working and no invoice is issued; the billing files and the cash books
   stay. Turning it
   back on issues the invoices for the due dates that passed meanwhile, with those past dates. Any of
-  them overdue by more than the pause days pauses new plans for a student who has the pause switched
+  them overdue by more than the pause days pauses new training and meal plans for a student who has the pause switched
   on. To avoid that, mark students inactive before switching off and reactivate them after it is back
   on: dates that pass while they are inactive are not billed.
 - **For developers.** The routes are in [`api/openapi.yaml`](../api/openapi.yaml) under the

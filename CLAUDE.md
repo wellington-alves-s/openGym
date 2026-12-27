@@ -248,8 +248,8 @@ student's billing cannot be read. Nothing entered there is audited, and the app 
 The diet plan is `api/diet.js` (shape and limits, pure) and `diet-routes.js`, per trainer in `diet/<studentId>.json`
 (a draft and numbered versions), `diet-models.json` and `foods.json` (own foods and household measures); only a
 missing file reads as empty. A plan item is a copy (name, values, measure), never a reference, so editing a food
-changes no plan and the server holds no food table: the app has TACO (`lib/taco-data.js`, loaded with `import()`
-only when a food search opens) and the plan maths (`lib/diet.js`, `lib/foods.js`). A billing block freezes its
+changes no plan and the server holds no food table: the app has TACO (`lib/taco-data.js`, its own chunk, imported
+when a food search opens; the web service worker precaches it like every chunk) and the plan maths (`lib/diet.js`, `lib/foods.js`). A billing block freezes its
 version in `block.frozenDiet`, beside `block.frozen`. The student keeps only the published version, in a cache per
 account outside the synced state (`lib/diet-cache.js`, `lib/diet-sync.js`, `components/DietSync.jsx`, screen `/diet`).
 The trainer's editor is `components/DietEditor.jsx` (`/students/:sid/diet`, which reads no training data, and

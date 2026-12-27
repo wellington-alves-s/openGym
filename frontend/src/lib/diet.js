@@ -54,6 +54,9 @@ export const menuTotals = menu => sum(menu.meals.flatMap(m => m.items))
 
 export const planHasItems = plan => !!plan?.menus.some(menu => menu.meals.some(meal => meal.items.length > 0))
 
+/** Something to lose if the draft is replaced: an untouched one is a single menu with no meal. */
+export const planHasContent = plan => !!plan && (!!plan.note.trim() || plan.menus.length > 1 || plan.menus.some(menu => menu.meals.length > 0))
+
 /** The plan with a copy of one menu at the end, under new ids. */
 export function duplicateMenu(plan, menuId, name) {
   const source = plan.menus.find(m => m.id === menuId)

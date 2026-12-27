@@ -109,6 +109,7 @@ describe('SaveModelSheet', () => {
     const host = mount(<SaveModelSheet bundle={bundle} defaultName="Month 1" close={close} onSaved={onSaved} />)
     const name = host.querySelector('input[aria-label="Model name"]')
     expect(name.value).toBe('Month 1')
+    expect(host.textContent).not.toContain('notes')   // only a diet model says what is copied
     expect(name.maxLength).toBe(40)
     type(name, '   ')
     await submit(host)

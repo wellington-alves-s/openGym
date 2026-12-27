@@ -5,7 +5,7 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { studentDietDrafts } from '../../lib/diet-draft.js'
-import { planHasItems } from '../../lib/diet.js'
+import { planHasContent, planHasItems } from '../../lib/diet.js'
 import { dietPrintHTML } from '../../lib/diet-print.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { t } from '../../lib/i18n.js'
@@ -33,9 +33,11 @@ export default function StudentDiet() {
   const paused = useBilling().data?.students?.find(s => s.id === sid)?.block?.paused
   // The versions, which the draft session does not keep. null while loading, or 'failed'.
   const [diet, setDiet] = useState(null)
+  // Never an older revision over a newer one: a slow read can answer after the publish did.
+  const adoptDiet = useCallback(next => setDiet(prev => (prev?.sid === sid && prev._rev > next._rev ? prev : { ...next, sid })), [sid])
   const loadDiet = useCallback(() => {
-    getDiet(sid).then(r => setDiet(r.diet), () => setDiet(prev => (prev?.versions ? prev : 'failed')))
-  }, [sid])
+    getDiet(sid).then(r => adoptDiet(r.diet), () => setDiet(prev => (prev?.versions ? prev : 'failed')))
+  }, [sid, adoptDiet])
   useEffect(loadDiet, [loadDiet])
 
   const base = '/students/' + sid
@@ -43,7 +45,7 @@ export default function StudentDiet() {
   if (student && student.status !== 'active') return under ? null : <Navigate to={base} replace />
 
   const open = render => useUI.getState().openSheet(render)
-  const publish = () => open(close => <DietPublishSheet sid={sid} empty={!planHasItems(plan)} paused={paused} onDone={loadDiet} close={close} />)
+  const publish = () => open(close => <DietPublishSheet sid={sid} empty={!planHasItems(plan)} paused={paused} onPublished={adoptDiet} onDone={loadDiet} close={close} />)
   const versions = () => open(close => <DietVersionsSheet sid={sid} versions={diet.versions} onDone={loadDiet} close={close} />)
   const preview = () => open(() => <><h3 style={{ marginBottom: 12 }}>{t('Preview')}</h3><DietView plan={plan} /></>)
   const pdf = async () => {
@@ -57,10 +59,10 @@ export default function StudentDiet() {
     onPick={(model, name) => {
       // The validity date is the student's, never the model's.
       const adopt = () => draft.change(p => ({ ...model, until: p.until }))
-      if (!planHasItems(plan)) return adopt()
+      if (!planHasContent(plan)) return adopt()
       confirmSheet({ title: t('Replace the draft with {0}?', name), message: t('What is in the draft now is lost.'), confirmText: t('Replace'), danger: true, onConfirm: adopt })
     }} />)
-  const saveAs = () => open(close => <SaveModelSheet close={close} create={name => createDietModel({ name, plan })} />)
+  const saveAs = () => open(close => <SaveModelSheet close={close} hint={t('The plan note and meal notes are copied into the model too.')} create={name => createDietModel({ name, plan })} />)
   const setUntil = e => {
     const v = e.target.value
     // The server refuses a year of five digits, and every later save along with it.

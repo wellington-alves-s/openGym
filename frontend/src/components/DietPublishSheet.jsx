@@ -8,8 +8,9 @@ import PublishSheet, { rxErrorText } from './PublishSheet.jsx'
 export const dietErrorText = e => e?.status === 409 ? t('The meal plan changed somewhere else')
   : e?.data?.code === 'empty-draft' ? t('Add at least one item first') : rxErrorText(e)
 
-export default function DietPublishSheet({ sid, ...props }) {
-  const send = note => studentDietDrafts.run(sid, rev => publishDiet(sid, note, rev).then(r => ({ rev: r.diet._rev, v: r.v })))
+// `onPublished(diet)`: the document the publish answered with, so the screen needs no second read.
+export default function DietPublishSheet({ sid, onPublished, ...props }) {
+  const send = note => studentDietDrafts.run(sid, rev => publishDiet(sid, note, rev).then(r => { onPublished(r.diet); return { rev: r.diet._rev, v: r.v } }))
   return <PublishSheet {...props} send={send} errorText={dietErrorText} emptyText={t('Add at least one item first')}
     intro={t('Your student gets this meal plan the next time they open the app.')} />
 }

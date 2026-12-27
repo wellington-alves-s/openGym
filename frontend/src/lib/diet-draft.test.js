@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /* The draft session behind the diet editor: loaded once per key, saved 800 ms after the last change
    with the revision the previous save returned; publish and restore go through run(). */
-const api = vi.hoisted(() => ({ getDiet: vi.fn(), saveDietDraft: vi.fn() }))
+const api = vi.hoisted(() => ({ getDiet: vi.fn(), saveDietDraft: vi.fn(), getDietModel: vi.fn(), saveDietModel: vi.fn() }))
 vi.mock('./trainer-api.js', () => api)
 
-const { createDietDrafts, studentDietDrafts } = await import('./diet-draft.js')
+const { createDietDrafts, studentDietDrafts, dietModelDrafts } = await import('./diet-draft.js')
 const { useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
 const { checkPlan } = await import('../../../api/diet.js')
@@ -249,6 +249,88 @@ describe('studentDietDrafts', () => {
     change(again, 'x'); await wait(800)
     expect(api.saveDietDraft).toHaveBeenCalledWith('s1', expect.objectContaining({ note: 'x' }), 0)
     studentDietDrafts.drop('s1')
+  })
+})
+
+describe('a save whose answer was lost', () => {
+  const lost = () => new Error('The server did not answer in time.')
+  const held = (p, rev) => Object.assign(new Error('conflict'), { status: 409, data: { diet: { _rev: rev, draft: { plan: p } } } })
+  // The server as diet-routes.js answers: it keeps what it takes, and refuses a stale revision with what it holds.
+  function server(save) {
+    const s = { rev: 0, plan: plan('start'), down: [] }
+    save.mockImplementation(async (id, p, rev) => {
+      if (rev !== s.rev) throw held(s.plan, s.rev)
+      const fail = s.down.shift()
+      s.rev++; s.plan = JSON.parse(JSON.stringify(p))
+      if (fail === 'after') throw lost()
+      return { diet: { _rev: s.rev } }
+    })
+    api.getDiet.mockImplementation(async () => ({ diet: { _rev: s.rev, draft: { plan: s.plan } } }))
+    return s
+  }
+  beforeEach(() => { api.saveDietDraft.mockReset(); api.getDiet.mockReset() })
+  afterEach(() => studentDietDrafts.drop('s2'))
+
+  it('is taken up: the next save goes on from what the server holds, with what was typed since', async () => {
+    const s = server(api.saveDietDraft)
+    s.down = ['after']   // stored but not answered
+    const page = await open('s2', studentDietDrafts)
+    change(page, 'a'); await wait(800)
+    api.saveDietDraft.mockRejectedValueOnce(lost())   // then offline: this one never arrives
+    change(page, 'ab'); await wait(800)
+    expect(page.draft.status).toBe('unsaved')
+    change(page, 'abc'); await wait(800)
+    expect(page.draft.status).toBe('ready')
+    expect(s.plan.note).toBe('abc')
+    expect(toast).not.toHaveBeenCalled()
+  })
+
+  it('is a conflict when the server holds something else, and says so in a toast', async () => {
+    const s = server(api.saveDietDraft)
+    s.down = ['after']
+    const page = await open('s2', studentDietDrafts)
+    change(page, 'a'); await wait(800)
+    s.rev = 9; s.plan = plan('theirs')
+    change(page, 'ab'); await wait(800)
+    expect(page.draft.status).toBe('conflict')
+    expect(toast).toHaveBeenCalledWith('The meal plan changed somewhere else')
+    expect(s.plan.note).toBe('theirs')
+    expect(api.saveDietDraft).toHaveBeenCalledTimes(2)
+  })
+
+  it('is retried once only', async () => {
+    api.getDiet.mockResolvedValue({ diet: { _rev: 0, draft: { plan: plan('start') } } })
+    api.saveDietDraft.mockRejectedValueOnce(lost()).mockRejectedValue(held(plan('a'), 1))
+    const page = await open('s2', studentDietDrafts)
+    change(page, 'a'); await wait(800)
+    change(page, 'ab'); await wait(800)
+    expect(page.draft.status).toBe('conflict')
+    expect(api.saveDietDraft).toHaveBeenCalledTimes(3)
+  })
+
+  it('of a diet model is taken up too, and its new name is left alone', async () => {
+    const lostPlan = plan('a')
+    api.getDietModel.mockResolvedValue({ model: { id: 'd', name: 'Old', _rev: 1, plan: plan('start') } })
+    api.saveDietModel.mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { status: 409, data: { model: { id: 'd', name: 'Renamed elsewhere', _rev: 3, plan: lostPlan } } }))
+      .mockResolvedValue({ model: { _rev: 4 } })
+    const page = await open('d', dietModelDrafts)
+    change(page, 'a'); await wait(800)
+    change(page, 'ab'); await wait(800)
+    expect(page.draft.status).toBe('ready')
+    expect(api.saveDietModel.mock.calls.at(-1)).toEqual(['d', { plan: plan('ab'), _rev: 3 }])   // no name goes up
+    dietModelDrafts.drop('d')
+  })
+
+  it('a 409 from publish with nothing pending still marks later edits, so leaving warns', async () => {
+    const page = await open()
+    await act(async () => { await expect(drafts.run('k1', async () => { throw held(plan('start'), 5) })).rejects.toThrow() })
+    expect(toast).toHaveBeenCalledWith('The meal plan changed somewhere else')
+    toast.mockClear()
+    change(page, 'typed after')
+    await page.leave()
+    expect(toast).toHaveBeenCalledWith('The meal plan changed somewhere else')
+    expect(save).not.toHaveBeenCalled()
   })
 })
 

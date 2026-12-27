@@ -124,16 +124,17 @@ describe('menus and meals', () => {
     expect(all('Add meal')).toHaveLength(0)
   })
 
-  it('never sends an empty name: the error shows and the last valid name comes back', async () => {
+  it('never sends an empty name: the error shows and the name it had at focus comes back', async () => {
     await mount()
     const name = get('Meal name')
     type(name, 'B')
     expect(mealNames()).toEqual(['B'])
     type(name, '   ')
-    expect(mealNames()).toEqual(['B'])
+    expect(mealNames()).toEqual(['Breakfast'])   // at once, not on blur
+    expect(name.value).toBe('   ')               // what is being typed stays
     expect(host.querySelector('[role="alert"]').textContent).toBe('Write a name of up to 40 characters.')
     blur(name)
-    expect(name.value).toBe('B')
+    expect(name.value).toBe('Breakfast')
     expect(host.querySelector('[role="alert"]')).toBeNull()
     type(get('Menu name'), '')
     expect(names()).toEqual(['Training'])
@@ -152,6 +153,24 @@ describe('menus and meals', () => {
     await click('Delete One')
     expect(all('Meal name').map(i => i.value)).toEqual(['Two', ''])
     expect(mealNames()).toEqual(['Two', 'Three'])
+  })
+
+  it('asks before deleting a meal or a menu that holds more than its name', async () => {
+    const timed = { ...meal('b', 'Timed'), time: '08:00' }
+    const noted = { ...meal('c', 'Noted'), note: 'no sugar' }
+    await mount(planOf(menu('m1', 'A', [timed, noted]), menu('m2', 'B', [meal('d', 'Empty')])))
+    for (const name of ['Timed', 'Noted']) {
+      await click('Delete ' + name)
+      expect(sheet().textContent).toContain('Delete ' + name + '?')
+      expect(sheet().textContent).toContain('What it holds is deleted too.')
+      act(() => { useUI.setState({ sheets: [] }) }); await settle()
+    }
+    expect(mealNames()).toEqual(['Timed', 'Noted'])
+    await click('B')
+    await click('Delete B')   // a meal with nothing in it is still content of the menu
+    expect(names()).toEqual(['A', 'B'])
+    await click('Delete', sheet())
+    expect(names()).toEqual(['A'])
   })
 
   it('writes the plan note, the meal time and the meal note', async () => {
@@ -292,6 +311,57 @@ describe('editing an item', () => {
     expect(amount.value).toBe('100')
   })
 
+  const egg = () => planOf(menu('m1', 'A', [meal('a', 'Lunch', [food('Egg', { amount: 150, measure: { name: 'egg', grams: 50, count: 3 } })])]))
+  const press = async label => {
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    act(() => { get(label, sheet()).dispatchEvent(down) })
+    expect(down.defaultPrevented).toBe(true)   // the field keeps focus, so its error stays
+    await click(label, sheet())
+  }
+
+  it('half typed as "1/2" keeps the three units it had, and Done waits for the error to go', async () => {
+    await mount(egg())
+    await click('Edit Egg')
+    const count = get('How many', sheet())
+    type(count, '1')
+    type(count, '1/')
+    type(count, '1/2')
+    expect(items()[0]).toMatchObject({ amount: 150, measure: { count: 3 } })
+    expect(count.value).toBe('1/2')
+    await press('Done')
+    expect(useUI.getState().sheets).toHaveLength(1)
+    blur(count)
+    expect(count.value).toBe('3')
+    await press('Done')
+    expect(useUI.getState().sheets).toHaveLength(0)
+  })
+
+  it('typed up to 6000 keeps the 100 g it had, closed without a blur', async () => {
+    await mount()
+    const amount = await open()
+    for (const text of ['6', '60', '600', '6000']) type(amount, text)
+    act(() => { useUI.setState({ sheets: [] }) }); await settle()   // the backdrop or the back gesture
+    expect(items()[0].amount).toBe(100)
+  })
+
+  it('names both limits of a count', async () => {
+    await mount(planOf(menu('m1', 'A', [meal('a', 'Lunch', [food('Salt', { amount: 1, measure: { name: 'pinch', grams: 1, count: 1 } })])])))
+    await click('Edit Salt')
+    type(get('How many', sheet()), '1001')
+    expect(sheet().querySelector('[role="alert"]').textContent).toBe('The count must be above 0, at most 1000 and at most 5000 g in all.')
+    expect(items()[0].measure.count).toBe(1)
+  })
+
+  it('never gives back a value from before the plan was swapped under the field', async () => {
+    await mount()
+    const name = get('Meal name')
+    type(name, 'Brunch')
+    swap(planOf(menu('m1', 'Training', [meal('a', 'Supper', [food('Bread')])])))   // a restore, same ids
+    type(name, 'Dinner')
+    type(name, '')
+    expect(mealNames()).toEqual(['Supper'])
+  })
+
   it('reads a comma, shows what it understood, and applies one edit after another, subs kept', async () => {
     await mount(withSubs())
     const amount = await open()
@@ -365,6 +435,7 @@ describe('household measures', () => {
     expect(items()[0]).toMatchObject({ amount: 25, measure: { ...spoon, count: 1 } })
     type(get('How many', sheet()), '2,5')
     expect(items()[0]).toMatchObject({ amount: 62.5, measure: { ...spoon, count: 2.5 } })
+    blur(get('How many', sheet()))
     type(get('How many', sheet()), '201')   // 201 spoons are more than 5000 g
     expect(items()[0].amount).toBe(62.5)
     await click('Delete spoon', sheet())

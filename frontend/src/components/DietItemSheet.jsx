@@ -21,16 +21,30 @@ export function useKeyboardLift() {
   return { ref, onFocus, className: 'kb-lift' }
 }
 
-/* A field whose invalid values never leave it: each valid one goes to onValid as it is typed, an
-   invalid one shows `error`, and on blur the field shows the value again, which is the last valid
-   one. `parse` answers undefined for what is invalid. */
+/* A field whose invalid values never leave it: each valid one goes to onValid as it is typed. A text
+   that turns invalid shows `error` and at once gives back the value the field had when the edit began
+   (a half typed "1/2" must not stay as 1), since the sheet or screen can close with no blur. The text
+   stays; on blur the field shows the value again. `parse` answers undefined for what is invalid, and
+   onValid false when it could not take the value. */
 export function DraftInput({ value, parse, onValid, error, label, note, ...rest }) {
   const [draft, setDraft] = useState(null)
+  const held = useRef(null)   // { from: the value when this edit began, sent: the one it holds now }
   const bad = draft !== null && parse(draft) === undefined
+  const change = text => {
+    const now = parse(String(value))
+    // A new edit, or the value changed under the field (a restore): never give back an older one.
+    if (draft === null || now !== held.current.sent) held.current = { from: now, sent: now }
+    setDraft(text)
+    const h = held.current
+    const typed = parse(text)
+    const next = typed === undefined ? h.from : typed
+    if (next === undefined || (typed === undefined && next === h.sent)) return
+    if (onValid(next) !== false) h.sent = next
+  }
   return <>
     <input className="input" aria-label={label} placeholder={label} aria-invalid={bad || undefined} autoComplete="off" {...rest}
       value={draft ?? value}
-      onChange={e => { setDraft(e.target.value); const v = parse(e.target.value); if (v !== undefined) onValid(v) }}
+      onChange={e => change(e.target.value)}
       onBlur={() => setDraft(null)} />
     {bad ? <Alert>{error}</Alert> : draft !== null && note?.(draft)}
   </>
@@ -151,7 +165,7 @@ function FoodAmount({ item, onChange, bank }) {
     </div>
     <NumberInput key={measure ? `${measure.name}:${measure.grams}` : ''} label={measure ? t('How many') : unitLabel(t('Amount'), item.unit)}
       unit={measure ? '' : item.unit} value={measure ? measure.count : item.amount} parse={parse}
-      error={t('The amount must be above 0 and at most 5000 {0}.', item.unit)}
+      error={measure ? t('The count must be above 0, at most 1000 and at most 5000 {0} in all.', item.unit) : t('The amount must be above 0 and at most 5000 {0}.', item.unit)}
       onValid={n => onChange(rebuilt(item, measure ? { measure: { ...measure, count: n } } : { amount: n }))} />
     <div className="small dim" style={{ marginTop: 6 }}>{describeAmount(item)} · {Math.round(totals.kcal).toLocaleString(dateLocale())} kcal</div>
     <Measures item={item} bank={bank} />
@@ -188,10 +202,12 @@ export function ItemForm({ item, onChange, bank }) {
 export default function DietItemSheet({ item: opened, onChange, close }) {
   const [item, setItem] = useState(opened)
   const bank = useFoodBank(close)
-  const change = next => { if (onChange(next) !== false) setItem(next) }
+  const change = next => { const ok = onChange(next) !== false; if (ok) setItem(next); return ok }
   return <>
     <ItemForm item={item} onChange={change} bank={bank} />
     <div style={{ height: 14 }} />
-    <Button variant="primary" onClick={close}>{t('Done')}</Button>
+    {/* as the picker's Add: not while a field shows an error, and the tap must not blur it first */}
+    <Button variant="primary" onMouseDown={e => e.preventDefault()}
+      onClick={e => { if (!e.currentTarget.closest('.sheet').querySelector('[aria-invalid="true"]')) close() }}>{t('Done')}</Button>
   </>
 }

@@ -136,7 +136,7 @@ export default function DietEditor({ plan, onChange }) {
 
   // Asked first when there is something to lose.
   const ask = (name, hasContent, remove) => (hasContent
-    ? confirmSheet({ title: t('Delete {0}?', name), message: t('Its items are deleted too.'), confirmText: t('Delete'), danger: true, onConfirm: remove })
+    ? confirmSheet({ title: t('Delete {0}?', name), message: t('What it holds is deleted too.'), confirmText: t('Delete'), danger: true, onConfirm: remove })
     : remove())
   const addMenu = () => {
     const id = uid()
@@ -147,7 +147,7 @@ export default function DietEditor({ plan, onChange }) {
     if (apply(p => duplicateMenu(p, menu.id, name))) setPicked(latest.current.menus.at(-1).id)
   }
   // Checked again on confirm: the plan may have been swapped since the question, and one menu stays.
-  const removeMenu = () => ask(menu.name, menu.meals.some(m => m.items.length), () => apply(p => (p.menus.length > 1 ? { ...p, menus: p.menus.filter(m => m.id !== menu.id) } : p)))
+  const removeMenu = () => ask(menu.name, menu.meals.length > 0, () => apply(p => (p.menus.length > 1 ? { ...p, menus: p.menus.filter(m => m.id !== menu.id) } : p)))
   const addMeal = () => setMenu(menu.id, m => ({ ...m, meals: [...m.meals, { id: uid(), name: t('Meal {0}', m.meals.length + 1), time: null, note: '', items: [] }] }))
 
   const at = plan.menus.indexOf(menu)
@@ -189,7 +189,7 @@ export default function DietEditor({ plan, onChange }) {
           <span className="small dim" style={wrap}>{[`${whole(tot.kcal)} kcal`, t('Protein {0} g', whole(tot.p)), t('Carbohydrate {0} g', whole(tot.c)), t('Fat {0} g', whole(tot.f))].join(' · ')}</span>
           <div className="row" style={{ gap: 8, flex: 'none' }}>
             <Arrows name={meal.name} i={i} count={menu.meals.length} onMove={by => setMenu(menu.id, m => ({ ...m, meals: moved(m.meals, i, by) }))}
-              onRemove={() => ask(meal.name, meal.items.length > 0, () => setMenu(menu.id, m => ({ ...m, meals: m.meals.filter(x => x.id !== meal.id) })))} />
+              onRemove={() => ask(meal.name, meal.items.length > 0 || !!meal.note.trim() || !!meal.time, () => setMenu(menu.id, m => ({ ...m, meals: m.meals.filter(x => x.id !== meal.id) })))} />
           </div>
         </div>
         {tot.partial && <div className="small dim">{t('Does not include items without values.')}</div>}

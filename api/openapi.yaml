@@ -5381,7 +5381,7 @@ paths:
               type: object
               required: [_rev]
               properties:
-                note: { type: string, maxLength: 200, description: 'A short note for the student, kept with the version.' }
+                note: { type: string, maxLength: 200, description: 'A short note, kept with the version and shown in the version list.' }
                 _rev: { type: integer, description: 'The `_rev` of the diet plan as last read; 0 when there is none yet.' }
       responses:
         '200':

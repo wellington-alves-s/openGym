@@ -2,7 +2,8 @@
 // itself 800 ms after the last change, each save with the revision the one before returned. Sessions
 // live here and not in a component, as in lib/draft-session.js: leaving the page keeps the edits that
 // did not go up. Of a save's answer only the revision is kept, since the plan on screen may already
-// be ahead of it. A 409 means it changed somewhere else: saving stops until reload().
+// be ahead of it. A 409 means it changed somewhere else: saving stops until reload(). Except when
+// what the server holds is a save of this session whose answer was lost: then it goes on from there.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -13,8 +14,9 @@ import { getDiet, getDietModel, saveDietDraft, saveDietModel } from './trainer-a
 const DEBOUNCE_MS = 800
 const notSent = () => new Error(t('Could not save. Try again.'))
 
-// load(key) → { plan, rev }; save(key, plan, rev) → { rev }. changedText: what a 409 says.
-export function createDietDrafts({ load, save, changedText = () => t('The meal plan changed somewhere else') }) {
+// load(key) → { plan, rev }; save(key, plan, rev) → { rev }. held(e) → { plan, rev }, what the server
+// holds, from a save's 409. changedText: what a 409 says.
+export function createDietDrafts({ load, save, held = () => null, changedText = () => t('The meal plan changed somewhere else') }) {
   const changedElsewhere = () => Object.assign(new Error(changedText()), { status: 409 })
   const sessions = new Map()   // key → session, only while the page is open or holds unsaved edits
   const loading = new Map()    // key → the load under way
@@ -26,19 +28,31 @@ export function createDietDrafts({ load, save, changedText = () => t('The meal p
 
   function createSession(key, doc) {
     const s = { key, plan: doc.plan, rev: doc.rev, status: 'ready', users: 0, timer: null, inFlight: null,
-      dirty: false, failed: false, stopped: false, running: false, held: false }
+      dirty: false, failed: false, stopped: false, running: false, held: false, unanswered: [] }
     const setStatus = status => { s.status = status; emit() }
-    s.conflict = () => { s.stopped = true; clearTimeout(s.timer); s.timer = null; setStatus('conflict') }
+    s.conflict = () => {
+      if (s.stopped) return   // said once; a disposed session says nothing
+      s.stopped = true; clearTimeout(s.timer); s.timer = null; setStatus('conflict')
+      useUI.getState().toast(changedText())
+    }
     s.save = () => {
       clearTimeout(s.timer); s.timer = null
       if (s.stopped || s.held || s.inFlight || !s.dirty) return
       s.dirty = false; s.failed = false
+      const sent = JSON.stringify(s.plan)
       s.inFlight = save(key, s.plan, s.rev)
-        .then(({ rev }) => { s.rev = rev; setStatus('ready') })
+        .then(({ rev }) => { s.rev = rev; s.unanswered = []; setStatus('ready') })
         .catch(e => {
           s.dirty = true
-          if (e?.status === 409) s.conflict()
-          else { s.failed = true; setStatus('unsaved') }
+          if (e?.status !== 409) {
+            s.unanswered.push(sent)   // the server may have stored it all the same
+            s.failed = true; setStatus('unsaved'); return
+          }
+          const theirs = held(e)
+          if (!theirs || !s.unanswered.includes(JSON.stringify(theirs.plan))) return s.conflict()
+          // Ours: take its revision, and `finally` sends what is on screen. With the list empty
+          // again, a second 409 is a conflict.
+          s.rev = theirs.rev; s.unanswered = []
         })
         .finally(() => { s.inFlight = null; if (s.dirty && !s.failed && !s.timer) s.save() })
     }
@@ -48,7 +62,8 @@ export function createDietDrafts({ load, save, changedText = () => t('The meal p
       const next = fn(s.plan)
       if (next === s.plan) return
       s.plan = next
-      if (!s.stopped) { s.dirty = true; s.failed = false; s.schedule() }
+      s.dirty = true   // after a conflict too: leaving has to warn
+      if (!s.stopped) { s.failed = false; s.schedule() }
       emit()
     }
     // → true once every edit is on the server, those made while a save was out included.
@@ -183,11 +198,13 @@ export const studentDietDrafts = createDietDrafts({
     return { plan: diet.draft.plan || emptyPlan(t('Menu {0}', 1)), rev: diet._rev }
   },
   save: async (sid, plan, rev) => ({ rev: (await saveDietDraft(sid, plan, rev)).diet._rev }),
+  held: e => e.data?.diet && { plan: e.data.diet.draft.plan, rev: e.data.diet._rev },
 })
 
 // A diet model's plan, under the model's own revision.
 export const dietModelDrafts = createDietDrafts({
   load: async mid => { const { model } = await getDietModel(mid); return { plan: model.plan, rev: model._rev } },
   save: async (mid, plan, rev) => ({ rev: (await saveDietModel(mid, { plan, _rev: rev })).model._rev }),
+  held: e => e.data?.model && { plan: e.data.model.plan, rev: e.data.model._rev },   // no name goes up, so none is undone
   changedText: () => t('The model changed somewhere else'),
 })

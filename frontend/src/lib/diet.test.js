@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   FOOD_SOURCE, DIET_LIMITS, emptyPlan, foodItem, textItem, itemTotals, mealTotals, menuTotals,
-  planHasItems, duplicateMenu, describeAmount,
+  planHasItems, planHasContent, duplicateMenu, describeAmount,
 } from './diet.js'
 import { FOODS_LIMITS, withFood, withMeasures } from './foods.js'
 import * as server from '../../../api/diet.js'
@@ -88,6 +88,16 @@ describe('planHasItems, duplicateMenu, describeAmount', () => {
     expect(planHasItems(emptyPlan('A'))).toBe(false)
     expect(planHasItems(planOf())).toBe(false)
     expect(planHasItems(planOf(textItem('café')))).toBe(true)
+  })
+
+  it('has content with a plan note, a second menu or any meal; an untouched draft has none', () => {
+    const fresh = emptyPlan('A')
+    expect(planHasContent(null)).toBe(false)
+    expect(planHasContent(fresh)).toBe(false)
+    expect(planHasContent({ ...fresh, until: '2027-01-31', note: '  ' })).toBe(false)
+    expect(planHasContent({ ...fresh, note: 'water' })).toBe(true)
+    expect(planHasContent({ ...fresh, menus: [fresh.menus[0], { id: 'x', name: 'B', meals: [] }] })).toBe(true)
+    expect(planHasContent(planOf())).toBe(true)
   })
 
   it('duplicar cardápio troca todos os ids e não altera o original', () => {

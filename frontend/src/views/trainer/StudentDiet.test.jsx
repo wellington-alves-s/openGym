@@ -232,6 +232,30 @@ describe('the screen', () => {
     expect(sheet().querySelector('input, textarea')).toBeNull()
   })
 
+  it('the PDF right after publishing is the new version, even if reading the versions again fails', async () => {
+    api.publishDiet.mockImplementation(async (id, note, rev) => ({ diet: dietOf({ rev: rev + 1, current: 3 }), v: 3 }))
+    api.getDietVersion.mockResolvedValue({ version: { v: 3, at: T, note: '', plan: planOf() } })
+    await screen()
+    api.getDiet.mockRejectedValue(new Error('offline'))
+    await click('Publish')
+    await click('Publish', sheet())
+    await click('Create PDF')
+    expect(api.getDietVersion).toHaveBeenCalledWith('b', 3)
+  })
+
+  it('a slow read from before the publish does not bring the old version back', async () => {
+    let late
+    api.publishDiet.mockImplementation(async (id, note, rev) => ({ diet: dietOf({ rev: rev + 1, current: 3 }), v: 3 }))
+    api.getDietVersion.mockResolvedValue({ version: { v: 3, at: T, note: '', plan: planOf() } })
+    await screen()
+    api.getDiet.mockImplementation(() => new Promise(resolve => { late = resolve }))
+    await click('Publish')
+    await click('Publish', sheet())
+    await act(async () => late({ diet: dietOf({ rev: 4, current: 2 }) })); await settle()
+    await click('Create PDF')
+    expect(api.getDietVersion).toHaveBeenCalledWith('b', 3)
+  })
+
   it('the PDF is the published version, with the student\'s name', async () => {
     api.getDietVersion.mockResolvedValue({ version: { v: 2, at: T, note: '', plan: planOf([bread], { note: 'as published' }) } })
     await screen()
@@ -285,8 +309,19 @@ describe('the screen', () => {
       expect(api.saveDietDraft.mock.calls.at(-1)[1]).toMatchObject({ until: '2027-03-01', note: 'model note' })
     })
 
-    it('does not ask over a draft with no item', async () => {
-      api.getDiet.mockResolvedValue({ diet: dietOf({ plan: planOf([]) }) })
+    it.each([
+      ['a plan note', { ...planOf([]), note: 'water', menus: [{ id: 'm1', name: 'Training', meals: [] }] }],
+      ['two menus', { ...planOf([]), menus: [{ id: 'm1', name: 'Training', meals: [] }, { id: 'm2', name: 'Rest', meals: [] }] }],
+      ['a meal with no item', planOf([])],
+    ])('asks when the draft has %s', async (what, plan) => {
+      api.getDiet.mockResolvedValue({ diet: dietOf({ plan }) })
+      await screen()
+      await pick()
+      expect(sheet().textContent).toContain('Replace the draft with Cutting?')
+    })
+
+    it('does not ask over an untouched draft', async () => {
+      api.getDiet.mockResolvedValue({ diet: dietOf({ plan: { until: null, note: '', menus: [{ id: 'm1', name: 'Menu 1', meals: [] }] } }) })
       await screen()
       await pick()
       expect(find('Plan note').value).toBe('model note')
@@ -298,6 +333,7 @@ describe('the screen', () => {
     api.createDietModel.mockResolvedValue({ model: { id: 'n' } })
     await screen()
     await click('Save as model')
+    expect(sheet().textContent).toContain('The plan note and meal notes are copied into the model too.')
     type(sheet().querySelector('input[name="name"]'), 'Bulking')
     await act(async () => sheet().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))); await settle()
     expect(api.createDietModel).toHaveBeenCalledWith({ name: 'Bulking', plan: planOf() })

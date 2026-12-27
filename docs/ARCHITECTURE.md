@@ -213,7 +213,8 @@ models in `diet-models.json` and their own foods and household measures in `food
 missing file reads as empty. `api/diet.js` checks shape and limits and `diet-routes.js` holds the
 routes. Every item of a plan is a copy of the food (name, values, measure), so editing or deleting a
 food changes no plan, and the server has no food table: the TACO table ships with the app
-(`lib/taco-data.js`, its own chunk, loaded when a food search opens), where the totals are worked
+(`lib/taco-data.js`, its own chunk, imported when a food search opens; the web service worker
+precaches it like every chunk), where the totals are worked
 out too (`lib/diet.js`, `lib/foods.js`). A billing block freezes the diet version along with the
 training one, in `block.frozenDiet`. The student's app keeps the published version only, in a local
 cache per account that is not part of the synced document (`lib/diet-cache.js`,
