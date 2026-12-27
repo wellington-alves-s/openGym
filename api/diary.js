@@ -13,12 +13,12 @@ import { isDate } from './rx.js';
 import { keys, list, map, record } from './student-projection.js';
 
 // futureDays 2 is "tomorrow" in any time zone, counted from the server's UTC date.
-export const DIARY_LIMITS = { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, measureKeys: 400, pastDays: 731, futureDays: 2, clockSkew: 300000 };
+export const DIARY_LIMITS = { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, foodKeys: 1000, measureKeys: 400, pastDays: 731, futureDays: 2, clockSkew: 300000 };
 
 export const emptyMonth = () => ({ days: {}, plans: {} });
 export const emptyDiaryFoods = () => ({ foods: {}, measures: {} });
 
-const REF = /^\d+:\d+:[\w-]{1,64}$/;   // version:publishedAt:menuId
+const REF = /^\d{1,16}:\d{1,16}:[\w-]{1,64}$/;   // version:publishedAt:menuId
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isKey = k => typeof k === 'string' && k.length > 0 && k.length <= DIARY_LIMITS.slot && k !== '__proto__';
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
@@ -91,6 +91,8 @@ export function applyToFoods(doc, change, now) {
   if (measures) {
     if (!old && Object.keys(doc.measures).length >= DIARY_LIMITS.measureKeys) throw fail('too-many-diary-foods');
     next = { at, list: change.list.map(({ name, grams }) => ({ name, grams })) };
+  } else if (!old && Object.keys(doc.foods).length >= DIARY_LIMITS.foodKeys) {   // removed foods stay as keys
+    throw fail('too-many-diary-foods');
   } else if (change.food === null) {
     next = { at, gone: true };
   } else {

@@ -20,7 +20,7 @@ const foods = (changes, from = emptyDiaryFoods()) => changes.reduce((d, c) => ap
 const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 
 test('limits and empty values', () => {
-  assert.deepEqual(DIARY_LIMITS, { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, measureKeys: 400, pastDays: 731, futureDays: 2, clockSkew: 300000 });
+  assert.deepEqual(DIARY_LIMITS, { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, foodKeys: 1000, measureKeys: 400, pastDays: 731, futureDays: 2, clockSkew: 300000 });
   assert.deepEqual(emptyMonth(), { days: {}, plans: {} });
   assert.deepEqual(emptyDiaryFoods(), { foods: {}, measures: {} });
   assert.notEqual(emptyMonth().days, emptyMonth().days);
@@ -138,6 +138,20 @@ test('200 live own foods, and measures for 400 foods', () => {
   const all = foods(many(400, i => measures(1, 'f' + i)));
   assert.throws(() => applyToFoods(all, measures(1, 'one-more'), NOW), { code: 'too-many-diary-foods' });
   assert.equal(foods([measures(2, 'f0', [])], all).measures.f0.at, 2);
+});
+
+test('own food ids, removed ones included, stop at 1000', () => {
+  const marks = freeze({ foods: Object.fromEntries(many(1000, i => ['f' + i, { at: 1, gone: true }])), measures: {} });
+  for (const c of [{ ...food(1, 'one-more'), food: null }, food(1, 'one-more')])
+    assert.throws(() => applyToFoods(marks, c, NOW), { code: 'too-many-diary-foods' });
+  assert.ok(foods([food(2, 'f0')], marks).foods.f0.food);
+  assert.equal(foods([{ ...food(2, 'f1'), food: null }], marks).foods.f1.at, 2);
+});
+
+test('a ref has at most 16 digits in each number', () => {
+  const [most, over] = ['9'.repeat(16), '9'.repeat(17)];
+  assert.equal(checkChange(day(1, `${most}:${most}:m1`), NOW), null);
+  for (const ref of [`${over}:1:m1`, `1:${over}:m1`]) assert.equal(checkChange(day(1, ref), NOW), 'bad-menu');
 });
 
 test('a trainer reads from the link day, field by field, without notes', () => {
