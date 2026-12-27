@@ -32,7 +32,7 @@ treinar e evoluir, emite e confirma faturas, e o aluno vê tudo isso no app, onl
 
 ## 3. Fora de escopo (inicial)
 
-Pagamento automático por webhook, tabela de alimentos embutida (a rever na etapa 9b), chat, cursos e carteira digital,
+Pagamento automático por webhook, chat, cursos e carteira digital,
 prescrição por IA, vários personais (apenas preparado), edição offline pelo personal.
 
 ## 4. Arquitetura
@@ -118,7 +118,9 @@ e edita; o aluno vê "a seguir" e o avanço.
 
 Em 2026-12-27 a etapa 9 foi dividida em 9a (arquivos), 9b (alimentos e plano), 9c (diário) e 9d (painel e
 relatórios). O aluno passa a registrar o que comeu, além de marcar o plano; o que segue sobre dieta será
-detalhado e, onde preciso, substituído nas specs de 9b a 9d.
+detalhado e, onde preciso, substituído nas specs de 9b a 9d. Alimentos e plano já estão na
+[spec 9b](2026-12-27-etapa9b-alimentos-e-plano-design.md): a tabela TACO entra no app e o check-in passa para
+a 9c.
 
 - **Engajamento** (regra única, testada, configurável): `ativo` com 80% ou mais dos dias previstos nas
   últimas 4 semanas, `oscilando` entre 40% e 80%, `parado` com 14 dias ou mais sem treinar.
@@ -195,7 +197,7 @@ Cada etapa tem spec e plano próprios e termina com testes passando e algo utili
 | 8 | Financeiro | Planos, faturas, link Pix, status da assinatura, painel | 1 |
 | 8b | Finanças do personal | Receitas e despesas do próprio personal, por categoria (decidido em 2026-12-26) | 8 |
 | 9a | Arquivos | PDFs e imagens entre personal e aluno | 1 |
-| 9b | Alimentos e plano | Banco de alimentos (a decidir) e plano alimentar | 1 |
+| 9b | Alimentos e plano | Tabela TACO mais alimentos do personal, e plano alimentar | 1 |
 | 9c | Diário do aluno | Registro do que comeu e marcação do plano | 9b |
 | 9d | Painel e relatórios | Metas, painel e relatórios de nutrição | 9c |
 | 10 | Avaliações | Anamnese, medidas, listas posturais, FC máxima | 1, 3 |
