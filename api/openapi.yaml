@@ -3367,7 +3367,7 @@ paths:
         body weight, own exercises and the settings that change the numbers, always;
         measurements and progress photos by the student's consent at the moment of the call;
         sex, birth date, height, the muscle map figure and the media of workouts and exercises
-        only once the student accepted the current consent text. Never a note. Messages (`toTrainer`) only on
+        only once the student accepted version 2 or later of the consent text. Never a note. Messages (`toTrainer`) only on
         workouts since the link. Approved trainers only, and only for their own joined
         student; anyone else's, an unknown id and a disabled account answer the same 404.
         Every read is audited.
@@ -3386,10 +3386,11 @@ paths:
                     properties:
                       measures: { type: boolean }
                       photos: { type: boolean }
-                      extras: { type: boolean, description: The current consent text was accepted. }
+                      extras: { type: boolean, description: Version 2 or later of the consent text was accepted. }
+                      diet: { type: boolean, description: 'Diet is on and version 3 or later of the consent text was accepted.' }
                   linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
                   versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
-              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true }, linkedAt: 1788700000000, versions: [] }
+              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false }, linkedAt: 1788700000000, versions: [] }
         '400':
           description: '`not-linked`: the student has not joined yet, or the link has ended.'
           content:
@@ -6010,7 +6011,7 @@ paths:
                       - type: 'null'
                   since: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch.' }
                   consent: { $ref: '#/components/schemas/StudentConsent' }
-              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, text: 2, at: "2026-11-06T09:00:00.000Z" } }
+              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, text: 3, at: "2026-11-06T09:00:00.000Z" } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
@@ -6967,7 +6968,7 @@ components:
         measures: { type: boolean, description: Body measurements. }
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
-        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too.' }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary.' }
 
     StudentConsent:
       type: object

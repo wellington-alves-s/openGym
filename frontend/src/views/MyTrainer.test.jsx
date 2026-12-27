@@ -105,25 +105,26 @@ describe('MyTrainer', () => {
     expect(sw(host, 'Diet').getAttribute('aria-checked')).toBe('false')
   })
 
-  it('says what is always shared, what is not, and what two of the switches include', async () => {
+  it('says what is always shared, what is not, and what each switch includes', async () => {
     const host = await open()
     expect(host.textContent).toContain('Rui always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.')
     expect(host.textContent).toContain('Your notes are not shared.')
     expect(sw(host, 'Body measurements').parentElement.textContent).toContain('Includes sex, birth date and height.')
     expect(sw(host, 'Progress photos').parentElement.textContent).toContain('Includes photos and videos of workouts and exercises.')
+    expect(sw(host, 'Diet').parentElement.textContent).toContain('What you log in the diary: meals, foods and amounts. Your notes do not go.')
   })
 
   describe('confirming what is shared', () => {
-    const CHANGED = 'What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.'
+    const CHANGED = 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.'
 
-    it.each([0, 1])('text %i shows the card; Confirm resends the switches as they are, with text 2, and the card goes', async text => {
+    it.each([0, 1, 2])('text %i shows the card; Confirm resends the switches as they are, with text 3, and the card goes', async text => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
       expect(host.textContent).toContain(CHANGED)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 2 }]])
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 3 }]])
       expect(host.textContent).not.toContain(CHANGED)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
@@ -137,7 +138,7 @@ describe('MyTrainer', () => {
       expect(host.textContent).toContain(CHANGED)
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 2 })
+      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 3 })
     })
 
     it('the card stays until the server has the yes, and after a refusal, which is said', async () => {
@@ -156,7 +157,7 @@ describe('MyTrainer', () => {
     })
 
     it('is not asked of a student who already confirmed, or who has no trainer', async () => {
-      mocks.myTrainer.mockResolvedValue(answer({ text: 2 }))
+      mocks.myTrainer.mockResolvedValue(answer({ text: 3 }))
       let host = await open()
       expect(button(host, 'Confirm')).toBeUndefined()
       mocks.myTrainer.mockResolvedValue({ ...answer({ text: 0 }), trainer: null })

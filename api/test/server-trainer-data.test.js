@@ -120,7 +120,7 @@ test('data carries no note, says what is shared, and follows the consent of the 
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('cache-control'), 'no-store');
   assert.deepEqual(Object.keys(r.body).sort(), ['data', 'linkedAt', 'shares', 'versions']);
-  assert.deepEqual(r.body.shares, { measures: true, photos: true, extras: true });
+  assert.deepEqual(r.body.shares, { measures: true, photos: true, extras: true, diet: false });
   assert.equal(r.body.linkedAt, LINKED);
   assert.deepEqual(r.body.versions, CALENDAR);
   assert.doesNotMatch(JSON.stringify(r.body), /SECRET|written before the link|_rev/);
@@ -131,7 +131,7 @@ test('data carries no note, says what is shared, and follows the consent of the 
 
   await consent(s, { photos: false });
   const off = (await dataOf(s)).body;
-  assert.deepEqual(off.shares, { measures: true, photos: false, extras: true });
+  assert.deepEqual(off.shares, { measures: true, photos: false, extras: true, diet: false });
   assert.equal(off.data.dayPhotos, undefined);
   assert.equal(off.data.workouts[3].media, undefined);
 });
@@ -256,7 +256,7 @@ test('consent keeps the version of the text accepted, and reads 0 before any', a
   }
   // A number from the future accepts no future text.
   await consent(s, { text: 999 });
-  assert.equal(await read(), 2);
+  assert.equal(await read(), 3);
 });
 
 test('a join stores the version of the text when the body sends it, by password or passkey', async t => {
@@ -266,7 +266,7 @@ test('a join stores the version of the text when the body sends it, by password 
 
   const pw = await s.call(`/api/join/${await code('Rita')}/password`, { method: 'POST', body: { password: 'correct horse battery staple', consent: { measures: true, text: 999 } } });
   assert.equal(pw.status, 200);
-  assert.equal(stored(pw.body.user.id), 2);
+  assert.equal(stored(pw.body.user.id), 3);
 
   const c = await code('Bia');
   const opt = await s.call(`/api/join/${c}/options`, { method: 'POST', body: {} });

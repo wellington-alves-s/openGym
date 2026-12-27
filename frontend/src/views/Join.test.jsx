@@ -89,13 +89,13 @@ describe('Join', () => {
     expect(page.textContent).not.toContain('AAAA-BBBB-CCCC')
   })
 
-  it('says what is always shared, what is not, and what two of the switches include', async () => {
+  it('says what is always shared, what is not, and what each switch includes', async () => {
     const page = await open()
     expect(page.textContent).toContain('Di always sees your workouts and routines, body weight and goal, exercises you created and the messages you write.')
     expect(page.textContent).toContain('Your notes are not shared.')
     expect(sw(page, 'Body measurements').parentElement.textContent).toContain('Includes sex, birth date and height.')
     expect(sw(page, 'Progress photos').parentElement.textContent).toContain('Includes photos and videos of workouts and exercises.')
-    expect(sw(page, 'Diet').parentElement.textContent).toBe('Diet')
+    expect(sw(page, 'Diet').parentElement.textContent).toContain('What you log in the diary: meals, foods and amounts. Your notes do not go.')
   })
 
   it('sends what was switched on, as booleans, with the edited name', async () => {
@@ -107,7 +107,7 @@ describe('Join', () => {
     fillPassword(page)
     await submit(page)
     expect(mocks.joinWithPassword).toHaveBeenCalledWith('AAAA-BBBB-CCCC', {
-      name: 'Bob', password: 'correct horse battery', consent: { measures: true, photos: false, diet: false, text: 2 } })
+      name: 'Bob', password: 'correct horse battery', consent: { measures: true, photos: false, diet: false, text: 3 } })
     expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
   })
 
@@ -217,7 +217,7 @@ describe('Join', () => {
     expect(byPlaceholder(page, 'Password')).toBeNull()
     act(() => sw(page, 'Diet').click())
     await submit(page)
-    expect(mocks.joinWithPasskey).toHaveBeenCalledWith('AAAA-BBBB-CCCC', { name: 'Bo', consent: { measures: false, photos: false, diet: true, text: 2 } })
+    expect(mocks.joinWithPasskey).toHaveBeenCalledWith('AAAA-BBBB-CCCC', { name: 'Bo', consent: { measures: false, photos: false, diet: true, text: 3 } })
     expect(mocks.setUser).toHaveBeenCalled()
   })
 

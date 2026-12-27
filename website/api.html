@@ -2212,7 +2212,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: read a student's training and body data</span>
   </summary>
   <div class="ep-body">
-<p>A filtered copy of the student's document, built field by field: workouts, routines, body weight, own exercises and the settings that change the numbers, always; measurements and progress photos by the student's consent at the moment of the call; sex, birth date, height, the muscle map figure and the media of workouts and exercises only once the student accepted the current consent text. Never a note. Messages (<code>toTrainer</code>) only on workouts since the link. Approved trainers only, and only for their own joined student; anyone else's, an unknown id and a disabled account answer the same 404. Every read is audited.</p>
+<p>A filtered copy of the student's document, built field by field: workouts, routines, body weight, own exercises and the settings that change the numbers, always; measurements and progress photos by the student's consent at the moment of the call; sex, birth date, height, the muscle map figure and the media of workouts and exercises only once the student accepted version 2 or later of the consent text. Never a note. Messages (<code>toTrainer</code>) only on workouts since the link. Approved trainers only, and only for their own joined student; anyone else's, an unknown id and a disabled account answer the same 404. Every read is audited.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -8573,7 +8573,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">text</span>
     <span class="p-type">integer</span>
-    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too.</span>
+    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary.</span>
   </div>
 </div>
   </div>

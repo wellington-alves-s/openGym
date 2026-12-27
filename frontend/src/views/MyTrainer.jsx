@@ -91,7 +91,7 @@ export default function MyTrainer() {
       </div>
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">
-      <div className="small" style={{ marginBottom: 10 }}>{t('What you share has changed. Sex, birth date, height and the photos of workouts and exercises only go once you confirm.')}</div>
+      <div className="small" style={{ marginBottom: 10 }}>{t('What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.')}</div>
       <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
     </div>}
     <ShareChoices trainer={info.trainer.name} consent={consent} busy={saving} onFlip={key => save({ [key]: !consent[key] })} />
