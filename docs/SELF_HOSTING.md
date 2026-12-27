@@ -501,7 +501,8 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Ending a link.** Either side can unlink at any time. The student keeps their account and data,
   and the trainer loses access to them. Deleting or disabling a trainer unlinks all their students,
   and enabling the account again does not bring the links back. Deleting a trainer account also
-  deletes the trainer's folder of student records, invoices and billing history included. Unlinking
+  deletes the trainer's folder of student records, invoices and billing history included, and their
+  cash book. Unlinking
   ends the student's billing plan; the invoices already issued stay with the trainer, and their
   payment links keep working, except while the trainer's account is disabled.
 - **Leaving is for good, for now.** A student who leaves their trainer keeps a plain account of
@@ -524,6 +525,11 @@ TRAINER_MODE=1             # personal trainers and their students
   its [activity log](#the-activity-log) records billing settings changes, invoice changes and payment
   reports, with the trainer's or student's name (`AUDIT_LOG=0` turns the whole log off). Whoever can
   open the files in `./data` can still read everything.
+- **My cash.** A trainer can note their own income and expenses, by category, and see the month's
+  balance. Paid student invoices are counted in by themselves. It is kept in
+  `trainers/<id>/cashbook.json`. The admin dashboard shows nothing of it and what is entered there is not
+  written to the activity log; like the rest of `./data`, whoever can open the folder or a backup of it
+  can read it.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
   else, and set a student, invited or linked, aside as inactive. That changes nothing in the
@@ -569,13 +575,15 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Before a second month.** Update every student's app before you publish a program with more
   than one month: an older app only understands a one-month plan.
 - **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans),
-  `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json` and
-  `trainers/<id>/billing/` (the invoices) with the rest of `./data`.
+  `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json`,
+  `trainers/<id>/billing/` (the invoices) and `trainers/<id>/cashbook.json` (the cash book) with the
+  rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
   every student has an up-to-date app: an older build lets them edit the prescribed routines. While
-  it is off, payment links stop working and no invoice is issued; the billing files stay. Turning it
+  it is off, payment links stop working and no invoice is issued; the billing files and the cash books
+  stay. Turning it
   back on issues the invoices for the due dates that passed meanwhile, with those past dates. Any of
   them overdue by more than the pause days pauses new plans for a student who has the pause switched
   on. To avoid that, mark students inactive before switching off and reactivate them after it is back
@@ -880,7 +888,7 @@ tar czf opengym-backup-$(date +%F).tar.gz data/
 
 That archive contains all profiles, passkeys and workout history — and, if the activity log is
 on, `audit.log` with everyone's sign-in times. With [trainer mode](#trainer-mode-optional) it also
-holds financial records: trainers' Pix keys and every invoice. Worth knowing before you ship the
+holds financial records: trainers' Pix keys, every invoice and the trainers' cash books. Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 

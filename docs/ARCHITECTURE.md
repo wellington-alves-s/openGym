@@ -141,8 +141,9 @@ imported. When you change one side, change the other in the same pull request:
 | `lib/nudge.js` | `api/nudge.js` | mirrored cases in `lib/nudge.test.js` and `api/test/nudge.test.js` |
 | `lib/queue.js` | `api/queue.js` | mirrored cases in `lib/queue.test.js` and `api/test/queue.test.js` |
 | `lib/billing.js` (`isOverdue`) | `api/billing.js` | each side has its own test |
+| `lib/cashbook.js` (built-in category ids) | `api/cashbook.js` | each side has its own test |
 
-The last three have no test that compares the code itself, so a change on one side only is not
+The last four have no test that compares the code itself, so a change on one side only is not
 caught automatically.
 
 The Coach goes the other way: `frontend/src/lib/coach-local.js` imports `api/coach/core/` directly,
@@ -187,6 +188,13 @@ reported as paid, so nothing they already have is taken away. `?pay=CODE` opens 
 (`GET /api/pay/{code}` and `POST /api/pay/{code}/reported`); the code is kept out of the API's own
 log lines and blanked in nginx's access log. The app keeps no financial data on the device. `data/` therefore holds financial
 records and belongs in the backup.
+
+A trainer also has a cash book of their own, "My cash" beside the students in Finance.
+`api/cashbook.js` and `cashbook-routes.js` keep the trainer's categories and entries in
+`trainers/<id>/cashbook.json`. Paid invoices are not copied there: the app joins them to the entries
+when it shows a month (`lib/cashbook.js`), and shows no income or balance when a student's billing
+cannot be read. Nothing entered in it is audited, the admin dashboard has no view of it, and the app
+keeps it in memory only.
 
 ## Exercise media
 

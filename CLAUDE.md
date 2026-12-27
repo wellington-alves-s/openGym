@@ -232,6 +232,11 @@ the student's rx routes serve. `?pay=CODE` (`views/Pay.jsx`, `/api/pay/{code}`) 
 code is built on the client (`lib/pix.js`). A payment code never reaches a log or the audit, billing answers are
 `no-store`, and nothing financial goes into `useStore` or `localStorage`.
 
+The trainer's own cash book ("My cash", `/finance?tab=cash`) is `api/cashbook.js` and `cashbook-routes.js`, per
+trainer in `cashbook.json` (own categories and entries; only a missing file reads as empty). Paid invoices are never
+copied into it: `lib/cashbook.js` (`monthBook`) joins them on the client, and leaves income and balance out when a
+student's billing cannot be read. Nothing entered there is audited, and the app keeps it in memory only.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;
@@ -246,7 +251,8 @@ together: `lib/sync-merge.js` and `api/sync-stamps.js` (parity test; both list t
 such as `bodyNotes`), `lib/glyphs.js` and
 `api/coach/core/glyphs.js` (parity test), `lib/nudge.js` and `api/nudge.js`, `lib/queue.js` and
 `api/queue.js` (mirrored test cases only, nothing compares the code), `isOverdue` in `lib/billing.js` and
-`api/billing.js` (nothing compares them either), `CONSENT_TEXT` in
+`api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
+`api/cashbook.js` (nor these), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js`, and the measurement keys of
 `lib/measurements.js` in `api/student-projection.js`. The other way round,
 `lib/coach-local.js` imports `api/coach/core/` directly so the phones run the same coach pipeline.
