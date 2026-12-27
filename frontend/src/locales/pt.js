@@ -3217,6 +3217,7 @@ export default {
   'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
   'What you log in the diary: meals, foods and amounts. Your notes do not go.': 'O que registas no diário: refeições, alimentos e quantidades. As anotações não vão.',
   'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.': 'O que partilhas mudou. O sexo, a data de nascimento, a altura, as fotos de treinos e exercícios e, com a Dieta ligada, o teu diário alimentar só são enviados depois de confirmares.',
+  'What you share has changed. With Diet on, your food diary only goes once you confirm.': 'O que partilhas mudou. Com a Dieta ligada, o teu diário alimentar só é enviado depois de confirmares.',
   'WhatsApp for students': 'WhatsApp para alunos',
   'Newcomer': 'Novo',
   'This number cannot open WhatsApp. Include the country code.': 'Este número não abre o WhatsApp. Inclui o indicativo do país.',

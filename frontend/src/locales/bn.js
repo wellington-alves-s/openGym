@@ -3296,6 +3296,7 @@ export default {
   'Includes photos and videos of workouts and exercises.': 'Includes photos and videos of workouts and exercises.',
   'What you log in the diary: meals, foods and amounts. Your notes do not go.': 'What you log in the diary: meals, foods and amounts. Your notes do not go.',
   'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.': 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.',
+  'What you share has changed. With Diet on, your food diary only goes once you confirm.': 'What you share has changed. With Diet on, your food diary only goes once you confirm.',
   'WhatsApp for students': 'WhatsApp for students',
   'Newcomer': 'Newcomer',
   'This number cannot open WhatsApp. Include the country code.': 'This number cannot open WhatsApp. Include the country code.',

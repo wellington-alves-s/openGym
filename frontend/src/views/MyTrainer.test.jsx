@@ -116,16 +116,18 @@ describe('MyTrainer', () => {
 
   describe('confirming what is shared', () => {
     const CHANGED = 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.'
+    const DIARY = 'What you share has changed. With Diet on, your food diary only goes once you confirm.'
 
-    it.each([0, 1, 2])('text %i shows the card; Confirm resends the switches as they are, with text 3, and the card goes', async text => {
+    it.each([[0, CHANGED, DIARY], [1, CHANGED, DIARY], [2, DIARY, CHANGED]])('text %i shows its own card; Confirm resends the switches as they are, with text 3, and the card goes', async (text, shown, other) => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
-      expect(host.textContent).toContain(CHANGED)
+      expect(host.textContent).toContain(shown)
+      expect(host.textContent).not.toContain(other)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
       expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 3 }]])
-      expect(host.textContent).not.toContain(CHANGED)
+      expect(host.textContent).not.toContain(shown)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
 
