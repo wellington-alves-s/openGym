@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { bankChanges, bankDoc, batches, changeKey, emptyFoods, emptyMonth, enqueue, mergeFoods, mergeMonth, newest, overlayFoods, overlayMonth, settle } from './diary-queue.js'
+
+const meal = (at, slot = 'lunch', over = {}) => ({ kind: 'meal', date: '2026-12-27', slot, at, entry: { name: 'Lunch', time: null, skipped: false, asPlanned: true, items: [], note: '' }, ...over })
+const dayOf = (at, ref = '1:1:a', over = {}) => ({ kind: 'day', date: '2026-12-27', at, ref, menu: { id: 'a', name: 'Day', meals: [] }, ...over })
+const list = q => Object.values(q)
+const month = (slot, at, extra = {}) => ({ days: { '2026-12-27': { meals: { [slot]: { at, name: slot, ...extra } } } }, plans: {} })
+
+describe('the send queue', () => {
+  it('names each unit of writing', () => {
+    expect([meal(1), dayOf(1), { kind: 'food', id: 'x' }, { kind: 'measures', food: 'x' }].map(changeKey))
+      .toEqual(['m|2026-12-27|lunch', 'd|2026-12-27', 'f|x', 's|x'])
+  })
+  it('keeps the edit made while the send was out', () => {
+    const sent = [meal(10)]
+    const queue = enqueue(enqueue({}, sent[0]), meal(11))
+    expect(list(settle(queue, sent, [{ ok: true, at: 10 }]))).toEqual([meal(11)])
+  })
+  it('an edit stamped no later than the queued one still replaces it', () => {
+    const [kept] = list(enqueue(enqueue({}, meal(10)), meal(5, 'lunch', { entry: { gone: true } })))
+    expect(kept).toMatchObject({ at: 11, entry: { gone: true } })
+  })
+  it('a clock ahead still empties the queue', () => {
+    expect(settle(enqueue({}, meal(99)), [meal(99)], [{ ok: true, at: 50 }])).toEqual({})
+  })
+  it('a change with no answer stays', () => {
+    expect(list(settle(enqueue({}, meal(1)), [meal(1)], []))).toEqual([meal(1)])
+  })
+  it('a refused change stays, marked, and is not sent again until edited', () => {
+    const q = settle(enqueue({}, meal(1)), [meal(1)], [{ ok: false, code: 'month-full' }])
+    expect(list(q)[0].refused).toBe('month-full')
+    expect(batches(q)).toEqual([])
+    expect(batches(enqueue(q, meal(2)))).toEqual([[meal(2)]])
+  })
+  it('splits by count and by bytes, day changes first', () => {
+    const many = Array.from({ length: 101 }, (_, i) => meal(1, 's' + i)).reduce(enqueue, {})
+    expect(batches(many).map(b => b.length)).toEqual([100, 1])
+
+    const big = note => [meal(1, 'a'), meal(1, 'b')].map(c => ({ ...c, entry: { ...c.entry, note } })).reduce(enqueue, {})
+    expect(batches(big('x'.repeat(500000))).map(b => b.length)).toEqual([1, 1])
+    // 500 000 bytes in 250 000 characters: `length` would let both in one
+    expect(batches(big('é'.repeat(250000))).map(b => b.length)).toEqual([1, 1])
+    // one change over the ceiling still goes, alone
+    expect(batches(big('x'.repeat(1000000))).map(b => b.length)).toEqual([1, 1])
+
+    expect(batches([meal(1), dayOf(1)].reduce(enqueue, {}))[0].map(c => c.kind)).toEqual(['day', 'meal'])
+  })
+  it('joins two copies by the newest at of each key', () => {
+    expect(list(newest(enqueue({}, meal(5)), enqueue({}, meal(3))))).toEqual([meal(5)])
+    expect(list(newest(enqueue({}, meal(3)), enqueue({}, meal(5))))).toEqual([meal(5)])
+  })
+})
+
+describe('overlay and merge', () => {
+  it('shows what waits over the month, the newest of each', () => {
+    const doc = month('lunch', 5)
+    const q = [meal(9), meal(2, 'dinner'), dayOf(3), meal(1, 'other', { date: '2027-01-01' })].reduce(enqueue, {})
+    const day = overlayMonth(doc, '2026-12', q).days['2026-12-27']
+    expect(day.meals.lunch).toMatchObject({ at: 9, name: 'Lunch' })
+    expect(day.meals.dinner.at).toBe(2)
+    expect(day.plan).toEqual({ at: 3, ref: '1:1:a' })
+    expect(overlayMonth(doc, '2026-12', q).plans['1:1:a'].name).toBe('Day')
+    expect(Object.keys(overlayMonth(doc, '2026-12', q).days)).toEqual(['2026-12-27'])
+    expect(overlayMonth(doc, '2026-12', enqueue({}, meal(4))).days['2026-12-27'].meals.lunch.name).toBe('lunch')
+  })
+  it('a removal overlays as a gone mark', () => {
+    const q = enqueue({}, meal(9, 'lunch', { entry: { gone: true } }))
+    expect(overlayMonth(month('lunch', 5), '2026-12', q).days['2026-12-27'].meals.lunch).toEqual({ at: 9, gone: true })
+  })
+  it('a slot called like a prototype property is a plain key', () => {
+    const q = enqueue({}, meal(1, 'constructor'))
+    expect(overlayMonth(emptyMonth(), '2026-12', q).days['2026-12-27'].meals.constructor.at).toBe(1)
+  })
+  it('merges by at, gone like any other, and drops unused menus', () => {
+    const a = { days: { '2026-12-27': { plan: { at: 1, ref: '1:1:a' }, meals: { x: { at: 5 }, y: { at: 1 } } } }, plans: { '1:1:a': 'A' } }
+    const b = { days: { '2026-12-27': { plan: { at: 2, ref: '1:1:b' }, meals: { x: { at: 4 }, y: { at: 2, gone: true } } } }, plans: { '1:1:b': 'B' } }
+    const merged = { days: { '2026-12-27': { plan: { at: 2, ref: '1:1:b' }, meals: { x: { at: 5 }, y: { at: 2, gone: true } } } }, plans: { '1:1:b': 'B' } }
+    expect(mergeMonth(a, b)).toEqual(merged)
+    expect(mergeMonth(b, a)).toEqual(merged)
+    expect(mergeFoods({ foods: { f: { at: 2, gone: true } }, measures: { f: { at: 1, list: [] } } }, { foods: { f: { at: 1 } }, measures: { f: { at: 3, list: [] } } }))
+      .toEqual({ foods: { f: { at: 2, gone: true } }, measures: { f: { at: 3, list: [] } } })
+  })
+})
+
+describe('the food bank', () => {
+  const food = (id, name) => ({ id, name, unit: 'g', per100: { kcal: 1, p: 1, c: 1, f: 1, fib: 1 } })
+  const doc = { foods: { a: { at: 100, food: food('a', 'A') }, b: { at: 1, food: food('b', 'B') }, z: { at: 1, gone: true } }, measures: { a: { at: 1, list: [{ name: 'cup', grams: 1 }] }, b: { at: 1, list: [] } } }
+
+  it('lists the live foods and measures', () => {
+    expect(bankDoc(doc)).toEqual({ foods: [food('a', 'A'), food('b', 'B')], measures: { a: [{ name: 'cup', grams: 1 }] } })
+    expect(bankDoc(emptyFoods())).toEqual({ foods: [], measures: {} })
+  })
+  it('turns an edit of the bank into changes, only for what changed', () => {
+    const before = bankDoc(doc)
+    expect(bankChanges(before, structuredClone(before), doc, 5)).toEqual([])
+    const after = { foods: [food('a', 'A2'), food('n', 'N')], measures: {} }
+    const changes = bankChanges(before, after, doc, 5)
+    expect(changes).toEqual([
+      { kind: 'food', id: 'a', at: 101, food: food('a', 'A2') },   // after what is known, though the clock says 5
+      { kind: 'food', id: 'b', at: 5, food: null },
+      { kind: 'food', id: 'n', at: 5, food: food('n', 'N') },
+      { kind: 'measures', food: 'a', at: 5, list: [] },
+    ])
+    expect(bankDoc(overlayFoods(doc, changes.reduce(enqueue, {})))).toEqual({ foods: [food('a', 'A2'), food('n', 'N')], measures: {} })
+  })
+  it('a food created again takes the at of its gone mark into account', () => {
+    expect(bankChanges(bankDoc(doc), { foods: [...bankDoc(doc).foods, food('z', 'Z')], measures: bankDoc(doc).measures }, { ...doc, foods: { ...doc.foods, z: { at: 50, gone: true } } }, 5)[0].at).toBe(51)
+  })
+})

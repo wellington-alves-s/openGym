@@ -62,6 +62,7 @@ import { PhaseGate, UnderPageContext } from './lib/draft-session.js'
 import { isPendingTrainer, isApprovedTrainer, isStudent, homeFor } from './lib/roles.js'
 import PrescriptionSync from './components/PrescriptionSync.jsx'
 import DietSync from './components/DietSync.jsx'
+import DiarySync from './components/DiarySync.jsx'
 import { isPrescribed } from './lib/prescription.js'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
@@ -443,6 +444,7 @@ function Shell() {
       <TimerFlash />
       {user && (isStudent(user) || holdsRx) && <PrescriptionSync />}
       {isStudent(user) && <DietSync />}
+      {isStudent(user) && <DiarySync />}
       {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
           over a running workout or the first-launch screens. */}
       {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer hidden={inWorkout || loc.pathname === '/workout'} />}

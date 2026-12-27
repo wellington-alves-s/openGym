@@ -104,6 +104,12 @@ export async function writeJsonFile(name, data) {
     await Filesystem.writeFile({ path: name, directory: Directory.Data, data: JSON.stringify(data), encoding: Encoding.UTF8 })
   } catch (e) { /* not a Capacitor build, or the write failed — the caller's in-memory copy stands */ }
 }
+export async function deleteJsonFile(name) {
+  try {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem')
+    await Filesystem.deleteFile({ path: name, directory: Directory.Data })
+  } catch (e) { /* not a Capacitor build, or there was no file */ }
+}
 
 // Where the pairing lives. It holds the session token, so on iOS it stays out of iCloud and
 // computer backups: Library/NoCloud (Directory.LibraryNoCloud) is excluded from them, where

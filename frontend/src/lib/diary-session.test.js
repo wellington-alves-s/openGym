@@ -1,0 +1,405 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openDiaryDb } from './diary-db.js'
+import { createDiarySession, diaryPending, diarySession, flushDiary, forgetDiary, wipeDiary } from './diary-session.js'
+import { emptyFoods, emptyMonth } from './diary-queue.js'
+
+const TODAY = '2026-12-27'
+const entry = (name, note = '') => ({ name, time: null, skipped: false, asPlanned: false, items: [], note })
+const meal = (slot, at = 10, date = TODAY) => ({ kind: 'meal', date, slot, at, entry: entry(slot) })
+const lunch = meal('lunch'), dinner = meal('dinner')
+const fail = status => Object.assign(new Error('x'), status === undefined ? {} : { status })
+
+// A server that takes everything and remembers nothing unless a test says so.
+const server = () => ({
+  myDiary: vi.fn(async () => ({ months: [], foods: emptyFoods() })),
+  myDiaryMonth: vi.fn(async () => emptyMonth()),
+  putDiary: vi.fn(async changes => ({ results: changes.map(c => ({ ok: true, at: c.at })) })),
+})
+const offline = () => {
+  const api = server()
+  for (const fn of Object.values(api)) fn.mockRejectedValue(new TypeError('network'))
+  return api
+}
+const session = (db, over = {}) => createDiarySession({ uid: 'u1', db, api: over.api || offline(), today: () => TODAY, isCurrent: () => true, ...over })
+const mem = () => openDiaryDb({ idb: null })
+const meals = (s, month = '2026-12', date = TODAY) => Object.keys(s.getState().months[month]?.days[date]?.meals ?? {}).sort()
+const gate = () => { let open; const wait = new Promise(r => { open = r }); return { wait, open } }
+
+beforeEach(() => localStorage.clear())
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the device queue', () => {
+  it('two tabs offline keep both pending meals', async () => {
+    const db = mem(), a = session(db), b = session(db)
+    await a.load(); await b.load()
+    await a.write([lunch]); await b.write([dinner])
+    expect(Object.keys(await db.get('u1|queue')).sort()).toEqual(['m|2026-12-27|dinner', 'm|2026-12-27|lunch'])
+  })
+
+  it('without IndexedDB says it does not keep, and still works', async () => {
+    const s = session(mem())
+    await s.load()
+    expect(s.getState()).toMatchObject({ ready: true, persistent: false, offline: true })
+    await s.write([lunch])
+    expect(meals(s)).toEqual(['lunch'])
+    expect(s.pending()).toBe(1)
+  })
+
+  it('a full store keeps the change in memory, sends it, and never throws', async () => {
+    const db = { ...mem(), ready: Promise.resolve(true), update: vi.fn(async () => { throw new Error('full') }) }
+    const api = offline()
+    const s = session(db, { api })
+    await s.load()
+    await s.write([lunch])
+    expect(s.getState().persistent).toBe(false)
+    expect(s.pending()).toBe(1)
+    api.putDiary.mockImplementation(server().putDiary)
+    api.putDiary.mockClear()
+    await s.flush()
+    expect(api.putDiary.mock.calls.flatMap(c => c[0])).toEqual([lunch])
+    expect(s.pending()).toBe(0)
+    expect(meals(s)).toEqual(['lunch'])
+  })
+
+  it('a store that fails only on the settle sends once per flush', async () => {
+    const real = mem()
+    let full = false
+    const api = server()
+    api.putDiary.mockImplementation(async changes => { full = true; return { results: changes.map(c => ({ ok: true, at: c.at })) } })
+    const s = session({ ...real, update: (k, fn) => (full ? Promise.reject(new Error('full')) : real.update(k, fn)) }, { api })
+    await s.write([lunch])
+    await s.flush()
+    expect(api.putDiary).toHaveBeenCalledTimes(1)
+    expect(s.pending()).toBe(0)
+    expect(meals(s)).toEqual(['lunch'])
+  })
+
+  it.each([undefined, 404, 500, 401])('a send that fails with %s leaves the queue whole', async status => {
+    const db = mem(), api = server()
+    api.putDiary.mockRejectedValue(fail(status))
+    const s = session(db, { api })
+    await s.write([lunch, dinner])
+    await s.flush()
+    expect(s.pending()).toBe(2)
+    expect(Object.values(await db.get('u1|queue')).some(c => c.refused)).toBe(false)
+    expect(s.getState().offline).toBe(status === undefined || status === 500)
+  })
+
+  it('an answer it cannot read leaves the queue whole', async () => {
+    const api = server()
+    api.putDiary.mockResolvedValue({})
+    const s = session(mem(), { api })
+    await s.write([lunch])
+    await s.flush()
+    expect(s.pending()).toBe(1)
+  })
+
+  it.each([413, 400])('a whole send refused with %s is split, and nothing is discarded', async status => {
+    const api = server()
+    api.putDiary.mockImplementation(async changes => {
+      if (changes.length > 1 || changes[0].slot === 'dinner') throw fail(status)
+      return { results: [{ ok: true, at: changes[0].at }] }
+    })
+    const s = session(mem(), { api })
+    await s.write([dinner, lunch])
+    await s.flush()
+    expect(Object.keys(s.getState().queue)).toEqual(['m|2026-12-27|dinner'])
+    // too big on its own: marked, so it stops being sent; a 400 just waits
+    expect(Object.values(s.getState().queue)[0].refused).toBe(status === 413 ? 'too-big' : undefined)
+    expect(meals(s)).toEqual(['dinner', 'lunch'])
+  })
+
+  it('keeps a refused change marked on the screen', async () => {
+    const api = server()
+    api.putDiary.mockResolvedValue({ results: [{ ok: false, code: 'month-full' }] })
+    const s = session(mem(), { api })
+    await s.write([lunch])
+    await s.flush()
+    expect(s.getState().queue['m|2026-12-27|lunch'].refused).toBe('month-full')
+    expect(meals(s)).toEqual(['lunch'])
+  })
+
+  it('a change written while a send is out goes in that same flush', async () => {
+    const api = server(), first = gate()
+    const sent = []
+    api.putDiary.mockImplementation(async changes => {
+      sent.push(changes.map(c => c.slot))
+      if (sent.length === 1) await first.wait
+      return { results: changes.map(c => ({ ok: true, at: c.at })) }
+    })
+    const s = session(mem(), { api })
+    await s.write([lunch])
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    await s.write([dinner])
+    const done = s.flush()
+    first.open()
+    await done
+    expect(sent).toEqual([['lunch'], ['dinner']])
+    expect(s.pending()).toBe(0)
+  })
+
+  it('what another tab sent does not come back, and stays on this screen', async () => {
+    const db = mem(), a = session(db), b = session(db, { api: server() })
+    await a.write([lunch])
+    await b.load(); await b.flush()
+    await a.load()
+    expect(a.pending()).toBe(0)
+    expect(await db.get('u1|queue')).toEqual({})
+    expect(meals(a)).toEqual(['lunch'])
+  })
+
+  it('writes the phone file on every change of the queue, and reads it back once', async () => {
+    let saved = { 'm|2026-12-27|lunch': lunch }
+    const file = { read: vi.fn(async () => saved), write: vi.fn(async q => { saved = q }), remove: vi.fn(async () => { saved = null }) }
+    const db = mem()
+    await db.set('u1|queue', { 'm|2026-12-27|lunch': meal('lunch', 1), 'm|2026-12-27|dinner': dinner })
+    const api = offline()
+    const s = session(db, { api, file })
+    await s.load()
+    expect(s.getState().queue['m|2026-12-27|lunch'].at).toBe(10)
+    expect(Object.keys(saved)).toHaveLength(2)
+    api.putDiary.mockImplementation(server().putDiary)
+    await s.flush()
+    expect(saved).toEqual({})
+    await s.load()
+    expect(file.read).toHaveBeenCalledTimes(1)
+    await s.forget({ queue: true })
+    expect(file.remove).toHaveBeenCalled()
+    expect(saved).toBeNull()
+  })
+})
+
+describe('what was sent and downloaded', () => {
+  it('stays when the month cannot be read back', async () => {
+    const api = server()
+    api.myDiaryMonth.mockRejectedValue(fail(500))
+    const db = mem(), s = session(db, { api })
+    await s.write([lunch])
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    expect(meals(s)).toEqual(['lunch'])
+    expect(Object.keys((await db.get('u1|month|2026-12')).days[TODAY].meals)).toEqual(['lunch'])
+    expect(s.getState().index).toEqual(['2026-12'])
+  })
+
+  it('keeps the at the server stored, and leaves a stale change out', async () => {
+    const api = server()
+    api.putDiary.mockImplementation(async () => ({ results: [{ ok: true, at: 7 }, { ok: true, at: 99, stale: true }] }))
+    const s = session(mem(), { api })
+    await s.write([lunch, dinner])
+    await s.flush()
+    expect(s.getState().months['2026-12'].days[TODAY].meals.lunch.at).toBe(7)
+    expect(meals(s)).toEqual(['lunch'])
+    expect(s.pending()).toBe(0)
+  })
+
+  it('an old download that lands after the send takes nothing away', async () => {
+    const api = server(), old = gate()
+    api.myDiaryMonth.mockImplementationOnce(async () => { await old.wait; return emptyMonth() })
+    const s = session(mem(), { api })
+    const loading = s.loadMonth('2026-12')
+    await s.write([lunch])
+    await s.flush()
+    old.open()
+    await loading
+    expect(meals(s)).toEqual(['lunch'])
+  })
+
+  it('load brings the server’s months and foods', async () => {
+    const api = server()
+    const doc = { days: { [TODAY]: { meals: { lunch: { at: 1, ...entry('lunch') } } } }, plans: {} }
+    api.myDiary.mockResolvedValue({ months: ['2025-03', '2026-12'], foods: { foods: { a: { at: 1, gone: true } }, measures: {} } })
+    api.myDiaryMonth.mockResolvedValue(doc)
+    const db = mem(), s = session(db, { api })
+    await s.load()
+    expect(api.myDiaryMonth.mock.calls).toEqual([['2026-12']])
+    expect(meals(s)).toEqual(['lunch'])
+    expect(s.getState().index).toEqual(['2025-03', '2026-12'])
+    expect(s.getState().foods.foods.a.gone).toBe(true)
+    expect(s.getState().offline).toBe(false)
+    expect(s.getState()).toBe(s.getState())
+    // and it is there on the next start without a network
+    const again = session(db)
+    await again.load()
+    expect(meals(again)).toEqual(['lunch'])
+    expect(again.getState().foods.foods.a.gone).toBe(true)
+  })
+
+  it('an older month is read on demand, and only kept in memory', async () => {
+    const api = offline()
+    const db = mem(), s = session(db, { api })
+    await s.write([meal('lunch', 10, '2026-09-01')])
+    expect(await s.loadMonth('2026-09')).toBe(false)
+    expect(s.getState().months['2026-09']).toBeUndefined()
+    api.myDiaryMonth.mockResolvedValue(emptyMonth())
+    expect(await s.loadMonth('2026-09')).toBe(true)
+    expect(meals(s, '2026-09', '2026-09-01')).toEqual(['lunch'])
+    expect(await db.get('u1|month|2026-09')).toBeUndefined()
+  })
+
+  it('a month that is no longer editable leaves the device', async () => {
+    const db = mem()
+    await db.set('u1|month|2026-10', emptyMonth())
+    await db.set('u1|month|2026-11', emptyMonth())
+    await session(db).load()
+    expect(await db.get('u1|month|2026-10')).toBeUndefined()
+    expect(await db.get('u1|month|2026-11')).toEqual(emptyMonth())
+  })
+
+  it('offline on 1 January, what is logged today shows', async () => {
+    const s = session(mem(), { today: () => '2027-01-01' })
+    await s.load()
+    expect(s.getState().months['2026-12']).toEqual(emptyMonth())
+    await s.write([meal('lunch', 1, '2027-01-01')])
+    expect(meals(s, '2027-01', '2027-01-01')).toEqual(['lunch'])
+    expect(s.getState().index).toEqual(['2027-01'])
+  })
+})
+
+describe('accounts', () => {
+  it('asks nothing while the browser belongs to another account', async () => {
+    const api = server()
+    localStorage.setItem('gym_owner', 'u2')
+    const s = createDiarySession({ uid: 'u1', db: mem(), api, today: () => TODAY })
+    await s.load()
+    await s.write([lunch])
+    await s.flush()
+    expect(api.myDiary).not.toHaveBeenCalled()
+    expect(api.myDiaryMonth).not.toHaveBeenCalled()
+    expect(api.putDiary).not.toHaveBeenCalled()
+    expect(s.pending()).toBe(1)
+    localStorage.setItem('gym_owner', 'u1')
+    await s.flush()
+    expect(api.putDiary).toHaveBeenCalled()
+  })
+
+  it('an answer that lands after the account changed writes nothing', async () => {
+    let mine = true
+    const api = server(), out = gate()
+    api.putDiary.mockImplementation(async changes => { await out.wait; return { results: changes.map(c => ({ ok: true, at: c.at })) } })
+    const db = mem(), s = session(db, { api, isCurrent: () => mine })
+    await s.write([lunch])
+    await vi.waitFor(() => expect(api.putDiary).toHaveBeenCalled())
+    mine = false
+    out.open()
+    await s.flush()
+    expect(s.pending()).toBe(1)
+    expect(await db.get('u1|month|2026-12')).toBeUndefined()
+  })
+
+  it('forgetting mid-download leaves nothing behind but the queue', async () => {
+    const api = server(), out = gate()
+    api.myDiary.mockImplementation(async () => { await out.wait; return { months: ['2026-12'], foods: emptyFoods() } })
+    api.putDiary.mockRejectedValue(fail())
+    const db = mem(), s = session(db, { api })
+    await s.write([lunch])
+    await db.set('u1|month|2026-12', emptyMonth())
+    await db.set('u1|foods', emptyFoods())
+    const loading = s.load()
+    await vi.waitFor(() => expect(api.myDiary).toHaveBeenCalled())
+    await s.forget({ queue: false })
+    out.open()
+    await loading
+    expect(await db.get('u1|month|2026-12')).toBeUndefined()
+    expect(await db.get('u1|foods')).toBeUndefined()
+    expect(await db.get('u1|index')).toBeUndefined()
+    expect(Object.keys(await db.get('u1|queue'))).toHaveLength(1)
+  })
+
+  it('wipe leaves no key of that account, and none of another is touched', async () => {
+    const db = mem(), s = session(db)
+    await db.set('u10|queue', { kept: true })
+    await db.set('u1|month|2026-12', emptyMonth())
+    await db.set('u1|foods', emptyFoods())
+    await db.set('u1|index', ['2026-12'])
+    await s.write([lunch])
+    await s.forget({ queue: true })
+    for (const k of ['month|2026-12', 'foods', 'index', 'queue']) expect(await db.get('u1|' + k)).toBeUndefined()
+    expect(await db.get('u10|queue')).toEqual({ kept: true })
+    expect(s.pending()).toBe(0)
+  })
+
+  it('the app’s session is one per account until forgotten or wiped', async () => {
+    const s = diarySession('u9')
+    expect(diarySession('u9')).toBe(s)
+    await s.write([lunch])
+    await flushDiary('u9')
+    expect(diaryPending('u9')).toBe(1)
+    await forgetDiary('u9')
+    expect(diarySession('u9')).not.toBe(s)
+    await flushDiary('u9')
+    expect(diaryPending('u9')).toBe(1)
+    await wipeDiary('u9')
+    await flushDiary('u9')
+    expect(diaryPending('u9')).toBe(0)
+  })
+
+  it('forgetting keeps what the database refused to take', async () => {
+    // opens, then aborts every transaction: a full disk
+    const full = { open() {
+      const r = { result: { transaction() { const t = { objectStore: () => ({ get: () => ({}), put: () => ({}), delete: () => ({}) }) }; setTimeout(() => t.onabort?.(), 0); return t } } }
+      setTimeout(() => r.onsuccess(), 0)
+      return r
+    } }
+    vi.stubGlobal('indexedDB', full)
+    vi.resetModules()
+    const fresh = await import('./diary-session.js')
+    await fresh.diarySession('u1').write([lunch])
+    await fresh.forgetDiary('u1')
+    expect(fresh.diaryPending('u1')).toBe(1)
+    await fresh.wipeDiary('u1')
+    expect(fresh.diaryPending('u1')).toBe(0)
+  })
+})
+
+/* Just enough IndexedDB for diary-db: one store, requests that answer on a later tick, a
+   transaction that completes after its last one, and readwrite transactions run one at a time. */
+function fakeIdb() {
+  const rows = new Map()
+  const later = fn => setTimeout(fn, 0)
+  let queue = Promise.resolve()
+  const db = {
+    objectStoreNames: { contains: () => true },
+    close() {},
+    transaction() {
+      const t = {}
+      const ops = []
+      const request = run => { const r = {}; ops.push(() => { r.result = run(); r.onsuccess?.() }); return r }
+      queue = queue.then(() => new Promise(done => later(() => {
+        for (let i = 0; i < ops.length; i++) ops[i]()
+        t.oncomplete?.()
+        done()
+      })))
+      t.objectStore = () => ({
+        get: k => request(() => structuredClone(rows.get(k))),
+        put: (v, k) => request(() => { rows.set(k, structuredClone(v)) }),
+        delete: range => request(() => { for (const k of [...rows.keys()]) if (k >= range.lower && k <= range.upper) rows.delete(k) }),
+      })
+      return t
+    },
+  }
+  return { rows, open() { const r = { result: db }; later(() => r.onsuccess?.()); return r } }
+}
+
+describe('the diary database', () => {
+  beforeEach(() => vi.stubGlobal('IDBKeyRange', { bound: (lower, upper) => ({ lower, upper }) }))
+
+  it('reads and writes in one transaction, and removes by prefix', async () => {
+    const idb = fakeIdb()
+    const db = openDiaryDb({ idb })
+    expect(await db.ready).toBe(true)
+    await Promise.all([db.update('u1|queue', q => ({ ...q, a: 1 })), db.update('u1|queue', q => ({ ...q, b: 2 }))])
+    expect(await db.get('u1|queue')).toEqual({ a: 1, b: 2 })
+    await db.set('u10|queue', 3)
+    await db.remove('u1|')
+    expect([...idb.rows.keys()]).toEqual(['u10|queue'])
+  })
+
+  it('falls back to memory when the database cannot open', async () => {
+    const db = openDiaryDb({ idb: { open: () => { throw new Error('private window') } } })
+    expect(await db.ready).toBe(false)
+    await db.set('k', 1)
+    expect(await db.update('k', v => v + 1)).toBe(2)
+  })
+})

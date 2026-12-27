@@ -49,6 +49,21 @@ describe('trainer side', () => {
   })
 })
 
+describe('the food diary', () => {
+  it('reads and sends the student’s own, and reads a student’s month for the trainer', async () => {
+    await t.myDiary()
+    expect(lastCall()[0]).toBe('/api/student/diary')
+    await t.myDiaryMonth('2026-12')
+    expect(lastCall()[0]).toBe('/api/student/diary/2026-12')
+    await t.putDiary([{ kind: 'day' }])
+    expect(lastCall()[0]).toBe('/api/student/diary')
+    expect(lastCall()[1].method).toBe('PUT')
+    expect(sent()).toEqual({ changes: [{ kind: 'day' }] })
+    await t.getStudentDiary('a/b', '2026-12')
+    expect(lastCall()[0]).toBe('/api/trainer/students/a%2Fb/diary/2026-12')
+  })
+})
+
 describe('following a student', () => {
   it('reads the data copy, the engagement and the notes, and names a media path', async () => {
     await t.getStudentData('a/b')
