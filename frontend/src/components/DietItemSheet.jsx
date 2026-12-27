@@ -1,6 +1,7 @@
 // One item of a diet plan: a food's amount, with its household measures, or a free text with its
 // values. The sheet edits an item of the plan live; FoodPickerSheet uses the same form to add one.
-// Also what the other diet components share: the checked field and the trainer's food bank.
+// Also what the other diet components share: the checked field and the trainer's food bank. The
+// student's diary passes its own bank instead (useDiaryBank.jsx).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DIET_LIMITS, describeAmount, foodItem, itemTotals, textItem } from '../lib/diet.js'
 import { FOODS_LIMITS, parseDecimal, withMeasures } from '../lib/foods.js'
@@ -81,6 +82,7 @@ export function useCloseOnAccountChange(close) {
 export const foodsErrorText = e => {
   const code = e?.data?.code
   return code === 'too-many-foods' ? t('You can keep up to 1000 foods of your own.')
+    : code === 'too-many-diary-foods' ? t('You can keep up to 200 foods of your own.')
     : code === 'too-many-measures' ? t('Too many foods have measures. Delete some to add more.')
     : code === 'too-big' ? t('Your food bank is full. Delete foods or measures you no longer use.')
     : code === 'conflict' ? t('The foods changed somewhere else. Try again.')
@@ -96,7 +98,7 @@ export function useFoodBank(close) {
   useEffect(load, [load])
   useCloseOnAccountChange(close)
   const change = async fn => adopt(await changeMyFoods(fn))
-  return { doc, adopt, failed, load, change }
+  return { doc, adopt, failed, load, change, save: changeMyFoods }
 }
 
 export const LoadFailed = ({ text, retry }) => <div className="card small" role="status" style={{ marginTop: 8 }}>
@@ -199,9 +201,9 @@ export function ItemForm({ item, onChange, bank }) {
 }
 
 // `onChange(next)` answers false when the plan cannot take it; the sheet then keeps what it had.
-export default function DietItemSheet({ item: opened, onChange, close }) {
+export default function DietItemSheet({ item: opened, onChange, close, useBank = useFoodBank }) {
   const [item, setItem] = useState(opened)
-  const bank = useFoodBank(close)
+  const bank = useBank(close)
   const change = next => { const ok = onChange(next) !== false; if (ok) setItem(next); return ok }
   return <>
     <ItemForm item={item} onChange={change} bank={bank} />

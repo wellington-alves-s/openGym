@@ -3425,6 +3425,7 @@ export default {
   'Write a name of up to 40 characters.': 'Escreve um nome com até 40 caracteres.',
   'Write what it is.': 'Escreve o que é.',
   'You can keep up to 1000 foods of your own.': 'Podes ter até 1000 alimentos teus.',
+  'You can keep up to 200 foods of your own.': 'Podes ter até 200 alimentos teus.',
   'Your food bank is full. Delete foods or measures you no longer use.': 'O teu banco de alimentos está cheio. Elimina alimentos ou medidas que já não uses.',
   '{0} (copy)': '{0} (cópia)',
   'Pause new training and meal plans when overdue': 'Pausar novos planos de treino e alimentares em caso de atraso',

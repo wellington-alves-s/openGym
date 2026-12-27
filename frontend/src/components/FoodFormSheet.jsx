@@ -1,5 +1,6 @@
-// An own food of the trainer, typed as its label says it (values for one portion) and kept per
-// 100 g or ml. A submit form: nothing is written until every value is right.
+// An own food (the trainer's, or the student's with their own `save`), typed as its label says it
+// (values for one portion) and kept per 100 g or ml. A submit form: nothing is written until every
+// value is right.
 import { useRef, useState } from 'react'
 import { FOODS_LIMITS, parseDecimal, per100FromLabel, withFood } from '../lib/foods.js'
 import { uid } from '../lib/format.js'
@@ -9,7 +10,7 @@ import { Button } from './ui.jsx'
 
 const text = v => (v === undefined ? '' : String(v))
 
-export default function FoodFormSheet({ food, onSaved, close }) {
+export default function FoodFormSheet({ food, onSaved, close, save = changeMyFoods }) {
   // Made once, outside the change: applied again after a 409 or a retry, it updates the same food.
   const [id] = useState(() => food?.id || 'own:' + uid())
   const [name, setName] = useState(food?.name || '')
@@ -28,7 +29,7 @@ export default function FoodFormSheet({ food, onSaved, close }) {
     if (!per100) return setError(t('Check the values.'))
     busy.current = true; setError(null)
     try {
-      onSaved(await changeMyFoods(doc => withFood(doc, { id, name: name.trim(), unit, per100 })))
+      onSaved(await save(doc => withFood(doc, { id, name: name.trim(), unit, per100 })))
       close()
     } catch (e) { setError(foodsErrorText(e)) }
     finally { busy.current = false }

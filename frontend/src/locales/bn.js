@@ -3504,6 +3504,7 @@ export default {
   'Write a name of up to 40 characters.': 'Write a name of up to 40 characters.',
   'Write what it is.': 'Write what it is.',
   'You can keep up to 1000 foods of your own.': 'You can keep up to 1000 foods of your own.',
+  'You can keep up to 200 foods of your own.': 'You can keep up to 200 foods of your own.',
   'Your food bank is full. Delete foods or measures you no longer use.': 'Your food bank is full. Delete foods or measures you no longer use.',
   '{0} (copy)': '{0} (copy)',
   'Pause new training and meal plans when overdue': 'Pause new training and meal plans when overdue',

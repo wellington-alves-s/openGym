@@ -2468,6 +2468,7 @@ export const PT_BR_OVERRIDES = {
   'Write a name of up to 40 characters.': 'Escreva um nome com até 40 caracteres.',
   'Write what it is.': 'Escreva o que é.',
   'You can keep up to 1000 foods of your own.': 'Você pode ter até 1000 alimentos próprios.',
+  'You can keep up to 200 foods of your own.': 'Você pode ter até 200 alimentos próprios.',
   'Your food bank is full. Delete foods or measures you no longer use.': 'Seu banco de alimentos está cheio. Exclua alimentos ou medidas que você não usa mais.',
   'Pause new training and meal plans when overdue': 'Pausar fichas e planos alimentares novos se atrasar',
   'New training and meal plans are paused for this student.': 'As fichas e os planos alimentares novos deste aluno estão pausados.',

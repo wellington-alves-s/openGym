@@ -1,6 +1,7 @@
-// What goes into a meal, or as a substitution: a food of the TACO table or of the trainer's own, or
+// What goes into a meal, or as a substitution: a food of the TACO table or of the user's own, or
 // a free text. It stays open, to add one after another. `onAdd(item)` answers false when the plan
-// cannot take it.
+// cannot take it. `useBank` is whose own foods (the trainer's by default); the `first` foods are
+// listed before them and the table.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { confirmSheet } from '../sheets.jsx'
 import { FOOD_SOURCE, foodItem, textItem } from '../lib/diet.js'
@@ -25,8 +26,8 @@ function useTaco() {
   return { taco, failed, load }
 }
 
-export default function FoodPickerSheet({ onAdd, close }) {
-  const bank = useFoodBank(close)
+export default function FoodPickerSheet({ onAdd, close, useBank = useFoodBank, first = [], deleteMessage }) {
+  const bank = useBank(close)
   const { taco, failed, load } = useTaco()
   const [q, setQ] = useState('')
   const [chosen, setChosen] = useState(null)   // the item being set up before it is added
@@ -55,14 +56,18 @@ export default function FoodPickerSheet({ onAdd, close }) {
     </>
   }
 
-  const openForm = food => useUI.getState().openSheet(done => <FoodFormSheet food={food} onSaved={bank.adopt} close={done} />)
+  const openForm = food => useUI.getState().openSheet(done => <FoodFormSheet food={food} onSaved={bank.adopt} save={bank.save} close={done} />)
   const remove = food => confirmSheet({
-    title: t('Delete {0}?', food.name), message: t('It leaves your food bank. Plans that already have it keep their copy.'),
+    title: t('Delete {0}?', food.name), message: deleteMessage || t('It leaves your food bank. Plans that already have it keep their copy.'),
     confirmText: t('Delete'), danger: true,
     onConfirm: () => bank.change(doc => withoutFood(doc, food.id)).catch(e => useUI.getState().toast(foodsErrorText(e))),
   })
   const own = bank.doc?.foods || []
-  const found = searchFoods(q, own, taco || [])
+  // Each id once, in the order first, own, table. An own food stands in for its copy in `first`, so
+  // that it keeps its buttons.
+  const all = new Map()
+  for (const food of [...first.map(f => own.find(o => o.id === f.id) || f), ...own, ...(taco || [])]) if (!all.has(food.id)) all.set(food.id, food)
+  const found = searchFoods(q, [...all.values()], [])
   return <>
     <div className="picker-search">
       <SearchField ref={search} value={q} onFocus={onSearchFocus} onChange={e => setQ(e.target.value)} onClear={() => setQ('')}

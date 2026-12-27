@@ -266,6 +266,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
       flush().catch(e => console.warn('diary send', e))
     },
     flush,
+    restore,   // resolves once what the device keeps has been read
     pending: () => Object.keys(queue()).length,
     // Whether what waits would outlive the app: it is in the database, or on a phone in the queue
     // file (writeJsonFile swallows a failure, so the file is read back).
