@@ -32,7 +32,7 @@ treinar e evoluir, emite e confirma faturas, e o aluno vê tudo isso no app, onl
 
 ## 3. Fora de escopo (inicial)
 
-Pagamento automático por webhook, tabela de alimentos embutida, chat, cursos e carteira digital,
+Pagamento automático por webhook, tabela de alimentos embutida (a rever na etapa 9b), chat, cursos e carteira digital,
 prescrição por IA, vários personais (apenas preparado), edição offline pelo personal.
 
 ## 4. Arquitetura
@@ -118,12 +118,17 @@ e edita; o aluno vê "a seguir" e o avanço.
 
 - **Engajamento** (regra única, testada, configurável): `ativo` com 80% ou mais dos dias previstos nas
   últimas 4 semanas, `oscilando` entre 40% e 80%, `parado` com 14 dias ou mais sem treinar.
+Em 2026-12-27 a etapa 9 foi dividida em 9a (arquivos), 9b (alimentos e plano), 9c (diário) e 9d (painel e
+relatórios). O aluno passa a registrar o que comeu, além de marcar o plano; o que segue sobre dieta será
+detalhado e, onde preciso, substituído nas specs de 9b a 9d.
+
 - **Dieta:** refeições com itens, quantidades, observações e, opcionalmente, kcal e macros, com totais por
   refeição e por dia somados automaticamente. Alimentos em texto livre. Validade e histórico de versões.
   O aluno faz check-in por refeição (`feito` ou `pulado`, com nota). O check-in fica no documento do aluno
   e o personal vê a adesão em porcentagem, se o aluno consentir.
-- **Arquivos:** o personal envia PDFs e imagens ao aluno e vice-versa, reaproveitando `api/media.js` com
-  checagem de acesso por vínculo, limite de tamanho e lista de tipos (PDF, JPG, PNG, WebP).
+- **Arquivos:** o personal envia PDFs e imagens ao aluno e vice-versa, com checagem de acesso por vínculo,
+  limite de tamanho e lista de tipos (PDF, JPG, PNG, WebP). Ficam numa pasta do aluno, não na do personal
+  ([spec 9a](2026-12-27-etapa9a-arquivos-design.md), que substitui a seção 4.2 neste ponto).
 - **Avaliações:** anamnese (questionário editável com modelo inicial, respondido no app), medidas e
   composição (reaproveitando as medidas existentes), listas neuromotora e postural com notas e fotos, FC
   máxima por `220 - idade` (configurável e marcada como estimativa) e VO2máx como valor digitado.
@@ -189,7 +194,10 @@ Cada etapa tem spec e plano próprios e termina com testes passando e algo utili
 | 7 | Acompanhamento pelo personal | Telas de Corpo (etapa 3) e de Histórico e Atividades (etapa 4) em leitura, engajamento, projeção filtrada | 1, 3, 4 |
 | 8 | Financeiro | Planos, faturas, link Pix, status da assinatura, painel | 1 |
 | 8b | Finanças do personal | Receitas e despesas do próprio personal, por categoria (decidido em 2026-12-26) | 8 |
-| 9 | Dieta e arquivos | Plano alimentar, check-in, arquivos | 1 |
+| 9a | Arquivos | PDFs e imagens entre personal e aluno | 1 |
+| 9b | Alimentos e plano | Banco de alimentos (a decidir) e plano alimentar | 1 |
+| 9c | Diário do aluno | Registro do que comeu e marcação do plano | 9b |
+| 9d | Painel e relatórios | Metas, painel e relatórios de nutrição | 9c |
 | 10 | Avaliações | Anamnese, medidas, listas posturais, FC máxima | 1, 3 |
 
 As etapas 3 a 6 não dependem das de personal e podem andar em paralelo com 1 e 2.
