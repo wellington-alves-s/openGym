@@ -3355,6 +3355,6 @@ export default {
   'Delete this file?': 'Eliminar este ficheiro?',
   'It is deleted for good, for both sides.': 'É eliminado de vez, para os dois lados.',
   'Your files are deleted too. The backup does not include them, so download them first.': 'Os teus ficheiros também são apagados. A cópia de segurança não os inclui, por isso transfere-os antes.',
-  'The files of this account are deleted too. The downloaded data does not include them.': 'Os ficheiros desta conta também são apagados. Os dados transferidos não os incluem.',
+  'The files of this account are deleted too.': 'Os ficheiros desta conta também são apagados.',
   'Zoom the photo in or out': 'Ampliar ou reduzir a foto',
 }

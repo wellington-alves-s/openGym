@@ -3355,6 +3355,6 @@ export default {
   'Delete this file?': 'Delete this file?',
   'It is deleted for good, for both sides.': 'It is deleted for good, for both sides.',
   'Your files are deleted too. The backup does not include them, so download them first.': 'Your files are deleted too. The backup does not include them, so download them first.',
-  'The files of this account are deleted too. The downloaded data does not include them.': 'The files of this account are deleted too. The downloaded data does not include them.',
+  'The files of this account are deleted too.': 'The files of this account are deleted too.',
   'Zoom the photo in or out': 'Zoom the photo in or out',
 }

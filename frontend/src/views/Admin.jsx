@@ -177,7 +177,7 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
           title: t('Delete {0}?', u.name),
           message: d.private
             // d.private is a student account: their exchanged files go with it (api/files.js).
-            ? t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.') + ' ' + t('The files of this account are deleted too. The downloaded data does not include them.')
+            ? t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used.') + ' ' + t('The files of this account are deleted too.')
             : t('Everything goes: their workouts, weigh-ins, routines, passkeys and notifications. This cannot be undone, and the invite code they joined with stays used. Download their data first if they might want it.'),
           confirmText: t('Continue'),
           danger: true,
