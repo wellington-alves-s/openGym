@@ -45,7 +45,8 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
   const seq = useRef(0)
   const nextKey = () => ++seq.current
   // The sheets opened from here call back many times, so the list is read through a ref.
-  const [rows, setRows] = useState(() => rowsFrom(entry && !entry.skipped ? entry.items : planned ? plannedItems(planned) : [], planned, nextKey))
+  // A skipped meal opens empty: with the plan's foods, saving a note would log it as eaten.
+  const [rows, setRows] = useState(() => rowsFrom(entry ? entry.items : planned ? plannedItems(planned) : [], planned, nextKey))
   const list = useRef(rows)
   const touched = useRef(false)
   const copied = useRef(false)
@@ -94,13 +95,15 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
     // A new note alone keeps the status; a copy of another day is never as planned.
     const asPlanned = copied.current ? false : !touched.current && entry && !entry.skipped ? entry.asPlanned : null
     if (items.length) onSave({ skipped: false, asPlanned, items, note: note.trim() })
+    else if (entry?.skipped) onSave({ skipped: true, asPlanned: false, items, note: note.trim() })
     else if (entry) onSave(null)   // saving nothing unmarks
     close()
   }
 
   const total = mealTotals({ items: rows.map(r => r.item) })
-  // With no item nothing is written: a note or a new extra meal would be gone without a word.
-  const needsItem = !rows.length && !entry && (!!note.trim() || !!row.extra)
+  // With no item nothing is written: a new note or a new extra meal would be gone without a word.
+  const newNote = !!note.trim() && note.trim() !== entry?.note
+  const needsItem = !rows.length && !entry?.skipped && (newNote || (!entry && !!row.extra))
   return <div {...lift}>
     <h3 style={{ overflowWrap: 'anywhere' }}>{row.name}</h3>
     <div className="list">

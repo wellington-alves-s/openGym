@@ -267,6 +267,36 @@ describe('the meal editor', () => {
     expect(meal('lunch').textContent).toContain('hungry')
   })
 
+  it('a note on a skipped meal keeps it skipped, and adding a food makes it a logged one', async () => {
+    await open()
+    await tap('Skip meal', meal('lunch'))
+    await tap('Edit', meal('lunch'))
+    expect(sheet().querySelectorAll('.item-open')).toHaveLength(0)   // not the plan's foods
+    await type('Only you see this note', ' travelling ')
+    expect(find(sheet(), 'Save').disabled).toBe(false)
+    await tap('Save', sheet())
+    expect(entry('lunch')).toMatchObject({ skipped: true, asPlanned: false, items: [], note: 'travelling' })
+    expect(meal('lunch').textContent).toContain('travelling')
+    await tap('Edit', meal('lunch'))
+    await tap('Add item', sheet())
+    await tap(sheet().querySelector('[data-food="taco:1"]'))
+    await tap('Add', sheet())
+    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
+    await tap('Save', sheet())
+    expect(entry('lunch')).toMatchObject({ skipped: false, asPlanned: false, note: 'travelling' })
+  })
+
+  it('a note typed on a logged meal is not dropped with its last item', async () => {
+    await open()
+    await tap('Ate as planned', meal('lunch'))
+    await tap('Edit', meal('lunch'))
+    await tap('Remove Rice', sheet())
+    expect(find(sheet(), 'Save').disabled).toBe(false)   // nothing typed: saving unmarks
+    await type('Only you see this note', 'hungry')
+    expect(find(sheet(), 'Save').disabled).toBe(true)
+    expect(sheet().textContent).toContain(needs)
+  })
+
   it('adds a food, offering the plan’s foods first and no free text of it', async () => {
     await open()
     await tap('Edit', meal('lunch'))

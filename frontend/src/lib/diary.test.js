@@ -278,6 +278,11 @@ describe('across months', () => {
     ])
   })
 
+  it('diaryCsv has the note of a skipped meal', () => {
+    const days = { '2026-12-27': { meals: { lunch: { at: 1, name: 'Lunch', time: null, ...skip, note: 'travelling' } } } }
+    expect(diaryCsv({ '2026-12': { days, plans: {} } }, labels)).toContain('\r\n2026-12-27,Lunch,skipped,,,,,,,,,travelling\r\n')
+  })
+
   it('diaryCsv leaves the situation empty on a day with no menu, and still says skipped', () => {
     let month = log(emptyMonth(), YESTERDAY, null, 'lunch', eaten([egg]))
     month = log(month, YESTERDAY, null, 'dinner', skip)

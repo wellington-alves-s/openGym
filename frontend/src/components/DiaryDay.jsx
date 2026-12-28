@@ -51,7 +51,7 @@ function Meal({ row, refused, onAte, onEdit, onSkip, onUnmark }) {
     {refused && <div className="small" role="alert" style={{ marginTop: 8, color: 'var(--red)' }}>{t('Not saved')}</div>}
     {onEdit && <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
       {!entry && planned && <Button size="sm" variant="primary" icon="check" onClick={onAte}>{t('Ate as planned')}</Button>}
-      {!entry?.skipped && <Button size="sm" variant="tinted" icon="pencil" onClick={onEdit}>{t('Edit')}</Button>}
+      <Button size="sm" variant="tinted" icon="pencil" onClick={onEdit}>{t('Edit')}</Button>
       {!entry && <Button size="sm" onClick={onSkip}>{t('Skip meal')}</Button>}
       {entry && <Button size="sm" onClick={onUnmark}>{t('Unmark')}</Button>}
     </div>}
