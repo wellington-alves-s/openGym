@@ -1,15 +1,19 @@
-/* The questionnaires' routes: the trainer's templates, and the requests made to one student. Spread into
- * trainer-routes.js's table, so they exist only with TRAINER_MODE on. Every change reads the file, checks and
- * writes with no await between. Health data: no name, question or answer goes to the log, the audit or a notice.
- * A cancelled request does not exist for the trainer, so nothing says whether the student had written in it. */
+/* The questionnaires' routes: the trainer's templates, the requests made to one student, and the student's own
+ * side of them. Spread into trainer-routes.js's table, so they exist only with TRAINER_MODE on. Every change reads
+ * the file, checks and writes with no await between. Health data: no name, question or answer goes to the log, the
+ * audit or a notice. A cancelled request does not exist for the trainer, so nothing says whether the student had
+ * written in it. The student reads and deletes theirs with or without a link; writing needs the one who asked. */
 import crypto from 'node:crypto';
-import { FORM_LIMITS, modelOf, newRequest, cancelRequest, countsOf, statusOf, summaryOf } from './forms.js';
+import { FORM_LIMITS, modelOf, newRequest, saveDraft, sendAnswers, withdrawAnswers, cancelRequest, countsOf, statusOf, summaryOf } from './forms.js';
 import { readFormModels, writeFormModels, readForm, writeForm, removeForm, listForms } from './forms-store.js';
 import { formPush } from './push-messages.js';
 import { validId } from './trainer-store.js';
+import { isApprovedTrainer } from './trainer-access.js';
 
 const MODEL_PATH = /^\/api\/trainer\/form-models\/([^/]+)$/;
 const STUDENT_PATH = /^\/api\/trainer\/students\/([^/]*)\/forms(?:\/([^/]+))?$/;
+// `export` is no id: the list and the export are plain keys.
+const MINE_PATH = /^\/api\/student\/forms\/(?!export(?:\/|$))([^/]+)(\/send|\/withdraw)?$/;
 const NOT_FOUND = { error: 'not found' };
 const newId = () => crypto.randomBytes(12).toString('base64url');
 
@@ -23,10 +27,12 @@ export function formKey(req, pathname) {
   }
   m = MODEL_PATH.exec(pathname);
   if (m) { req.formModelId = m[1]; return `${req.method} /api/trainer/form-models/{id}`; }
+  m = MINE_PATH.exec(pathname);
+  if (m) { req.formId = m[1]; return `${req.method} /api/student/forms/{id}${m[2] || ''}`; }
   return null;
 }
 
-export function formRoutes({ json, readBody, audit, DATA, trainerGuard, trainerAndStudent, sendPush, langOf }) {
+export function formRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }) {
   const refuse = (res, code, status = 400) => json(res, status, { error: code.replace(/-/g, ' '), code });
   const denied = (req, res, trainer) => { audit(req, 'trainer.denied', { ok: false, user: trainer }); json(res, 404, NOT_FOUND); };
 
@@ -53,9 +59,39 @@ export function formRoutes({ json, readBody, audit, DATA, trainerGuard, trainerA
     return null;
   };
 
-  async function notify(studentId) {
-    await sendPush(studentId, formPush(langOf(studentId), 'trainer', studentId));
-  }
+  // Not awaited: a notice that fails never fails what is already saved.
+  const notify = (to, from, studentId, name) =>
+    (async () => sendPush(to, formPush(langOf(to), from, studentId, name)))()
+      .catch(e => console.error('forms: could not notify', e.message));
+
+  // The trainer who made this request, while still the student's and approved; else null.
+  const askerOf = (me, rec) => (rec.trainerId === me.trainerId
+    ? db.users.find(u => u.id === me.trainerId && isApprovedTrainer(u)) || null
+    : null);
+
+  // The signed-in student and their own request, else null after the answer. A record that is gone is a 404:
+  // nothing below ever creates it again.
+  const own = (req, res) => {
+    const me = studentSession(req, res); if (!me) return null;
+    const rec = readForm(DATA, me.id, req.formId);
+    if (!rec) { json(res, 404, NOT_FOUND); return null; }
+    return { me, rec };
+  };
+  const full = rec => ({ ...summaryOf(rec), questions: rec.questions, answers: rec.answers });
+
+  // Writes what `apply`, one of forms.js's pure functions, makes of the request. null after the answer.
+  const change = (req, res, apply) => {
+    const g = own(req, res); if (!g) return null;
+    if (!askerOf(g.me, g.rec)) { refuse(res, 'not-linked'); return null; }
+    let next;
+    try { next = apply(g.rec); }
+    catch (e) {
+      if (!e.code) throw e;
+      refuse(res, e.code);
+      return null;
+    }
+    return { me: g.me, form: writeForm(DATA, g.me.id, next) };
+  };
 
   return {
     'GET /api/trainer/form-models': async (req, res) => {
@@ -128,7 +164,7 @@ export function formRoutes({ json, readBody, audit, DATA, trainerGuard, trainerA
       if (total >= FORM_LIMITS.records) return refuse(res, 'too-many-forms');
       const form = writeForm(DATA, g.rec.id, newRequest({ id: newId(), trainerId: g.trainer.id, name: model.name, questions: model.questions }, Date.now()));
       audit(req, 'form.ask', { user: g.trainer, target: g.rec });
-      notify(g.rec.id).catch(e => console.error('forms: could not notify', e.message));
+      notify(g.rec.id, 'trainer', g.rec.id);
       json(res, 200, { form: summaryOf(form) });
     },
 
@@ -138,7 +174,7 @@ export function formRoutes({ json, readBody, audit, DATA, trainerGuard, trainerA
       const rec = requestOf(req, res, g); if (!rec) return;
       if (statusOf(rec) !== 'sent') return json(res, 404, NOT_FOUND);
       audit(req, 'form.read', { user: g.trainer, target: g.rec });
-      json(res, 200, { form: { ...summaryOf(rec), questions: rec.questions, answers: rec.answers } });
+      json(res, 200, { form: full(rec) });
     },
 
     'DELETE /api/trainer/students/{id}/forms/{fid}': async (req, res) => {
@@ -150,6 +186,49 @@ export function formRoutes({ json, readBody, audit, DATA, trainerGuard, trainerA
       else removeForm(DATA, g.rec.id, rec.id);
       audit(req, 'form.cancel', { user: g.trainer, target: g.rec });
       json(res, 200, { ok: true });
+    },
+
+    /* ---------- the student's own ---------- */
+    'GET /api/student/forms': async (req, res) => {
+      const me = studentSession(req, res); if (!me) return;
+      json(res, 200, { forms: listForms(DATA, me.id).map(r => ({ ...summaryOf(r), linked: !!askerOf(me, r) })) });
+    },
+
+    'GET /api/student/forms/export': async (req, res) => {
+      const me = studentSession(req, res); if (!me) return;
+      json(res, 200, { forms: listForms(DATA, me.id).map(full) });
+    },
+
+    'GET /api/student/forms/{id}': async (req, res) => {
+      const g = own(req, res); if (!g) return;
+      json(res, 200, { form: full(g.rec), trainerName: askerOf(g.me, g.rec)?.name ?? null });
+    },
+
+    'PUT /api/student/forms/{id}': async (req, res) => {
+      const body = await readBody(req);
+      if (!change(req, res, rec => saveDraft(rec, body.answers))) return;
+      json(res, 200, { ok: true });
+    },
+
+    // Never read first, so a damaged file can be deleted too.
+    'DELETE /api/student/forms/{id}': async (req, res) => {
+      const me = studentSession(req, res); if (!me) return;
+      if (removeForm(DATA, me.id, req.formId)) audit(req, 'form.delete', { user: me, target: me });
+      json(res, 200, { ok: true });
+    },
+
+    'POST /api/student/forms/{id}/send': async (req, res) => {
+      const body = await readBody(req);
+      const done = change(req, res, rec => sendAnswers(rec, body.answers, body.consent, Date.now())); if (!done) return;
+      audit(req, 'form.send', { user: done.me, target: done.me });
+      notify(done.form.trainerId, 'student', done.me.id, done.me.name);
+      json(res, 200, { form: summaryOf(done.form) });
+    },
+
+    'POST /api/student/forms/{id}/withdraw': async (req, res) => {
+      const done = change(req, res, rec => withdrawAnswers(rec, Date.now())); if (!done) return;
+      audit(req, 'form.withdraw', { user: done.me, target: done.me });
+      json(res, 200, { form: summaryOf(done.form) });
     }
   };
 }

@@ -20,6 +20,7 @@ import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStude
 import { billingKey } from './billing-routes.js';
 import { dietKey } from './diet-routes.js';
 import { formKey } from './form-routes.js';
+import { removeForms } from './forms-store.js';
 import { diaryKey } from './diary-routes.js';
 import { removeDiary } from './diary-store.js';
 import { cashbookKey } from './cashbook-routes.js';
@@ -1491,6 +1492,7 @@ function removeAccount(u) {
   // And their diet plans, which are health data.
   try { removeDietEverywhere(DATA, u.id); } catch (e) { console.error('trainer: could not remove the diet plans of', u.id, e.message); }
   try { removeDiary(DATA, u.id); } catch (e) { console.error('diary: could not remove the diary of', u.id, e.message); }
+  try { removeForms(DATA, u.id); } catch (e) { console.error('forms: could not remove the questionnaires of', u.id, e.message); }
   if (u.role === 'trainer') detachTrainer({ db, DATA, saveDb }, u.id);
   // A deleted account takes the records it kept as a trainer (names, phones, e-mails, notes) with it,
   // also when trainer mode was turned off before.

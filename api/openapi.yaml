@@ -3472,9 +3472,10 @@ paths:
       summary: 'Trainer: who is training and who is not'
       description: |
         For every joined student the trainer can reach: the days trained in the last 90 days
-        (and the latest one before them), the calendar of each published plan version and the
-        messages written in the last 7 days. No loads and no exercises; the app works out the
-        levels. Approved trainers only.
+        (and the latest one before them), the calendar of each published plan version, the
+        messages written in the last 7 days and the questionnaires sent to this trainer in them
+        (name and date, no questions or answers). No loads and no exercises; the app works out
+        the levels. Approved trainers only.
       responses:
         '200':
           description: One entry per joined student.
@@ -3512,7 +3513,16 @@ paths:
                               name: { oneOf: [{ type: string }, { type: 'null' }] }
                               text: { type: string }
                               at: { type: integer }
-              example: { students: [{ id: "Jc3nPq8sVw1yZb4d", linkedAt: 1788700000000, trained: [{ d: "2026-11-09", start: 1788940000000, end: 1788943600000 }], versions: [{ at: 1788700000000, start: "2026-11-09", phases: [{ weeks: 4, days: [1, 3] }] }], messages: [] }] }
+                        forms:
+                          type: array
+                          description: Sent in the last 7 days. Empty too when the student's questionnaires cannot be read.
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              name: { type: string }
+                              sentAt: { type: integer }
+              example: { students: [{ id: "Jc3nPq8sVw1yZb4d", linkedAt: 1788700000000, trained: [{ d: "2026-11-09", start: 1788940000000, end: 1788943600000 }], versions: [{ at: 1788700000000, start: "2026-11-09", phases: [{ weeks: 4, days: [1, 3] }] }], messages: [], forms: [] }] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: '`trainer-pending`: the trainer is waiting for approval.'
@@ -6535,6 +6545,169 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/student/forms:
+    get:
+      tags: [trainer]
+      operationId: studentFormsList
+      summary: 'Student: list the questionnaires I was asked to answer'
+      description: |
+        Newest first, cancelled ones included, without questions or answers. Any account with the student
+        role, with or without a trainer.
+      responses:
+        '200':
+          description: The requests.
+          content:
+            application/json:
+              schema: { type: object, required: [forms], properties: { forms: { type: array, items: { allOf: [{ $ref: '#/components/schemas/FormSummary' }, { type: object, required: [linked], properties: { linked: { type: boolean, description: 'The trainer who asked is still mine; only then can it be saved, sent or withdrawn.' } } }] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/forms/export:
+    get:
+      tags: [trainer]
+      operationId: studentFormsExport
+      summary: 'Student: everything I was asked and answered'
+      description: |
+        Every request with its questions and answers, drafts and cancelled ones included.
+      responses:
+        '200':
+          description: Everything.
+          content:
+            application/json:
+              schema: { type: object, required: [forms], properties: { forms: { type: array, items: { $ref: '#/components/schemas/FormFull' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/forms/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The request id from `GET /api/student/forms`.
+        schema: { type: string }
+    get:
+      tags: [trainer]
+      operationId: studentFormGet
+      summary: 'Student: read one of my questionnaires'
+      description: |
+        The questions and what I wrote, with or without a trainer.
+      responses:
+        '200':
+          description: The questionnaire.
+          content:
+            application/json:
+              schema: { type: object, required: [form, trainerName], properties: { form: { $ref: '#/components/schemas/FormFull' }, trainerName: { type: [string, 'null'], description: 'The trainer who asked, only while still mine.' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    put:
+      tags: [trainer]
+      operationId: studentFormDraft
+      summary: 'Student: save a draft'
+      description: |
+        Replaces the draft, which the trainer never sees. The last write wins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers: { type: object, additionalProperties: true, description: 'By question id, shaped as in `FormFull`. Blank ones are dropped.' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '400':
+          description: '`not-linked`: the trainer who asked is no longer mine. `already-sent`, `cancelled` or `bad-answers`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    delete:
+      tags: [trainer]
+      operationId: studentFormDelete
+      summary: 'Student: delete a questionnaire of mine'
+      description: |
+        Removes the whole record, from what the trainer sees too, with or without a trainer. Answers 200
+        also when there is nothing to delete.
+      responses:
+        '200':
+          description: Gone.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/forms/{id}/send:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The request id from `GET /api/student/forms`.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: studentFormSend
+      summary: 'Student: send my answers to the trainer'
+      description: |
+        Stores the answers with the date of the consent and notifies the trainer. Required questions must be
+        answered.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers, consent]
+              properties:
+                answers: { type: object, additionalProperties: true, description: 'By question id, shaped as in `FormFull`. Blank ones are dropped.' }
+                consent: { type: boolean, const: true, description: 'The student confirmed that the trainer will see them.' }
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema: { type: object, required: [form], properties: { form: { $ref: '#/components/schemas/FormSummary' } } }
+        '400':
+          description: '`not-linked`, `already-sent`, `cancelled`, `consent-required`, `bad-answers` or `required-missing`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/forms/{id}/withdraw:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The request id from `GET /api/student/forms`.
+        schema: { type: string }
+    post:
+      tags: [trainer]
+      operationId: studentFormWithdraw
+      summary: 'Student: take my answers back'
+      description: |
+        The request is pending again, the answers stay as a draft and the trainer stops seeing them.
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { type: object, required: [form], properties: { form: { $ref: '#/components/schemas/FormSummary' } } }
+        '400':
+          description: '`not-linked` or `not-sent`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/student/consent:
     put:
       tags: [trainer]
@@ -7201,10 +7374,19 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
-        status: { type: string, enum: [pending, sent] }
+        status: { type: string, enum: [pending, sent, cancelled], description: '`cancelled` reaches only the student.' }
         askedAt: { type: integer, description: Epoch milliseconds. }
         sentAt: { type: [integer, 'null'] }
         withdrawnAt: { type: [integer, 'null'], description: When the student last took the answers back. }
+
+    FormFull:
+      allOf:
+        - $ref: '#/components/schemas/FormSummary'
+        - type: object
+          required: [questions, answers]
+          properties:
+            questions: { type: array, minItems: 1, maxItems: 60, items: { $ref: '#/components/schemas/FormQuestion' } }
+            answers: { type: object, additionalProperties: true, description: 'By question id: text, one option, a list of options, a number, a YYYY-MM-DD date, or { yes, detail }.' }
 
     DietModelSummary:
       type: object

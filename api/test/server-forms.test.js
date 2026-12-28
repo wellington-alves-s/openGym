@@ -92,7 +92,8 @@ test('a trainer keeps 30 templates', async t => {
 
 test('who may call: pending trainer, another trainer, signed out, mode off', async t => {
   const s = await startServer(t, seeded(sent('form00000001')));
-  const paths = [['GET', MODELS], ['POST', MODELS, {}], ['GET', FORMS], ['POST', FORMS, {}], ['GET', FORMS + '/form00000001'], ['DELETE', FORMS + '/form00000001']];
+  const paths = [['GET', MODELS], ['POST', MODELS, {}], ['GET', FORMS], ['POST', FORMS, {}], ['GET', FORMS + '/form00000001'], ['DELETE', FORMS + '/form00000001'],
+    ['GET', MODELS + '/model0000001'], ['PUT', MODELS + '/model0000001', { name: 'x', _rev: 1 }], ['DELETE', MODELS + '/model0000001']];
   for (const [method, p, body] of paths) {
     assert.deepEqual(got(await call(s, method, p, body, 'trainer03')), [403, 'trainer-pending'], method + p);
     assert.equal((await s.call(p, { method, body })).status, 401, method + p);
@@ -188,6 +189,13 @@ test('a damaged request file is never read as absent or written over', async t =
   assert.equal((await ask(s)).status, 500);
   assert.equal((await call(s, 'DELETE', FORMS + '/broken000001')).status, 500);
   assert.equal(fs.readFileSync(at(s, formFile('broken000001')), 'utf8'), 'SENTINEL not json');
+  assert.doesNotMatch(s.log(), /SENTINEL/);
+});
+
+test('a damaged templates file is never read as empty or written over', async t => {
+  const s = await startServer(t, { ...ON, files: { ...files, [MODEL_FILE]: 'SENTINEL not json' } });
+  assert.equal((await call(s, 'POST', MODELS, { name: 'A', questions: questions() })).status, 500);
+  assert.equal(fs.readFileSync(at(s, MODEL_FILE), 'utf8'), 'SENTINEL not json');
   assert.doesNotMatch(s.log(), /SENTINEL/);
 });
 

@@ -35,10 +35,19 @@ export function writeForm(dir, studentId, record) {
   return writeJson(fileOf(dir, studentId, record.id), record);
 }
 
+const unlinked = file => {
+  try { fs.unlinkSync(file); return true; }
+  catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+};
+
+// The file and the `.tmp` an interrupted atomicWrite leaves beside it: the same health data. True if either went.
 export function removeForm(dir, studentId, formId) {
   if (!validId(studentId) || !validId(formId)) return false;
-  try { fs.unlinkSync(fileOf(dir, studentId, formId)); return true; }
-  catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+  const file = fileOf(dir, studentId, formId);
+  let main = false, tmp = false;
+  try { main = unlinked(file); }
+  finally { tmp = unlinked(file + '.tmp'); }
+  return main || tmp;
 }
 
 // Newest request first. A damaged file throws.

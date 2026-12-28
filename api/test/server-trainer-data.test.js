@@ -204,7 +204,7 @@ test('engagement: active students only, days and calendars, and the messages of 
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.students.map(x => x.id).sort(), ['stud0001', 'stud0003']);
   const one = r.body.students.find(x => x.id === 'stud0001');
-  assert.deepEqual(Object.keys(one).sort(), ['id', 'linkedAt', 'messages', 'trained', 'versions']);
+  assert.deepEqual(Object.keys(one).sort(), ['forms', 'id', 'linkedAt', 'messages', 'trained', 'versions']);
   assert.equal(one.linkedAt, LINKED);
   // The window's days, plus the latest one before it; the ancient one stays home.
   assert.deepEqual(one.trained.map(w => w.d), [day(100), day(9), day(1)]);
@@ -213,7 +213,7 @@ test('engagement: active students only, days and calendars, and the messages of 
   assert.deepEqual(one.messages.map(m => m.text), ['knee felt fine']);
   assert.doesNotMatch(JSON.stringify(r.body), /entries|SECRET|back_squat|older than a week|before the link/);
   assert.deepEqual(r.body.students.find(x => x.id === 'stud0003'),
-    { id: 'stud0003', linkedAt: LINKED, trained: [], versions: [], messages: [] });
+    { id: 'stud0003', linkedAt: LINKED, trained: [], versions: [], messages: [], forms: [] });
   assert.deepEqual((await s.call('/api/trainer/engagement', { as: 'coachBBB' })).body, { students: [] });
   assert.equal((await s.call('/api/trainer/engagement', { as: 'stud0001' })).status, 404);
   assert.equal((await s.call('/api/trainer/engagement')).status, 401);

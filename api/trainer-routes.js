@@ -16,6 +16,8 @@ import { cashbookRoutes } from './cashbook-routes.js';
 import { dietRoutes } from './diet-routes.js';
 import { diaryRoutes } from './diary-routes.js';
 import { formRoutes } from './form-routes.js';
+import { listForms } from './forms-store.js';
+import { statusOf } from './forms.js';
 import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
@@ -202,6 +204,17 @@ export function trainerRoutes({
       weeks, days: Object.entries(bundle?.week || {}).filter(([, ids]) => ids?.length).map(([d]) => +d)
     })) };
   });
+  // Questionnaires the student sent this trainer since then. A damaged file empties that student's list only.
+  const sentFormsOf = (trainerId, studentId, since) => {
+    try {
+      return listForms(DATA, studentId)
+        .filter(r => r.trainerId === trainerId && statusOf(r) === 'sent' && r.sentAt >= since)
+        .map(({ id, name, sentAt }) => ({ id, name, sentAt }));
+    } catch {   // the id only: nothing of the file may reach the log
+      console.error('forms: could not read the questionnaires of', studentId);
+      return [];
+    }
+  };
   // The one way a student's document leaves: the projection, under the consent of this very call.
   // null after the 500 for a file that cannot be read, which must never pass for an empty one.
   // shortcut: parses the whole file for each media request; cache by mtime if galleries get slow.
@@ -511,7 +524,8 @@ export function trainerRoutes({
           id: rec.id, linkedAt: rec.linkedAt || null, ...(unreadable ? { unreadable: true } : {}),
           trained: trainingDigest(state, since),
           versions: calendarOf(trainer.id, rec.id),
-          messages: messagesOf(state, linkedDayOf(rec.linkedAt), now - MESSAGE_DAYS * DAY)
+          messages: messagesOf(state, linkedDayOf(rec.linkedAt), now - MESSAGE_DAYS * DAY),
+          forms: sentFormsOf(trainer.id, rec.id, now - MESSAGE_DAYS * DAY)
         };
       }) });
     },
