@@ -532,6 +532,155 @@ describe('DiaryCard on Home', () => {
   })
 })
 
+describe('the day panel', () => {
+  const full = { kcal: 2000, p: 140, c: 180, f: 55, water: 2500 }
+  const goalPlan = goal => { const p = plan(); p.menus[0].goal = goal; return p }
+  const bank = goals => ({ months: [], foods: { foods: {}, measures: {}, ...(goals && { goals }) } })
+  const show = async (goal = full) => { writeDietCache(uid, { v: 1, at: AT, note: '', plan: goalPlan(goal) }); await render(<Diet />) }
+  const adjust = async (kcal) => {
+    await tap('Adjust goal')
+    await type('Calorie goal (kcal)', kcal)
+    await tap('Save', sheet())
+  }
+  const day = (date = TODAY) => state().queue[`d|${date}`]
+  const bar = name => host.querySelector(`[role="progressbar"][aria-label="${name}"]`)
+  const water = () => host.querySelector('[data-water]')
+  beforeEach(() => { myDiary.mockImplementation(async () => bank()) })
+
+  it('says what is left of the goal, then what is over', async () => {
+    await show()
+    expect(host.textContent).toContain('2,000 kcal left')
+    expect(host.textContent).toContain('0 of 2,000 kcal')
+    expect(host.textContent).toContain('0 of 140 g')
+    expect(water().textContent).toContain('0 of 2.5 L')
+    await act(async () => writeDietCache(uid, { v: 2, at: AT + 1, note: '', plan: goalPlan({ kcal: 100 }) }))
+    await tap('Ate as planned', meal('breakfast'))
+    expect(host.textContent).toContain('100 kcal over')
+    expect(host.textContent).not.toContain('kcal left')
+  })
+
+  it('without a goal shows only what was eaten', async () => {
+    await render(<Diet />)
+    expect(host.textContent).toContain('0 kcal')
+    expect(host.textContent).not.toContain('kcal left')
+    expect(host.querySelector('[role="progressbar"]')).toBeNull()
+  })
+
+  it('a goal of 0 makes a bar with no NaN', async () => {
+    await show({ c: 0 })
+    expect(bar('Carbohydrate').getAttribute('aria-valuenow')).toBe('0')
+    await tap('Ate as planned', meal('breakfast'))
+    expect(bar('Carbohydrate').getAttribute('aria-valuenow')).toBe('100')
+    expect(host.innerHTML).not.toContain('NaN')
+  })
+
+  it('+200 twice is one water entry of 400, with the day’s menu once; the total can be typed', async () => {
+    await show()
+    await tap('+200')
+    await tap('+200')
+    expect(queued().filter(c => c.kind === 'water')).toMatchObject([{ date: TODAY, ml: 400 }])
+    expect(queued().filter(c => c.kind === 'day')).toMatchObject([{ ref: `1:${AT}:a` }])
+    expect(water().textContent).toContain('0.4 of 2.5 L')
+    await tap('+500')
+    expect(state().queue[`w|${TODAY}`].ml).toBe(900)
+    await tap('Edit water')
+    await type('Water (ml)', '1500')
+    await tap('Save', sheet())
+    expect(state().queue[`w|${TODAY}`].ml).toBe(1500)
+  })
+
+  it('an adjusted goal shows as such, follows the days with a record, and goes back to the prescribed', async () => {
+    await show()
+    await tap('Ate as planned', meal('breakfast'))
+    await tap('Next day')
+    await tap('Ate as planned', meal('breakfast'))
+    await tap('Previous day')
+    await adjust('1800.4')
+    expect(state().queue['g|a']).toMatchObject({ kind: 'goal', id: 'a', name: 'Training day', base: { kcal: 2000 } })
+    expect(state().queue['g|a'].goal).toEqual({ kcal: 1800 })
+    expect(host.textContent).toContain('adjusted by you (prescribed 2,000)')
+    expect(host.textContent).toContain('1,600 kcal left')
+    expect(day().goal).toEqual({ kcal: 1800 })
+    expect(day('2026-12-28').goal).toEqual({ kcal: 1800 })
+    await tap('Adjust goal')
+    await tap('Back to prescribed', sheet())
+    expect(state().queue['g|a'].goal).toBeNull()
+    expect(day().goal).toBeUndefined()
+    expect(day('2026-12-28').goal).toBeUndefined()
+    expect(host.textContent).not.toContain('adjusted by you')
+  })
+
+  it('an adjustment of another menu comes with it', async () => {
+    const goal = { kcal: 900 }
+    myDiary.mockImplementation(async () => bank({ b: { at: AT + 5, name: 'Rest day', goal, base: { kcal: 150, p: 30, c: 60, f: 15 } } }))
+    await show()
+    await act(() => diarySession(uid).load())
+    await tap('Rest day')
+    expect(day().goal).toEqual(goal)
+    expect(host.textContent).toContain('900 kcal left')
+  })
+
+  it('tells that a new prescription took the adjustment, and OK removes it', async () => {
+    const gone = 'The trainer changed the goal and your adjustment is gone'
+    myDiary.mockImplementation(async () => bank({ a: { at: 5, name: 'Training day', goal: { kcal: 1800 }, base: { kcal: 1500 } } }))
+    await show()
+    await act(() => diarySession(uid).load())
+    expect(host.textContent).toContain(gone)
+    expect(host.textContent).toContain('2,000 kcal left')
+    await tap('OK')
+    expect(state().queue['g|a'].goal).toBeNull()
+    expect(host.textContent).not.toContain(gone)
+  })
+
+  it('does not save over numbers that changed while the sheet was open', async () => {
+    await show()
+    await tap('Adjust goal')
+    await type('Calorie goal (kcal)', '1800')
+    await act(async () => writeDietCache(uid, { v: 2, at: AT + 1, note: '', plan: goalPlan({ kcal: 2500 }) }))
+    await tap('Save', sheet())
+    expect(queued()).toEqual([])
+    expect(useUI.getState().toast).toHaveBeenCalledWith('The trainer changed the goal and your adjustment is gone')
+  })
+
+  it('does not open the adjustment while the goals cannot be read', async () => {
+    myDiary.mockRejectedValue(new TypeError('network'))
+    await show()
+    await tap('Adjust goal')
+    expect(sheet()).toBeUndefined()
+    expect(useUI.getState().toast).toHaveBeenCalledWith('Could not load your goal. Check your connection and try again.')
+  })
+
+  it('offers the adjustment for today and tomorrow only', async () => {
+    await show()
+    await tap('Next day')
+    expect(find(host, 'Adjust goal')).toBeTruthy()
+    await tap('Previous day')
+    await tap('Previous day')
+    expect(find(host, 'Adjust goal')).toBeUndefined()
+    expect(find(host, '+200')).toBeTruthy()
+  })
+
+  it('names a refused goal and refused water as such, never as a food', async () => {
+    putDiary.mockImplementation(async changes => ({ results: changes.map(c => (c.kind === 'goal' || c.kind === 'water' ? { ok: false, code: 'bad' } : { ok: true, at: c.at })) }))
+    await show()
+    await adjust('1800')
+    await tap('+200')
+    expect(host.textContent).toContain('Goal: Not saved')
+    expect(host.textContent).not.toContain('Food: Not saved')
+    expect(water().textContent).toContain('Not saved')
+  })
+
+  it('shows on Home what is left, three bars and the water, with no button', async () => {
+    writeDietCache(uid, { v: 1, at: AT, note: '', plan: goalPlan(full) })
+    await render(<Home />)
+    const card = [...host.querySelectorAll('.card')].find(c => c.textContent.includes('Food diary'))
+    expect(card.textContent).toContain('2,000 kcal left')
+    expect(card.querySelectorAll('[role="progressbar"]')).toHaveLength(3)
+    expect(card.textContent).toContain('0 of 2.5 L')
+    expect(card.querySelectorAll('button')).toHaveLength(0)
+  })
+})
+
 describe('the export', () => {
   const saved = []
   beforeEach(() => {

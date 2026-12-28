@@ -1,23 +1,30 @@
 // The student's food diary, one day at a time. The date on screen is this component's state, and it
 // is the date every record goes to, even when the app stays open past midnight.
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
-import { dayView, lastMenuName, logMeal, asPlanned as matchesPlan, plannedItems, recentItems, switchMenu } from '../lib/diary.js'
+import { adjustChanges, dayRefresh, dayView, lastMenuName, logMeal, logWater, asPlanned as matchesPlan, plannedItems, recentItems, switchMenu } from '../lib/diary.js'
 import { waitingEntries } from '../lib/diary-queue.js'
 import { diarySession, useDiary } from '../lib/diary-session.js'
 import { readDietCache, subscribeDiet } from '../lib/diet-cache.js'
 import { mealTotals } from '../lib/diet.js'
 import { fmtDate, todayISO } from '../lib/format.js'
+import { goalBase, sameGoal } from '../lib/goals.js'
 import { t, tn } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import DiaryMealSheet, { MealNameSheet, addDays, diaryRange, whole } from './DiaryMealSheet.jsx'
-import { Item, Totals } from './DietView.jsx'
+import { Item } from './DietView.jsx'
 import { exportDiary } from './diary-export.js'
+import GoalAdjustSheet from './GoalAdjustSheet.jsx'
+import GoalPanel from './GoalPanel.jsx'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
+import WaterSheet from './WaterSheet.jsx'
 
 const MEALS_A_DAY = 20   // DIARY_LIMITS.mealsPerDay in api/diary.js
 const wrap = { minWidth: 0, overflowWrap: 'anywhere' }
+
+// The adjusted goals, unknown until the server's bank was read.
+const goalsOf = state => (state.foodsRead ? state.foods.goals ?? {} : undefined)
 
 /** The day as dayView reads it, from what the diary and the plan cache hold now. */
 export function viewOf(state, date, planRec) {
@@ -26,14 +33,14 @@ export function viewOf(state, date, planRec) {
   return {
     month,
     day: month && Object.hasOwn(month.days, date) ? month.days[date] : undefined,
-    view: dayView({ date, today: todayISO(), month, planRec, lastMenu: lastMenuName(state.months, date), mealNames }),
+    view: dayView({ date, today: todayISO(), month, planRec, lastMenu: lastMenuName(state.months, date), mealNames, goals: goalsOf(state) }),
   }
 }
 
 // The foods whose change, or whose measures, the server refused. A removed one, or one of TACO, has
 // its name only in what was eaten, if there.
 function refusedFoods({ queue, foods, months }) {
-  const names = Object.values(queue).filter(c => c.refused && !c.date).map(c => {
+  const names = Object.values(queue).filter(c => c.refused && !c.date && c.kind !== 'goal').map(c => {
     const id = c.kind === 'food' ? c.id : c.food
     const kept = Object.hasOwn(foods.foods, id) ? foods.foods[id].food : null
     return kept?.name || recentItems(months, Infinity).find(i => i.food === id)?.name || t('Food')
@@ -94,9 +101,10 @@ export default function DiaryDay({ uid }) {
   }
   // Rebuilt at the moment of writing: a sync or a new plan may have come since the screen was drawn.
   const mine = () => useStore.getState().user?.id === uid
+  const current = () => viewOf(session.getState(), date, readDietCache(uid))
   const log = (row, fields) => {
     if (!mine()) return
-    const now = viewOf(session.getState(), date, readDietCache(uid))
+    const now = current()
     const fresh = now.view.rows.find(r => r.slot === row.slot) || row
     const full = fields && { ...fields, asPlanned: fields.asPlanned ?? (!!fresh.planned && matchesPlan(fields.items, fresh.planned)) }
     write(logMeal({ date, view: now.view, day: now.day, row: fresh, fields: full, now: Date.now() }))
@@ -107,17 +115,62 @@ export default function DiaryDay({ uid }) {
     if (!mine()) return
     const now = viewOf(session.getState(), date, planRec)
     if (!now.view.canSwitch) return redraw()
-    write(switchMenu({ date, view: now.view, day: now.day, menu, planRec, now: Date.now() }))
+    write(switchMenu({ date, view: now.view, day: now.day, menu, planRec, goals: goalsOf(session.getState()), now: Date.now() }))
   }
 
   const ate = slot => {
-    const now = viewOf(session.getState(), date, readDietCache(uid))
+    const now = current()
     const row = now.view.rows.find(r => r.slot === slot)
     if (now.view.ref !== view.ref || !row?.planned) return redraw()
     log(row, { skipped: false, asPlanned: true, items: plannedItems(row.planned), note: '' })
   }
 
   const sheet = render => useUI.getState().openSheet(render)
+  const toast = text => useUI.getState().toast(text)
+  // `total` gets the water there is at the tap, not the one drawn.
+  const drink = total => {
+    if (!mine()) return
+    const now = current()
+    write(logWater({ date, view: now.view, day: now.day, ml: total(now.view.water), now: Date.now() }))
+  }
+
+  // An adjustment is for now on: a past day keeps its own, and a newer copy than this device's plan would hide it.
+  const canAdjust = shown => date >= todayISO() && (!readDietCache(uid) || shown.canSwitch)
+  // `menu` is the one the student saw. Its numbers must still be the prescribed ones, or what was typed
+  // over the old would count as an adjustment of the new. `values: {}` goes back to the prescribed.
+  const saveGoal = async (menu, values) => {
+    if (!mine()) return
+    const rec = readDietCache(uid)
+    const fresh = menu && rec ? rec.plan.menus.find(m => m.id === menu.id) : menu
+    if (menu && !(fresh && sameGoal(goalBase(menu), goalBase(fresh)))) return toast(t('The trainer changed the goal and your adjustment is gone'))
+    await session.write(adjustChanges({ menu: fresh, menus: rec?.plan.menus, publishedAt: rec?.at, goals: goalsOf(session.getState()), values, now: Date.now() }))
+    // The copies of the days with a record follow. Tomorrow may be of a month not read yet.
+    const days = [todayISO(), addDays(todayISO(), 1)]
+    for (const m of new Set(days.map(d => d.slice(0, 7)))) {
+      if (!session.getState().settled.includes(m)) await session.loadMonth(m)
+    }
+    if (!mine()) return
+    const changes = days.flatMap(d => {
+      const now = viewOf(session.getState(), d, readDietCache(uid))
+      return dayRefresh({ date: d, view: now.view, day: now.day, now: Date.now() })
+    })
+    if (changes.length) await session.write(changes)
+  }
+  const save = (menu, values) => saveGoal(menu, values).catch(() => toast(t('Could not save. Try again.')))
+  const adjust = async () => {
+    if (!mine()) return
+    // without the goals there are, saving could remove one unseen
+    if (!(await session.readFoods())) return toast(t('Could not load your goal. Check your connection and try again.'))
+    if (!mine()) return
+    const { view: now } = current()
+    if (!canAdjust(now)) return redraw()
+    sheet(close => <GoalAdjustSheet goal={now.goal} prescribed={now.prescribed} canReset={!!(now.menu && now.adjusted)} close={close} onSave={values => save(now.menu, values)} />)
+  }
+  const dismissDropped = () => {
+    const { view: now } = current()
+    if (now.dropped) save(now.menu, {})
+  }
+  const editWater = () => sheet(close => <WaterSheet ml={current().view.water} close={close} onSave={ml => drink(() => ml)} />)
   const edit = row => sheet(close => <DiaryMealSheet uid={uid} date={date} row={row} planRec={planRec} close={close} onSave={fields => log(row, fields)} />)
   const another = () => sheet(close => <MealNameSheet close={close} onName={name => edit({
     slot: 'x-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''),
@@ -131,6 +184,7 @@ export default function DiaryDay({ uid }) {
       <div style={{ marginTop: 8 }}><Button size="sm" icon="reset" onClick={() => session.flush().catch(e => console.warn('diary send', e))}>{t('Try again')}</Button></div>
     </Warn>}
     {refusedFoods(state).map(name => <Warn key={name} color="var(--red)">{name}: {t('Not saved')}</Warn>)}
+    {Object.values(state.queue).some(c => c.refused && c.kind === 'goal') && <Warn color="var(--red)">{t('Goal: {0}', t('Not saved'))}</Warn>}
     <div className="row between" style={{ marginBottom: 10 }}>
       <button className="iconbtn" disabled={date <= min} onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}><Icon name="chevronLeft" /></button>
       <strong style={{ textAlign: 'center' }}>{date === today && t('Today') + ' · '}{fmtDate(date, true, date.slice(0, 4) !== today.slice(0, 4))}</strong>
@@ -143,7 +197,12 @@ export default function DiaryDay({ uid }) {
           disabled={!view.canSwitch} onClick={() => pick(m)}>{m.name}</button>)}
       </div>}
       {refused(`d|${date}`) && <Warn color="var(--red)">{t('Not saved')}</Warn>}
-      <Totals view={view} />
+      {view.dropped && <Warn>
+        {t('The trainer changed the goal and your adjustment is gone')}
+        <div style={{ marginTop: 8 }}><Button size="sm" onClick={dismissDropped}>{t('OK')}</Button></div>
+      </Warn>}
+      <GoalPanel view={view} waterRefused={refused(`w|${date}`)} onAdjust={canAdjust(view) ? adjust : undefined}
+        onWater={add => drink(ml => ml + add)} onEditWater={editWater} />
       {view.rows.map(row => <Meal key={row.slot} row={row} refused={refused(`m|${date}|${row.slot}`)}
         onAte={() => ate(row.slot)}
         onSkip={() => log(row, { skipped: true, asPlanned: false, items: [], note: '' })}

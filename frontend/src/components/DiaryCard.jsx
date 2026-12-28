@@ -10,7 +10,7 @@ import { t } from '../lib/i18n.js'
 import { isStudent } from '../lib/roles.js'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { viewOf } from './DiaryDay.jsx'
-import { whole } from './DiaryMealSheet.jsx'
+import GoalPanel from './GoalPanel.jsx'
 import Icon from './Icon.jsx'
 
 function Today({ uid, linked }) {
@@ -26,13 +26,12 @@ function Today({ uid, linked }) {
         <span className="lrow-i" style={{ background: 'var(--green)' }}><Icon name="clipboard" /></span>
         <div style={{ minWidth: 0 }}>
           <div className="ttl">{t('Food diary')}</div>
-          <div className="small dim">
-            {t('{0} of {1} meals logged', logged, view.rows.length)} · {view.target ? t('{0} of {1} kcal', whole(view.eaten.kcal), whole(view.target.kcal)) : `${whole(view.eaten.kcal)} kcal`}
-          </div>
+          <div className="small dim">{t('{0} of {1} meals logged', logged, view.rows.length)}</div>
         </div>
       </div>
       <Icon name="chevronRight" className="chev" />
     </div>
+    <GoalPanel view={view} compact />
   </div>
 }
 

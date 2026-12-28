@@ -2505,6 +2505,10 @@ export const PT_BR_OVERRIDES = {
   'Not recorded: {0}': 'Sem registro: {0}',
   'Extra meals: {0}': 'Refeições extras: {0}',
   'Not recorded': 'Sem registro',
+  'adjusted by you': 'ajustada por você',
+  'adjusted by you (prescribed {0})': 'ajustada por você (prescrita {0})',
+  'The trainer changed the goal and your adjustment is gone': 'O personal mudou a meta e seu ajuste saiu',
+  'Could not load your goal. Check your connection and try again.': 'Não foi possível carregar sua meta. Verifique sua conexão e tente de novo.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
