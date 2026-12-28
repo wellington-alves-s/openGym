@@ -68,6 +68,13 @@ export function overlayFoods(doc, queue) {
   }, doc)
 }
 
+/** How many entries wait to be sent, for people: a meal and the menu queued with it are one. */
+export function waitingEntries(queue) {
+  const waiting = Object.values(queue).filter(c => !c.refused)
+  const meals = new Set(waiting.filter(c => c.kind === 'meal').map(c => c.date))
+  return waiting.filter(c => c.kind !== 'day' || !meals.has(c.date)).length
+}
+
 const utf8 = text => new TextEncoder().encode(text).length
 
 /** What to send, in request-sized lots: at most `max` changes and `bytes` of body. Days go first. */

@@ -337,6 +337,21 @@ describe('what the screen says about the diary itself', () => {
     expect(host.textContent).toContain('This device cannot keep the diary. What is not sent is lost when the app closes.')
   })
 
+  it('says how many entries are not on the server, and Try again sends them', async () => {
+    const one = '1 food diary entry has not reached your server yet.'
+    await open()
+    expect(host.textContent).not.toContain('reached your server')
+    await tap('Ate as planned', meal('breakfast'))   // the day's menu and the meal: one entry
+    expect(queued()).toHaveLength(2)
+    expect(host.textContent).toContain(one)
+    await tap('Skip meal', meal('lunch'))
+    expect(host.textContent).toContain('2 food diary entries have not reached your server yet.')
+    putDiary.mockImplementation(async changes => ({ results: changes.map(c => ({ ok: true, at: c.at })) }))
+    await tap('Try again')
+    expect(queued()).toEqual([])
+    expect(host.textContent).not.toContain('reached your server')
+  })
+
   it('marks a meal the server refused, a removal too', async () => {
     putDiary.mockImplementation(async changes => ({ results: changes.map(c => (c.kind === 'meal' ? { ok: false, code: 'too-many-meals' } : { ok: true, at: c.at })) }))
     await open()

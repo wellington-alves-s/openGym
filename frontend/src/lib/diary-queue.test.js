@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankChanges, bankDoc, batches, changeKey, emptyFoods, emptyMonth, enqueue, mergeFoods, mergeMonth, newest, overlayFoods, overlayMonth, settle } from './diary-queue.js'
+import { bankChanges, bankDoc, batches, changeKey, emptyFoods, emptyMonth, enqueue, mergeFoods, mergeMonth, newest, overlayFoods, overlayMonth, settle, waitingEntries } from './diary-queue.js'
 
 const meal = (at, slot = 'lunch', over = {}) => ({ kind: 'meal', date: '2026-12-27', slot, at, entry: { name: 'Lunch', time: null, skipped: false, asPlanned: true, items: [], note: '' }, ...over })
 const dayOf = (at, ref = '1:1:a', over = {}) => ({ kind: 'day', date: '2026-12-27', at, ref, menu: { id: 'a', name: 'Day', meals: [] }, ...over })
@@ -48,6 +48,19 @@ describe('the send queue', () => {
   it('joins two copies by the newest at of each key', () => {
     expect(list(newest(enqueue({}, meal(5)), enqueue({}, meal(3))))).toEqual([meal(5)])
     expect(list(newest(enqueue({}, meal(3)), enqueue({}, meal(5))))).toEqual([meal(5)])
+  })
+})
+
+describe('waitingEntries', () => {
+  it('counts a meal once with its day, a menu alone too, and leaves out what was refused', () => {
+    const q = list => list.reduce((all, c) => enqueue(all, c), {})
+    expect(waitingEntries({})).toBe(0)
+    expect(waitingEntries(q([dayOf(1), meal(1)]))).toBe(1)
+    expect(waitingEntries(q([dayOf(1), meal(1), meal(1, 'dinner')]))).toBe(2)
+    expect(waitingEntries(q([dayOf(1)]))).toBe(1)
+    const refused = settle(q([dayOf(1), meal(1)]), [meal(1)], [{ ok: false }])
+    expect(waitingEntries(refused)).toBe(1)
+    expect(waitingEntries(settle(refused, [dayOf(1)], [{ ok: true }]))).toBe(0)
   })
 })
 

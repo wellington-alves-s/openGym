@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 
 const calls = []
+let waiting = 0
 vi.mock('../lib/diary-session.js', () => ({
   diarySession: uid => ({ flush: async () => { calls.push('flush ' + uid) }, load: async () => { calls.push('load ' + uid) } }),
+  diaryPending: () => waiting,
+  flushDiary: async uid => { calls.push('retry ' + uid) },
 }))
 vi.mock('../lib/trainer-api.js', () => ({
   studentDietRev: vi.fn(async () => ({ v: null })), studentDiet: vi.fn(),
@@ -25,6 +28,7 @@ const visibility = value => Object.defineProperty(document, 'visibilityState', {
 beforeEach(() => {
   original = useStore.getState()
   calls.length = 0
+  waiting = 0
   host = document.createElement('div')
   root = createRoot(host)
   useStore.setState({ user: { id: 'u1', role: 'student' } })
@@ -51,6 +55,16 @@ describe('DiarySync', () => {
     root = createRoot(host)
     await act(async () => { window.dispatchEvent(new Event('online')) })
     expect(calls).toHaveLength(8)
+  })
+
+  it('sends what waits each time the workouts are synced, without reading the diary again', async () => {
+    await act(async () => root.render(<DiarySync />))
+    const synced = at => act(async () => useStore.setState(s => ({ sync: { ...s.sync, lastSynced: at } })))
+    await synced(1)
+    expect(calls).toEqual(['flush u1', 'load u1'])
+    waiting = 1
+    await synced(2)
+    expect(calls.slice(2)).toEqual(['retry u1'])
   })
 
   it('is mounted for a student, with or without a trainer, and for nobody else', async () => {

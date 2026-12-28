@@ -2,11 +2,12 @@
 // is the date every record goes to, even when the app stays open past midnight.
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { dayView, lastMenuName, logMeal, asPlanned as matchesPlan, plannedItems, switchMenu } from '../lib/diary.js'
+import { waitingEntries } from '../lib/diary-queue.js'
 import { diarySession, useDiary } from '../lib/diary-session.js'
 import { readDietCache, subscribeDiet } from '../lib/diet-cache.js'
 import { mealTotals } from '../lib/diet.js'
 import { fmtDate, todayISO } from '../lib/format.js'
-import { t } from '../lib/i18n.js'
+import { t, tn } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import DiaryMealSheet, { MealNameSheet, addDays, diaryRange, whole } from './DiaryMealSheet.jsx'
@@ -74,6 +75,7 @@ export default function DiaryDay({ uid }) {
   // written over it. After a failed read the months kept on the device still work; an older one is absent.
   const settled = state.settled.includes(monthKey)
   const open = !!month && settled
+  const waiting = state.stuck ? waitingEntries(state.queue) : 0
   const refused = key => !!state.queue[key]?.refused
 
   const write = changes => {
@@ -113,6 +115,10 @@ export default function DiaryDay({ uid }) {
 
   return <>
     {!state.persistent && <Warn>{t('This device cannot keep the diary. What is not sent is lost when the app closes.')}</Warn>}
+    {waiting > 0 && <Warn>
+      {tn('{0} food diary entry has not reached your server yet.', '{0} food diary entries have not reached your server yet.', waiting)}
+      <div style={{ marginTop: 8 }}><Button size="sm" icon="reset" onClick={() => session.flush().catch(e => console.warn('diary send', e))}>{t('Try again')}</Button></div>
+    </Warn>}
     <div className="row between" style={{ marginBottom: 10 }}>
       <button className="iconbtn" disabled={date <= min} onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}><Icon name="chevronLeft" /></button>
       <strong style={{ textAlign: 'center' }}>{date === today && t('Today') + ' · '}{fmtDate(date, true, date.slice(0, 4) !== today.slice(0, 4))}</strong>

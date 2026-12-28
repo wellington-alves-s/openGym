@@ -30,6 +30,9 @@ vi.mock('../lib/diary-session.js', async importOriginal => {
   }
 })
 
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import DiarySync from '../components/DiarySync.jsx'
 import { api } from '../lib/api.js'
 import { diaryPending, diarySession, flushDiary } from '../lib/diary-session.js'
 import { emptyFoods } from '../lib/diary-queue.js'
@@ -89,6 +92,29 @@ beforeEach(() => {
   useStore.setState({ S: { ...clone(DEF), _ts: 1 }, user: null, ready: true })
 })
 afterEach(() => { localStorage.clear(); useStore.setState({ S: clone(DEF), user: null, ready: false }) })
+
+describe('"Try again" when only the diary is owed', () => {
+  it('sends the queue, though the workouts had nothing to send', async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    await owing()
+    const root = createRoot(document.createElement('div'))
+    try {
+      await act(async () => root.render(<DiarySync />))
+      await act(() => flushDiary(uid))
+      expect(diaryPending(uid)).toBe(1)
+      // the server is back, holding the very workouts this device has: nothing of theirs moves
+      up = true
+      const answer = server()
+      const doc = { state: clone(useStore.getState().S), rev: 1 }
+      api.mockImplementation(async (path, o) => (path === '/api/data' && !o?.method ? doc : answer(path, o)))
+      await act(() => useStore.getState().syncNow())
+      expect(useStore.getState().sync.status).toBe('ok')
+      await vi.waitFor(() => expect(diaryPending(uid)).toBe(0))
+      expect(sent).toEqual([lunch])
+      expect(api.mock.calls.filter(([path, o]) => path === '/api/data' && o?.method === 'PUT')).toEqual([])
+    } finally { act(() => root.unmount()); globalThis.IS_REACT_ACT_ENVIRONMENT = false }
+  })
+})
 
 describe('leaving an account with diary entries unsent', () => {
   it('asks first and wipes nothing', async () => {

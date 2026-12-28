@@ -143,6 +143,61 @@ describe('the device queue', () => {
     expect(s.pending()).toBe(1)
   })
 
+  it.each([undefined, 404, 502, 401])('says what is stuck after a send that fails with %s, until one goes through', async status => {
+    const api = server()
+    api.putDiary.mockRejectedValue(fail(status))
+    const s = session(mem(), { api })
+    expect(s.getState().stuck ?? false).toBe(false)
+    await s.write([lunch])
+    await s.flush()
+    expect(s.getState().stuck).toBe(true)
+    api.putDiary.mockImplementation(server().putDiary)
+    await s.flush()
+    expect(s.getState().stuck).toBe(false)
+  })
+
+  it('an unreadable answer is stuck, a refused change is not', async () => {
+    const api = server()
+    api.putDiary.mockResolvedValue({})
+    const s = session(mem(), { api })
+    await s.write([lunch])
+    await s.flush()
+    expect(s.getState().stuck).toBe(true)
+    api.putDiary.mockResolvedValue({ results: [{ ok: false, code: 'month-full' }] })
+    await s.flush()
+    expect(s.getState().stuck).toBe(false)
+    api.putDiary.mockClear()
+    await s.flush()
+    expect(api.putDiary).not.toHaveBeenCalled()   // refused: a sync never sends it again
+  })
+
+  it('a 400 on one change leaves it stuck though the rest was accepted after it', async () => {
+    const api = server()
+    api.putDiary.mockImplementation(async changes => {
+      if (changes.some(c => c.slot === 'dinner')) throw fail(400)
+      return { results: changes.map(c => ({ ok: true, at: c.at })) }
+    })
+    const s = session(mem(), { api })
+    await s.write([dinner, lunch])   // dinner goes first
+    await s.flush()
+    expect(Object.keys(s.getState().queue)).toEqual(['m|2026-12-27|dinner'])
+    expect(s.getState().stuck).toBe(true)
+  })
+
+  it('an edit made while a good send is out is not stuck', async () => {
+    const api = server(), first = gate(), seen = []
+    api.putDiary.mockImplementationOnce(async changes => { await first.wait; return { results: changes.map(c => ({ ok: true, at: c.at })) } })
+    const s = session(mem(), { api })
+    s.subscribe(() => seen.push(s.getState().stuck))
+    await s.write([lunch])
+    await vi.waitFor(() => expect(api.putDiary).toHaveBeenCalled())
+    await s.write([{ ...lunch, entry: entry('lunch', 'more') }])
+    first.open()
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    expect(seen).not.toContain(true)
+  })
+
   it.each([413, 400])('a whole send refused with %s is split, and nothing is discarded', async status => {
     const api = server()
     api.putDiary.mockImplementation(async changes => {

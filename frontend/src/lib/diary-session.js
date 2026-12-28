@@ -47,6 +47,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   let seen = false                // whether it ever gave it
   let unsaved = carried           // what the database has not accepted yet
   let ready = false, persistent = true, offline = false, durable = true
+  let stuck = false               // the last send left something behind that was not refused
   let dead = false, wiped = false
   let restored = null, sending = null, again = false, filed = Promise.resolve()
   const listeners = new Set()
@@ -60,7 +61,7 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     const keys = new Set([...months.keys(), ...editable()])
     day = today()
     return {
-      ready, persistent, offline, queue: q, foodsRead, foodsFailed,
+      ready, persistent, offline, stuck, queue: q, foodsRead, foodsFailed,
       settled: [...settled],
       index: [...new Set([...index, ...Object.values(q).filter(c => c.date).map(c => c.date.slice(0, 7))])].sort(),
       months: Object.fromEntries([...keys].map(m => [m, overlayMonth(months.get(m) ?? emptyMonth(), m, q)])),
@@ -213,7 +214,16 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
 
   async function send() {
     await commit()   // as it is now, with what other tabs queued
-    const lots = batches(queue())
+    const lots = batches(queue()), tried = lots.flat()
+    await sendLots(lots)
+    if (!current()) return
+    const q = queue()
+    // an edit made meanwhile has another `at`: the next round sends it
+    const left = tried.some(c => { const now = q[changeKey(c)]; return now?.at === c.at && !now.refused })
+    if (stuck !== left) { stuck = left; emit() }
+  }
+
+  async function sendLots(lots) {
     while (lots.length) {
       const lot = lots.shift()
       if (!current()) return
