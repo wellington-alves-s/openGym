@@ -15,6 +15,7 @@ import { billingRoutes } from './billing-routes.js';
 import { cashbookRoutes } from './cashbook-routes.js';
 import { dietRoutes } from './diet-routes.js';
 import { diaryRoutes } from './diary-routes.js';
+import { formRoutes } from './form-routes.js';
 import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
@@ -99,7 +100,7 @@ export function trainerRoutes({
   PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
   putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
   requireAdmin, requireOwner, isAdmin, removeAccount,
-  readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile, billing
+  readStateCached, readStateStrict, UNREADABLE, mediaFile, sendMediaFile, billing, sendPush, langOf
 }) {
   const ctx = { db, DATA, saveDb };
   // Joined once, and the account has been deleted since: the notes went with it and none are taken.
@@ -332,6 +333,7 @@ export function trainerRoutes({
     ...cashbookRoutes({ json, readBody, DATA, trainerGuard }),
     ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }),
     ...diaryRoutes({ json, readBody, audit, DATA, db, studentSession, rxGuard, linkedDayOf }),
+    ...formRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;

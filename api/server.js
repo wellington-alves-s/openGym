@@ -19,6 +19,7 @@ import { coachRoutes } from './coach/routes.js';
 import { trainerRoutes, trainerStudentKey, trainerModelKey, joinKey, unlinkStudent, detachTrainer } from './trainer-routes.js';
 import { billingKey } from './billing-routes.js';
 import { dietKey } from './diet-routes.js';
+import { formKey } from './form-routes.js';
 import { diaryKey } from './diary-routes.js';
 import { removeDiary } from './diary-store.js';
 import { cashbookKey } from './cashbook-routes.js';
@@ -3031,7 +3032,8 @@ const routes = {
     PASSWORD_LOGIN, addressPaused, strikeAddress, passwordProblem, policyError, hashPassword, nameTaken,
     putChallenge, takeChallenge, newPasskeyOptions, verifyNewPasskey, openAccount,
     requireAdmin, requireOwner, isAdmin, removeAccount,
-    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null), billing
+    readStateCached, readStateStrict, UNREADABLE, sendMediaFile, mediaFile: (uid, hash) => (MEDIA_ON ? MEDIA.file(uid, hash) : null), billing,
+    sendPush, langOf: id => readStateCached(id)?.lang
   }) : {}),
   // Files between a trainer and a student, whatever MEDIA_UPLOADS says.
   ...(TRAINER_MODE ? fileRoutes({
@@ -3152,7 +3154,7 @@ const server = http.createServer(async (req, res) => {
   // above stays a plain lookup, and so csrfOk and the catch-all see one name for every file.
   const mm = /^\/api\/media\/([0-9a-f]{64})$/.exec(url.pathname);
   if (mm) { key = req.method + ' /api/media/{hash}'; req.mediaHash = mm[1]; }
-  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || fileKey(req, url.pathname) || dietKey(req, url.pathname) || diaryKey(req, url.pathname) || key;
+  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || fileKey(req, url.pathname) || dietKey(req, url.pathname) || formKey(req, url.pathname) || diaryKey(req, url.pathname) || key;
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (!csrfOk(req, key)) {

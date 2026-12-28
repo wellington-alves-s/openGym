@@ -79,7 +79,17 @@ const LABELS = {
   // The files a trainer and a student exchange. Never the file's name.
   'file.add': () => t('Sent a file'),
   'file.delete': () => t('Deleted a file'),
-  'file.read': () => t('Downloaded a file')
+  'file.read': () => t('Downloaded a file'),
+  // Questionnaires. Never a template's name, a question or an answer.
+  'form.ask': () => t('Asked for a questionnaire'),
+  'form.cancel': () => t('Cancelled a questionnaire request'),
+  'form.read': () => t('Read questionnaire answers'),
+  'form.send': () => t('Sent questionnaire answers'),
+  'form.withdraw': () => t('Withdrew questionnaire answers'),
+  'form.delete': () => t('Deleted a questionnaire'),
+  'form-model.create': () => t('Created a questionnaire template'),
+  'form-model.update': () => t('Changed a questionnaire template'),
+  'form-model.delete': () => t('Deleted a questionnaire template')
 }
 // An unknown event is shown raw rather than dropped or rendered as "undefined": a dashboard
 // that is one version behind the server should still say *something* truthful.

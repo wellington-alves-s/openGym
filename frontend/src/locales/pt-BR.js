@@ -2426,6 +2426,8 @@ export const PT_BR_OVERRIDES = {
   'Sent a file': 'Enviou um arquivo',
   'Deleted a file': 'Excluiu um arquivo',
   'Downloaded a file': 'Baixou um arquivo',
+  'Deleted a questionnaire': 'Excluiu um questionário',
+  'Deleted a questionnaire template': 'Excluiu um modelo de questionário',
   'Files': 'Arquivos',
   'Add file': 'Adicionar arquivo',
   'No files yet': 'Nenhum arquivo ainda',

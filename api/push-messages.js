@@ -18,6 +18,10 @@ const COPY = {
       trainer: ['New file', 'Your trainer sent you a file.'],
       student: ['New file', 'New file from {0}.'],
     },
+    form: {
+      trainer: 'Your trainer asked you to answer a questionnaire',
+      student: '{0} answered a questionnaire',
+    },
   },
   'pt-BR': {
     restTitle: 'Descanso terminado 💪',
@@ -34,6 +38,10 @@ const COPY = {
     file: {
       trainer: ['Novo arquivo', 'Seu personal enviou um arquivo.'],
       student: ['Novo arquivo', 'Novo arquivo de {0}.'],
+    },
+    form: {
+      trainer: 'Seu personal pediu que você responda um questionário',
+      student: '{0} respondeu um questionário',
     },
   },
 };
@@ -94,6 +102,15 @@ export function filePush(lang, from, studentId, name = '') {
   return {
     title, body: body.replace('{0}', () => name), tag: `file-${studentId}`,
     open: from === 'trainer' ? '#/files' : `#/students/${studentId}/files`,
+  };
+}
+
+// A questionnaire asked for or answered (form-routes.js), as filePush above: never the questionnaire's name.
+export function formPush(lang, from, studentId, name = '') {
+  const body = copyFor(lang === 'pt' ? 'pt-BR' : lang).form[from];
+  return {
+    title: 'openGym', body: body.replace('{0}', () => name), tag: `form-${studentId}`,
+    open: from === 'trainer' ? '#/forms' : `#/students/${studentId}`,
   };
 }
 

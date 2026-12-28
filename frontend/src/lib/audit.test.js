@@ -206,3 +206,11 @@ describe('the files between trainer and student', () => {
     expect(['file.add', 'file.delete', 'file.read'].map(auditLabel)).toEqual(['Sent a file', 'Deleted a file', 'Downloaded a file'])
   })
 })
+
+describe('the questionnaires between trainer and student', () => {
+  it('names each of their events', () => {
+    const evs = ['form.ask', 'form.cancel', 'form.read', 'form.send', 'form.withdraw', 'form.delete', 'form-model.create', 'form-model.update', 'form-model.delete']
+    expect(evs.map(auditLabel)).toEqual(['Asked for a questionnaire', 'Cancelled a questionnaire request', 'Read questionnaire answers', 'Sent questionnaire answers',
+      'Withdrew questionnaire answers', 'Deleted a questionnaire', 'Created a questionnaire template', 'Changed a questionnaire template', 'Deleted a questionnaire template'])
+  })
+})
