@@ -7,7 +7,7 @@ import { t } from '../../lib/i18n.js'
 import { uid } from '../../lib/format.js'
 import { FORM_LIMITS as L, modelError, questionTypes, starterModel } from '../../lib/forms.js'
 import { createFormModel, getFormModel, saveFormModel } from '../../lib/forms-api.js'
-import { draftKey, formDrafts } from '../../lib/form-drafts.js'
+import { draftKey, formDrafts, formSaves, startSave } from '../../lib/form-drafts.js'
 import { confirmSheet } from '../../sheets.jsx'
 import { Button, Row, SelectRow, Switch, TextArea, TextField } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -50,7 +50,7 @@ function Editor({ draft, mid, start }) {
   const [failed, setFailed] = useState(false)
   const [err, setErr] = useState(null)
   const [theirs, setTheirs] = useState(null)   // the saved model, after a 409
-  const busy = useRef(false)
+  const [saving, setSaving] = useState(() => formSaves.has(draft))
   const shown = useRef(false)
   const latest = useRef(doc)
   latest.current = doc
@@ -61,7 +61,24 @@ function Editor({ draft, mid, start }) {
     setFailed(false)
     getFormModel(mid).then(r => show(docOf(r.model)), () => setFailed(true))
   }
-  useEffect(() => { if (!latest.current) load() }, [])
+  // The editor on screen takes a save's result, whether or not it is the one that asked.
+  const follow = save => save.then(({ model, typed }) => {
+    if (!shown.current) return
+    setSaving(false)
+    // The first save changes the address, and the screen for it reads the model again.
+    if (isNew) nav('/form-models/' + model.id, { replace: true })
+    else show(typed || docOf(model))
+  }, e => {
+    if (!shown.current) return
+    setSaving(false)
+    if (e?.status === 409 && e.data?.model) setTheirs(e.data.model)
+    else if (!latest.current) load()
+  })
+  useEffect(() => {
+    const save = formSaves.get(draft)
+    if (save) follow(save)
+    else if (!latest.current) load()
+  }, [])
   useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
 
   const change = fn => {
@@ -81,39 +98,31 @@ function Editor({ draft, mid, start }) {
   }
   const add = () => setQuestions(list => [...list, { id: uid(), type: 'text', label: '', required: false }])
 
-  const save = async () => {
-    if (busy.current) return
+  const save = () => {
+    if (formSaves.has(draft)) return
     const body = bodyOf(latest.current)
     const wrong = errorText(body)
     if (wrong) { setErr(wrong); return }
-    busy.current = true; setErr(null)
-    const before = formDrafts.get(draft)
-    try {
-      const { model } = isNew ? await createFormModel(body) : await saveFormModel(mid, { ...body, _rev: latest.current._rev })
-      // What was typed while it was out stays, under the new revision. A discard meanwhile stays a discard.
-      const now = formDrafts.get(draft)
-      formDrafts.delete(draft)
-      const typed = now && now !== before ? { ...now, _rev: model._rev } : null
-      if (typed) formDrafts.set(draftKey(model.id), typed)
-      useUI.getState().toast(t('Saved'))
-      if (!shown.current) return
-      // The first save changes the address, and the screen for it reads the model again.
-      if (isNew) nav('/form-models/' + model.id, { replace: true })
-      else show(typed || docOf(model))
-    } catch (e) {
-      // Gone from the screen: said in a toast, or nobody would know it did not save.
+    setErr(null); setSaving(true)
+    const _rev = latest.current._rev
+    const out = startSave(draft, () => (isNew ? createFormModel(body) : saveFormModel(mid, { ...body, _rev })))
+    follow(out)
+    // Said by the editor that asked, gone or not: or nobody would know how it went.
+    out.then(() => useUI.getState().toast(t('Saved')), e => {
       if (!shown.current) useUI.getState().toast(e?.status === 409 ? t('The model changed somewhere else') : t('Could not save. Try again.'))
-      else if (e?.status === 409 && e.data?.model) setTheirs(e.data.model)
-      else setErr(e?.data?.code === 'too-many-models' ? t('You can keep up to {0} questionnaires. Delete one to make room.', L.models) : t('Could not save. Try again.'))
-    } finally { busy.current = false }
+      else if (!(e?.status === 409 && e.data?.model)) setErr(e?.data?.code === 'too-many-models' ? t('You can keep up to {0} questionnaires. Delete one to make room.', L.models) : t('Could not save. Try again.'))
+    })
   }
-  const reload = () => { formDrafts.delete(draft); show(docOf(theirs)); setTheirs(null) }
+  // The same loss as the back arrow's, so it asks the same way.
+  const discard = then => confirmSheet({
+    title: t('Discard changes?'), message: t('What you typed and did not save will be lost.'), confirmText: t('Discard'), danger: true,
+    onConfirm: () => { formDrafts.delete(draft); then() }
+  })
+  const adopt = () => { if (shown.current) { show(docOf(theirs)); setTheirs(null) } }
+  const reload = () => (formDrafts.has(draft) ? discard(adopt) : adopt())
 
   const leave = () => nav('/models?tab=forms')
-  const back = () => (!dirty ? leave() : confirmSheet({
-    title: t('Discard changes?'), message: t('What you typed and did not save will be lost.'), confirmText: t('Discard'), danger: true,
-    onConfirm: () => { formDrafts.delete(draft); leave() }
-  }))
+  const back = () => (dirty ? discard(leave) : leave())
 
   return <div className="narrow">
     <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
@@ -157,7 +166,7 @@ function Editor({ draft, mid, start }) {
           <Button size="sm" icon="reset" onClick={reload}>{t('Reload')}</Button>
         </div>}
         {err && <div className="small" role="alert" style={{ marginTop: 12, color: 'var(--danger, #ff453a)' }}>{err}</div>}
-        <Button variant="primary" style={{ marginTop: 12 }} onClick={save}>{t('Save')}</Button>
+        <Button variant="primary" style={{ marginTop: 12 }} disabled={saving} onClick={save}>{t('Save')}</Button>
       </>}
   </div>
 }

@@ -10,7 +10,7 @@ vi.mock('../../lib/forms-api.js', () => mocks)
 vi.mock('../../sheets.jsx', () => ({ confirmSheet: (...a) => mocks.confirmSheet(...a) }))
 
 const { default: FormModel } = await import('./FormModel.jsx')
-const { formDrafts } = await import('../../lib/form-drafts.js')
+const { formDrafts, formSaves } = await import('../../lib/form-drafts.js')
 const { default: Modals } = await import('../../components/Modals.jsx')
 const { bindUI } = await import('../../components/ui.jsx')
 const { useStore } = await import('../../store/useStore.js')
@@ -65,7 +65,7 @@ beforeEach(() => {
   mocks.createFormModel.mockImplementation(async body => (made = stored(body)))
   mocks.getFormModel.mockImplementation(async () => made)
 })
-afterEach(() => { if (root) unmount(); formDrafts.clear(); useUI.getState().closeAll() })
+afterEach(() => { if (root) unmount(); formDrafts.clear(); formSaves.clear(); useUI.getState().closeAll() })
 
 describe('a new questionnaire', () => {
   it('from the anamnesis shows its 17 questions, and Save sends them and moves to the id', async () => {
@@ -239,6 +239,33 @@ describe('a new questionnaire', () => {
     expect(formDrafts.size).toBe(0)
   })
 
+  it('coming back to the same start while it saves waits for it, then opens what was made', async () => {
+    let release
+    mocks.createFormModel.mockImplementation(body => new Promise(r => { release = () => r(stored(body)) }))
+    mocks.getFormModel.mockResolvedValue(saved(1, 'Anamnesis'))
+    await mount()
+    await press('Save')
+    await act(async () => go('/models'))
+    await act(async () => go('/form-models/new?start=anamnesis')); await settle()
+    expect(button('Save').disabled).toBe(true)
+    await press('Save')
+    expect(mocks.createFormModel).toHaveBeenCalledTimes(1)
+    await act(async () => release()); await settle()
+    expect(at).toBe('/form-models/f1')
+    expect(button('Save').disabled).toBe(false)
+  })
+
+  it('what is typed while it saves stays with the account that saved', async () => {
+    let release
+    mocks.createFormModel.mockImplementation(body => new Promise(r => { release = () => r(stored(body)) }))
+    await mount()
+    await press('Save')
+    type(fields('Questionnaire name')[0], 'Later')
+    useStore.setState({ user: { id: 't2' } })
+    await act(async () => release()); await settle()
+    expect([...formDrafts.keys()]).toEqual(['t1:f1'])
+  })
+
   it('a refused save says why in the app\'s words and keeps the text', async () => {
     mocks.createFormModel.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 400, data: { error: 'too many models', code: 'too-many-models' } }))
       .mockRejectedValue(Object.assign(new Error('Failed to fetch'), { status: 0 }))
@@ -293,6 +320,51 @@ describe('a saved questionnaire', () => {
     expect(unloadBlocked()).toBe(false)
   })
 
+  it.each([['typed on before coming back', null], ['typed on after coming back', 'Later']])(
+    'left and reopened while it saves, then %s, the next save goes with the new revision', async (_, later) => {
+      let release
+      mocks.saveFormModel.mockImplementationOnce((id, body) => new Promise(r => { release = () => r(stored(body, 4)) }))
+        .mockImplementation(async (id, body) => stored(body, body._rev + 1))
+      await mount('/form-models/f1')
+      type(fields('Questionnaire name')[0], 'One')
+      await press('Save')
+      await act(async () => go('/models'))
+      await act(async () => go('/form-models/f1')); await settle()
+      expect(button('Save').disabled).toBe(true)
+      if (later) type(fields('Questionnaire name')[0], later)
+      await act(async () => release()); await settle()
+      expect(fields('Questionnaire name')[0].value).toBe(later || 'One')
+      expect(unloadBlocked()).toBe(!!later)
+      await press('Save')
+      expect(mocks.saveFormModel.mock.calls[1][1]).toMatchObject({ name: later || 'One', _rev: 4 })
+      expect(alert()).toBeUndefined()
+    })
+
+  it('saved untouched, left and reopened while it saves, it waits and shows what was saved', async () => {
+    let release
+    mocks.saveFormModel.mockImplementation((id, body) => new Promise(r => { release = () => r(stored(body, 4)) }))
+    await mount('/form-models/f1')
+    await press('Save')
+    await act(async () => go('/models'))
+    await act(async () => go('/form-models/f1')); await settle()
+    expect(host.textContent).toContain('Loading')
+    await act(async () => release()); await settle()
+    expect(texts()[0].value).toBe('Any pain?')
+    expect(mocks.getFormModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('reopened while a save that then fails is out, it is read and can be saved again', async () => {
+    let fail
+    mocks.saveFormModel.mockImplementation(() => new Promise((_, rej) => { fail = () => rej(Object.assign(new Error('offline'), { status: 0 })) }))
+    await mount('/form-models/f1')
+    await press('Save')
+    await act(async () => go('/models'))
+    await act(async () => go('/form-models/f1')); await settle()
+    await act(async () => fail()); await settle()
+    expect(texts()[0].value).toBe('Any pain?')
+    expect(button('Save').disabled).toBe(false)
+  })
+
   it('a 409 says the model changed and keeps the text until the saved one is loaded', async () => {
     mocks.saveFormModel.mockRejectedValue(conflict(saved(4, 'Theirs').model))
     await mount('/form-models/f1')
@@ -301,6 +373,9 @@ describe('a saved questionnaire', () => {
     expect(alert()).toContain('The model changed somewhere else')
     expect(fields('Questionnaire name')[0].value).toBe('Ours')
     await press('Reload')
+    expect(mocks.confirmSheet.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard', danger: true })
+    expect(fields('Questionnaire name')[0].value).toBe('Ours')
+    await act(async () => mocks.confirmSheet.mock.calls[0][0].onConfirm()); await settle()
     expect(fields('Questionnaire name')[0].value).toBe('Theirs')
     expect(alert()).toBeUndefined()
     expect(unloadBlocked()).toBe(false)
