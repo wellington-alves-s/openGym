@@ -230,6 +230,7 @@ describe('the goal of a menu', () => {
     type(get('Protein goal (g)'), '100')
     await click('%')
     expect(get('Protein goal (%)').value).toBe('20')
+    type(get('Calorie goal (kcal)'), '2000.0')   // still being typed at the switch
     await click('B')
     expect(get('Calorie goal (kcal)').value).toBe('')
     expect(goal(1)).toBeUndefined()

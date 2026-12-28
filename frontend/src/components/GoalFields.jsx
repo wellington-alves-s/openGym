@@ -38,9 +38,9 @@ export default function GoalFields({ value = {}, suggest = {}, onChange, style }
   return <>
     {field('kcal', t('Calorie goal (kcal)'))}
     <div className="chips" style={{ marginTop: 10 }}>
-      <button type="button" className={'chip nocap' + (percent ? '' : ' on')} aria-pressed={!percent} onClick={() => setPct(false)}>g</button>
+      <button type="button" className={'chip nocap' + (percent ? '' : ' on')} aria-pressed={!percent} style={percent ? style : undefined} onClick={() => setPct(false)}>g</button>
       <button type="button" className={'chip nocap' + (percent ? ' on' : '')} aria-pressed={percent} disabled={!(kcal > 0)}
-        style={kcal > 0 ? undefined : { opacity: 0.4 }} onClick={() => setPct(true)}>%</button>
+        style={percent ? undefined : { ...style, opacity: kcal > 0 ? undefined : 0.4 }} onClick={() => setPct(true)}>%</button>
     </div>
     {MACROS.map(([key, label]) => field(key, unitLabel(label(), percent ? '%' : 'g'), percent))}
     {field('water', t('Water goal (ml)'))}
