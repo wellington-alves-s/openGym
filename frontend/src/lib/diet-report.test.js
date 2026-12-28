@@ -104,7 +104,14 @@ describe('the goal of a report', () => {
     expect(own.goal).toEqual({ ...PRESCRIBED, p: 125 })
     expect(own.uses).toBeUndefined()
     expect(prescribed.goal).toEqual(PRESCRIBED)
-    expect(prescribed.uses).toEqual({ p: 150 })
+    expect(prescribed.uses).toEqual({ p: 125 })
+  })
+
+  it("averages the student's goal over the same days as the prescribed one", () => {
+    const rest = { id: 'r', name: 'Rest', goal: { kcal: 1700 }, meals: [] }
+    const r = report({ [MON]: lunch(), [TUE]: lunch(rest, { goal: { kcal: 1800 } }) }, { planRec: null, goals: undefined, measure: 'prescribed' })
+    expect(r.goal.kcal).toBe(1850)
+    expect(r.uses).toEqual({ kcal: 1900 })
   })
 
   it('uses the current adjustment on today', () => {

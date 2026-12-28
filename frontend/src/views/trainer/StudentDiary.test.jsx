@@ -293,8 +293,9 @@ describe('the reports on a student diary', () => {
     api.getStudentDiary.mockResolvedValue(goals({ '2026-10-05': adjusted({ kcal: 1800 }), '2026-10-06': adjusted({ p: 150 }) }))
     await render()
     expect(host.textContent).toContain('200 of 2,000 kcal · 10%')
-    expect(host.textContent).toContain('Student uses: 1,800 kcal')   // the report's calories
-    expect(host.textContent).toContain('Student uses: 150 g')        // and its protein
+    // the report averages the student's goal over both days: (1800 + 2000) / 2 and (140 + 150) / 2
+    expect(host.textContent).toContain('Student uses: 1,900 kcal')
+    expect(host.textContent).toContain('Student uses: 145 g')
     // a day says it before being opened, with the fields the student changed only
     expect(day('2026-10-05').textContent).toContain('200 of 2,000 kcal')
     expect(day('2026-10-05').textContent).toContain('Student uses: 1,800 kcal')

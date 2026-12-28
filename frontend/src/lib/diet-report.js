@@ -1,6 +1,7 @@
 // The numbers of a diet report: a day, a week or a month. Every date is read by dayView, so its menu
 // and goal are the ones the diary shows. `measure` 'own' compares with the goal the student follows,
-// 'prescribed' with the trainer's, and `uses` then says where the student's differs. `meals` and `top`
+// 'prescribed' with the trainer's, and `uses` then has the student's goal on the fields they adjusted,
+// averaged over the same days so the two compare. `meals` and `top`
 // are totals of the period (kcal or grams) and nothing is rounded here. No React, no i18n.
 
 import { dayView, lastMenuName } from './diary.js'
@@ -64,7 +65,8 @@ export function reportOf({ months, from, to, today, kind, planRec, goals, measur
     }
   }
   const kcal = total([...byMeal.values()])
-  const uses = measure === 'prescribed' ? averageGoal(counted.map(d => d.view.adjusted)) : {}
+  const uses = measure === 'prescribed' ? Object.fromEntries(Object.entries(averageGoal(counted.map(d => d.view.goal)))
+    .filter(([k]) => counted.some(d => d.view.adjusted?.[k] !== undefined))) : {}
 
   return {
     days: counted.length,

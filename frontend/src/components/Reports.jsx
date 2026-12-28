@@ -34,7 +34,7 @@ const Uses = ({ value }) => <div className="small dim" style={{ textAlign: 'end'
 
 function Numbers({ kind, report, today }) {
   const [by, setBy] = useState('kcal')
-  // `uses` is what the student set where it differs from the prescribed, only on the trainer's report
+  // `uses` is the student's own goal on the fields they adjusted, only on the trainer's report
   const { days, eaten, goal, uses = {}, bars, planned, done, meals, top, water, partial } = report
   const single = kind === 'day'
   const eatenMeals = meals.filter(m => m.kcal > 0)
