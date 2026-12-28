@@ -105,6 +105,21 @@ describe('the food diary of a student', () => {
     expect(day('2026-10-01').textContent).not.toContain('an apple')
   })
 
+  it('an open day names the menu and has its full totals against the target, in one card', async () => {
+    await render()
+    expect(day('2026-10-02').textContent).not.toContain('Training')
+    await open('2026-10-02')
+    const shown = day('2026-10-02').textContent
+    expect(shown).toContain('Training')
+    // oats 50 g, rice 200 g and beans 100 g against the menu's bread 100 g, rice 200 g and beans 100 g
+    for (const part of ['350 of 400 kcal', 'Protein 35/40 g', 'Carbohydrate 70/80 g', 'Fat 18/20 g', 'Fibre 4/4 g']) expect(shown).toContain(part)
+    expect(shown).not.toContain('Does not include items without values.')
+    expect(day('2026-10-02').querySelector('.card')).toBeNull()
+    // a free text with no values makes the day's totals partial
+    await open('2026-10-01')
+    expect(day('2026-10-01').textContent).toContain('Fibre 1/4 gDoes not include items without values.')
+  })
+
   it('a day with no menu has plain kcal, nothing marked extra and no adherence', async () => {
     api.getStudentDiary.mockResolvedValue({ shared: true, from: '2026-09-10', plans: {}, days: { '2026-10-01': { meals: { lunch: entry('Lunch', [food('Rice', 200)]) } } } })
     await render()

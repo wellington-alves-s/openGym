@@ -10,7 +10,7 @@ import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import DiaryMealSheet, { MealNameSheet, addDays, diaryRange, whole } from './DiaryMealSheet.jsx'
-import { Item } from './DietView.jsx'
+import { Item, Totals } from './DietView.jsx'
 import { exportDiary } from './diary-export.js'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
@@ -30,16 +30,6 @@ export function viewOf(state, date, planRec) {
 }
 
 const Warn = ({ children, color = 'var(--orange)' }) => <div className="card small" role="status" style={{ color }}>{children}</div>
-
-function Totals({ view }) {
-  const { eaten, target } = view
-  const of = k => (target ? `${whole(eaten[k])}/${whole(target[k])}` : whole(eaten[k]))
-  return <div className="card">
-    <strong>{target ? t('{0} of {1} kcal', whole(eaten.kcal), whole(target.kcal)) : `${whole(eaten.kcal)} kcal`}</strong>
-    <div className="small dim">{[t('Protein {0} g', of('p')), t('Carbohydrate {0} g', of('c')), t('Fat {0} g', of('f')), t('Fibre {0} g', of('fib'))].join(' · ')}</div>
-    {(eaten.partial || target?.partial) && <div className="small dim">{t('Does not include items without values.')}</div>}
-  </div>
-}
 
 function Meal({ row, refused, onAte, onEdit, onSkip, onUnmark }) {
   const { name, time, planned, entry } = row

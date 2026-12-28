@@ -2,7 +2,7 @@
 // only, kept in this screen's state and nowhere else, and it reads no training data.
 import { useContext, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Item } from '../../components/DietView.jsx'
+import { Item, Totals } from '../../components/DietView.jsx'
 import Icon from '../../components/Icon.jsx'
 import { Button } from '../../components/ui.jsx'
 import { dayView, monthSummary } from '../../lib/diary.js'
@@ -46,7 +46,11 @@ function Day({ date, view, today }) {
       <strong style={wrap}>{fmtDate(date, true, date.slice(0, 4) !== today.slice(0, 4))}</strong>
       <span className="small dim" style={{ flex: 'none' }}>{kcalOf(view.eaten, view.target)}</span>
     </div>
-    {open && view.rows.map(row => <Meal key={row.slot} row={row} hasMenu={!!view.menu} />)}
+    {open && <>
+      {view.menu && <div className="small dim" style={{ ...wrap, marginTop: 10 }}>{view.menu.name}</div>}
+      <Totals view={view} bare />
+      {view.rows.map(row => <Meal key={row.slot} row={row} hasMenu={!!view.menu} />)}
+    </>}
   </div>
 }
 
