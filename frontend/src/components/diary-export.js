@@ -1,5 +1,5 @@
 // The food diary as a CSV file, from the diary screen and from the delete-account sheet.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useUI } from '../store/useUI.js'
 import { diaryCsv } from '../lib/diary.js'
 import { collectDiary, diarySession } from '../lib/diary-session.js'
@@ -26,6 +26,8 @@ const never = () => () => {}
 /** The export, once there is a diary (months on the server or unsent entries); no `uid`, none. */
 export function useDiaryExport(uid) {
   const session = uid ? diarySession(uid) : null
+  // The read at the start may have failed. Not on `session`: the new one after a wipe must read nothing.
+  useEffect(() => { if (uid) diarySession(uid).load().catch(() => {}) }, [uid])
   const any = useSyncExternalStore(session?.subscribe ?? never, () => !!session?.getState().index.length)
   return any ? () => exportDiary(uid) : undefined
 }

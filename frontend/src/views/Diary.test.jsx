@@ -499,4 +499,12 @@ describe('the export', () => {
     await tap('Export diary (CSV)', sheet())
     expect(saved.map(f => f.name)).toEqual(['opengym-diary-2026-12-27.csv'])
   })
+
+  it('the delete-account screen reads the diary itself when the start of the app could not', async () => {
+    myDiary.mockRejectedValueOnce(new TypeError('network'))
+    await act(() => diarySession(uid).load())
+    await render(<DeleteAccountRow diaryUid={uid} />)
+    await tap(host.querySelector('button'))
+    expect(find(sheet(), 'Export diary (CSV)')).toBeTruthy()
+  })
 })
