@@ -408,6 +408,24 @@ describe('what the screen says about the diary itself', () => {
     expect(meal('breakfast').textContent).toContain('Not saved')
   })
 
+  it('names a food, or its measures, the server refused', async () => {
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => monthDoc('2026-12-26', { lunch: logged('Lunch', [bread]) }))
+    putDiary.mockImplementation(async changes => ({ results: changes.map(() => ({ ok: false, code: 'too-many-diary-foods' })) }))
+    await open()
+    await act(() => diarySession(uid).load())
+    const measures = [{ name: 'slice', grams: 25 }]
+    await act(() => diarySession(uid).write([
+      { kind: 'food', id: 'own:a', at: 1, food: { id: 'own:a', name: 'Granola', unit: 'g', per100: food('x', 400).per100 } },
+      { kind: 'measures', food: 'own:a', at: 1, list: measures },
+      { kind: 'measures', food: 'Bread', at: 1, list: measures },   // known from what was eaten
+      { kind: 'food', id: 'own:gone', at: 1, food: null },          // known from nothing
+    ]))
+    await settle()
+    const said = [...host.querySelectorAll('[role="status"]')].map(el => el.textContent).filter(s => s.includes('Not saved'))
+    expect(said).toEqual(['Granola: Not saved', 'Bread: Not saved', 'Food: Not saved'])
+  })
+
   it('offers no action while the month is being read, then does, even when the read fails', async () => {
     let fail
     myDiaryMonth.mockImplementation(() => new Promise((_, reject) => { fail = reject }))

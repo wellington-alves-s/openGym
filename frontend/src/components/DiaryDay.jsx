@@ -1,7 +1,7 @@
 // The student's food diary, one day at a time. The date on screen is this component's state, and it
 // is the date every record goes to, even when the app stays open past midnight.
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
-import { dayView, lastMenuName, logMeal, asPlanned as matchesPlan, plannedItems, switchMenu } from '../lib/diary.js'
+import { dayView, lastMenuName, logMeal, asPlanned as matchesPlan, plannedItems, recentItems, switchMenu } from '../lib/diary.js'
 import { waitingEntries } from '../lib/diary-queue.js'
 import { diarySession, useDiary } from '../lib/diary-session.js'
 import { readDietCache, subscribeDiet } from '../lib/diet-cache.js'
@@ -30,7 +30,18 @@ export function viewOf(state, date, planRec) {
   }
 }
 
-const Warn = ({ children, color = 'var(--orange)' }) => <div className="card small" role="status" style={{ color }}>{children}</div>
+// The foods whose change, or whose measures, the server refused. A removed one, or one of TACO, has
+// its name only in what was eaten, if there.
+function refusedFoods({ queue, foods, months }) {
+  const names = Object.values(queue).filter(c => c.refused && !c.date).map(c => {
+    const id = c.kind === 'food' ? c.id : c.food
+    const kept = Object.hasOwn(foods.foods, id) ? foods.foods[id].food : null
+    return kept?.name || recentItems(months, Infinity).find(i => i.food === id)?.name || t('Food')
+  })
+  return [...new Set(names)]
+}
+
+const Warn = ({ children, color = 'var(--orange)' }) => <div className="card small" role="status" style={{ color, ...wrap }}>{children}</div>
 
 function Meal({ row, refused, onAte, onEdit, onSkip, onUnmark }) {
   const { name, time, planned, entry } = row
@@ -119,6 +130,7 @@ export default function DiaryDay({ uid }) {
       {tn('{0} food diary entry has not reached your server yet.', '{0} food diary entries have not reached your server yet.', waiting)}
       <div style={{ marginTop: 8 }}><Button size="sm" icon="reset" onClick={() => session.flush().catch(e => console.warn('diary send', e))}>{t('Try again')}</Button></div>
     </Warn>}
+    {refusedFoods(state).map(name => <Warn key={name} color="var(--red)">{name}: {t('Not saved')}</Warn>)}
     <div className="row between" style={{ marginBottom: 10 }}>
       <button className="iconbtn" disabled={date <= min} onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}><Icon name="chevronLeft" /></button>
       <strong style={{ textAlign: 'center' }}>{date === today && t('Today') + ' · '}{fmtDate(date, true, date.slice(0, 4) !== today.slice(0, 4))}</strong>
