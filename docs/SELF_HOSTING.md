@@ -519,7 +519,11 @@ TRAINER_MODE=1             # personal trainers and their students
   progress photos (with the photos and videos of workouts and own exercises), and change that at any
   time under **Settings → My trainer**. A student who joined before the app named what is in brackets
   confirms it there first; until then it stays private, and so does the figure picked for the muscle map,
-  which goes along with those three. The diet switch shares nothing yet. The
+  which goes along with those three. The diet switch shares the food diary from the day of the link
+  on: each meal the student logs or skips, with its foods and amounts, and the menu of that day, but
+  never the note on a meal. It opens only once the student has accepted the current consent text
+  (version 3 or later; a student who joined before confirms it under **Settings → My trainer**), and
+  turning the switch off closes it at once. The
   student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
   workouts, routines and weight, linked or not. It shows no amounts, invoice list or Pix keys, but
   its [activity log](#the-activity-log) records billing settings changes, invoice changes and payment
