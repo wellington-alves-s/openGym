@@ -1,7 +1,7 @@
 // Questionnaires on the app side: the rules of api/forms.js, what the fields of a form hold, and the starter
 // anamnesis. An answer leaves the device in exactly the shape the server's cleanAnswers takes.
 import { t } from './i18n-core.js'
-import { parseGrouped } from './foods.js'
+import { parseDecimal } from './foods.js'
 import { csvField } from './export-csv.js'
 import { fmtDate, fmtPlate, isoOf } from './format.js'
 
@@ -62,6 +62,13 @@ const own = (obj, id) => (Object.hasOwn(obj, id) ? obj[id] : undefined)
 const isBlank = v => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length)
 const isDate = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s }
 
+// A point or comma before groups of three is thousands, as in parseGrouped (foods.js), but stricter: the first group
+// does not start with 0 and the separator never changes, so "0,500" is a half and "1.500,250" is refused.
+const GROUPED = /^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/
+const numberOf = v => { const s = String(v).trim(); return GROUPED.test(s) ? Number(s.replace(/[.,]/g, '')) : parseDecimal(s) }
+// Back into the field: "1.125" would read as 1125, so it gets a zero behind it.
+const numberField = n => { const s = String(n); return GROUPED.test(s) ? s + '0' : s }
+
 /** Field values into the answers to send; `invalid` names the questions whose value cannot be sent. */
 export function answersFrom(questions, values) {
   const answers = {}, invalid = []
@@ -73,7 +80,7 @@ export function answersFrom(questions, values) {
     }
     if (isBlank(v)) continue
     if (q.type === 'number') {
-      const n = parseGrouped(v)
+      const n = numberOf(v)
       if (n <= FORM_LIMITS.number) answers[q.id] = n   // NaN is not
       else invalid.push(q.id)
     } else if (q.type === 'date' && !isDate(v)) invalid.push(q.id)
@@ -81,9 +88,6 @@ export function answersFrom(questions, values) {
   }
   return { answers, invalid }
 }
-
-// parseGrouped reads "1.125" as 1125, so a number with three decimals gets a zero behind it.
-const numberField = n => String(n).replace(/^(\d{1,3}\.\d{3})$/, '$10')
 
 /** Saved answers into the values of the fields, every question with one. */
 export function valuesFrom(questions, answers) {

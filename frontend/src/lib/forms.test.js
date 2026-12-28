@@ -80,15 +80,28 @@ describe('field values and answers', () => {
   })
 
   it('reads a point or comma before groups of three as thousands', () => {
-    for (const [typed, n] of [['1.500', 1500], ['10.000', 10000], ['7,5', 7.5]]) {
-      expect(answersFrom(questions, { n: typed }).answers).toEqual({ n })
+    for (const [typed, n] of [['1.500', 1500], ['10.000', 10000], ['1.234.567', 1234567], [' 1,500 ', 1500], ['7,5', 7.5]]) {
+      expect(answersFrom(questions, { n: typed }).answers, typed).toEqual({ n })
+    }
+  })
+
+  it('never starts a group of thousands with a zero', () => {
+    for (const [typed, n] of [['0,500', 0.5], ['0.500', 0.5], ['0.125', 0.125], ['0,125', 0.125]]) {
+      expect(answersFrom(questions, { n: typed }).answers, typed).toEqual({ n })
+    }
+  })
+
+  it('refuses a number with two kinds of separator', () => {
+    for (const typed of ['1.500,250', '1,500.250', '1.234,567', '1.500,25']) {
+      expect(answersFrom(questions, { n: typed }), typed).toEqual({ answers: {}, invalid: ['n'] })
     }
   })
 
   it('gives a stored number back as a field that reads as the same number', () => {
-    for (const n of [1.125, 0.125, 12.5, 1500, 1.1234]) {
+    for (const n of [1.125, 100.125, 1000.125, 0.125, 12.5, 1500, 1.1234]) {
       expect(answersFrom(questions, valuesFrom(questions, { n })).answers).toEqual({ n })
     }
+    expect(valuesFrom(questions, { n: 0.125 }).n).toBe('0.125')
     expect(valuesFrom(questions, { t: '1.125' }).t).toBe('1.125')
   })
 
