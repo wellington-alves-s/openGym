@@ -276,6 +276,15 @@ describe('the reports on a student diary', () => {
     expect(find('Previous week').disabled).toBe(true)
   })
 
+  it('draws no day before the link as not recorded', async () => {
+    const { days, ...rest } = october()
+    const { '2026-10-01': before, ...after } = days
+    api.getStudentDiary.mockResolvedValue({ ...rest, days: after, from: '2026-10-02' })
+    await render()
+    expect(host.textContent).not.toContain('1 Oct: Not recorded')
+    expect(host.textContent).toContain('3 Oct: Not recorded')
+  })
+
   const goalMenu = { ...MENU, goal: { kcal: 2000, p: 140, water: 2500 } }
   const adjusted = (goal, meals = { breakfast: entry('Breakfast', [food('Bread', 200)]) }) => ({ plan: { ...plan, goal }, meals })
   const goals = days => ({ shared: true, tracking: true, from: '2026-09-10', plans: { '2:1:m1': goalMenu }, days })
@@ -321,13 +330,14 @@ describe('the reports on a student diary', () => {
   })
 
   it('a menu of text with no values has plain kcal, never a goal of 0', async () => {
-    const text = { id: 't', name: 'Loose', meals: [meal('Breakfast', [{ text: 'fruit' }])] }
+    const text = { id: 't', name: 'Loose', meals: [meal('Breakfast', [{ text: 'fruit' }]), meal('Lunch', [{ text: 'soup' }])] }
     api.getStudentDiary.mockResolvedValue({ ...goals({ '2026-10-05': adjusted(undefined) }), plans: { '2:1:m1': text } })
     await render()
     expect(host.textContent).toContain('Calories200 kcal')
     expect(day('2026-10-05').textContent).toContain('Mon 5 Oct200 kcal')
     await open('2026-10-05')
     expect(day('2026-10-05').textContent).toContain('Loose200 kcalProtein 20 g')
-    expect(host.textContent).not.toMatch(/NaN|\/0 g/)
+    expect(day('2026-10-05').textContent).toContain('Not recorded')   // the lunch
+    expect(host.textContent).not.toMatch(/NaN|of 0|Plan: 0|\/0 g/)
   })
 })

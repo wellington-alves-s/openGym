@@ -11,6 +11,7 @@ import { periodOf, reportOf } from '../../lib/diet-report.js'
 import { mealTotals } from '../../lib/diet.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { fmtDate, todayISO, weekStartOf } from '../../lib/format.js'
+import { prescribedGoal } from '../../lib/goals.js'
 import { dateLocale, t } from '../../lib/i18n.js'
 import { getStudentDiary, listStudents } from '../../lib/trainer-api.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
@@ -24,18 +25,18 @@ const Partial = ({ when }) => when ? <div className="small dim">{t('Does not inc
 function Meal({ row, hasMenu }) {
   const { name, time, planned, entry, extra } = row
   const eaten = entry && !entry.skipped ? mealTotals(entry) : null
-  const target = planned ? mealTotals(planned) : null
+  const target = planned ? prescribedGoal({ meals: [planned] }) : null   // no kcal when no item states it
   return <div data-slot={row.slot} style={{ borderTop: 'var(--hair) solid var(--sep)', paddingTop: 10, marginTop: 10 }}>
     <div className="row between" style={{ alignItems: 'flex-start' }}>
       <span style={wrap}><strong>{name}</strong>{time && <span className="dim"> · {time}</span>}</span>
       <span className="small dim" style={{ flex: 'none' }}>
-        {eaten ? kcalOf(eaten, target) : <>{entry ? t('Skipped') : t('Not recorded')}{target && ' · ' + t('Plan: {0} kcal', whole(target.kcal))}</>}
+        {eaten ? kcalOf(eaten, target) : <>{entry ? t('Skipped') : t('Not recorded')}{target?.kcal !== undefined && ' · ' + t('Plan: {0} kcal', whole(target.kcal))}</>}
       </span>
     </div>
     {eaten && <>
       {entry.items.map((item, i) => <Item key={i} item={item} />)}
       {planned && <div style={{ marginTop: 8 }}><span className={'tag nocap' + (entry.asPlanned ? ' acc' : '')}>{entry.asPlanned ? t('as planned') : t('with changes')}</span></div>}
-      <Partial when={eaten.partial || target?.partial} />
+      <Partial when={eaten.partial || (planned && mealTotals(planned).partial)} />
     </>}
     {/* with no menu that day there is nothing to be extra to */}
     {hasMenu && extra && <div style={{ marginTop: 8 }}><span className="tag nocap">{t('extra')}</span></div>}
@@ -115,7 +116,8 @@ function Diary({ sid }) {
     setMonths(old => Object.fromEntries(Object.entries(old).filter(([m]) => !failed.includes(m))))
   }
   const read = ready ? Object.fromEntries(need.map(m => [m, months[m].data])) : {}
-  const report = ready ? reportOf({ months: read, from: period.from, to: period.to, today, kind, measure: 'prescribed', mealNames: [] }) : null
+  // no bar for a day before the link: it was never the trainer's to see, so not "not recorded"
+  const report = ready ? reportOf({ months: read, from: from > period.from ? from : period.from, to: period.to, today, kind, measure: 'prescribed', mealNames: [] }) : null
   const days = Object.entries(read)
     .flatMap(([month, data]) => Object.keys(data.days).filter(date => date.startsWith(month) && date >= period.from && date <= period.to))
     .sort().reverse()
