@@ -3,10 +3,11 @@
    passes only as a primitive or an array of primitives. */
 import { HASH_RE, referencedHashes } from './media.js';
 
-export const CONSENT_TEXT = 3;
+export const CONSENT_TEXT = 4;
 
 /** Each share has its own minimum text version, so a new text takes nothing away: `extras` (sex,
- *  birth date, height, workout media) needs 2, the food diary needs 3 and `diet` on. */
+ *  birth date, height, workout media) needs 2, the food diary needs 3 and `diet` on, and `tracking`
+ *  (the diary's water and the student's own goals) needs 4 and `diet` on. */
 export function sharesOf(consent) {
   const text = typeof consent?.text === 'number' ? consent.text : 0;
   return {
@@ -14,6 +15,7 @@ export function sharesOf(consent) {
     photos: consent?.photos === true,
     extras: text >= 2,
     diet: consent?.diet === true && text >= 3,
+    tracking: consent?.diet === true && text >= 4,
   };
 }
 

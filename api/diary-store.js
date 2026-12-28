@@ -27,7 +27,7 @@ export function writeDiaryMonth(dir, studentId, month, doc) {
 }
 
 export const readDiaryFoods = (dir, studentId) => (validId(studentId)
-  ? readStrict(path.join(folderOf(dir, studentId), 'foods.json'), emptyDiaryFoods, d => isObj(d) && isObj(d.foods) && isObj(d.measures))
+  ? readStrict(path.join(folderOf(dir, studentId), 'foods.json'), emptyDiaryFoods, d => isObj(d) && isObj(d.foods) && isObj(d.measures) && (d.goals === undefined || isObj(d.goals)))
   : emptyDiaryFoods());
 
 export function writeDiaryFoods(dir, studentId, doc) {

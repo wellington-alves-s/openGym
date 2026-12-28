@@ -92,10 +92,12 @@ export default function MyTrainer() {
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">
       <div className="small" style={{ marginBottom: 10 }}>
-        {/* From text 2 on the rest already goes; only the diary waits. */}
-        {consent.text >= 2
-          ? t('What you share has changed. With Diet on, your food diary only goes once you confirm.')
-          : t('What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.')}
+        {/* Only what still waits is named: from text 2 on the diary, from 3 on water and goal changes. */}
+        {consent.text >= 3
+          ? t('What you share has changed. With Diet on, your water and your goal changes only go once you confirm.')
+          : consent.text >= 2
+            ? t('What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.')
+            : t('What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.')}
       </div>
       <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
     </div>}

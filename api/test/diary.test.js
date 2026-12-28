@@ -20,7 +20,7 @@ const foods = (changes, from = emptyDiaryFoods()) => changes.reduce((d, c) => ap
 const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 
 test('limits and empty values', () => {
-  assert.deepEqual(DIARY_LIMITS, { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, foodKeys: 1000, measureKeys: 400, pastDays: 731, futureDays: 2, clockSkew: 300000 });
+  assert.deepEqual(DIARY_LIMITS, { changes: 100, bytes: 1048576, monthBytes: 4194304, mealsPerDay: 20, slotsPerDay: 60, slot: 64, foods: 200, foodKeys: 1000, measureKeys: 400, goals: 50, goalKeys: 200, pastDays: 731, futureDays: 2, clockSkew: 300000 });
   assert.deepEqual(emptyMonth(), { days: {}, plans: {} });
   assert.deepEqual(emptyDiaryFoods(), { foods: {}, measures: {} });
   assert.notEqual(emptyMonth().days, emptyMonth().days);
@@ -175,4 +175,96 @@ test('a trainer reads from the link day, field by field, without notes', () => {
     plans: { '1:2:m1': { id: 'm1', name: 'Training', meals: [{ id: 'r1', name: 'Lunch', time: null, items: [{ ...clean, subs: [clean, { text: 'fruit', kcal: 50 }] }] }] } },
   });
   assert.deepEqual(projectDiary(m, null), { days: {}, plans: {} });
+});
+
+const water = (at, ml = 500, date = '2026-12-27') => ({ kind: 'water', date, at, ml });
+const goal = (at, id, over = {}) => ({ kind: 'goal', id, at, name: 'Training', goal: { kcal: 1800 }, base: { kcal: 2000, p: 140 }, ...over });
+const drop = (at, id) => ({ kind: 'goal', id, at, goal: null });
+
+test('water is whole millilitres from 0 to 20000', () => {
+  for (const ml of [0, 200, 20000]) assert.equal(checkChange(water(1, ml), NOW), null, String(ml));
+  for (const ml of [-1, 1.5, 20001, '200', NaN, null, undefined]) assert.equal(checkChange({ ...water(1), ml }, NOW), 'bad-water', String(ml));
+  assert.equal(checkChange(water(1, 200, '2026-12-30'), NOW), 'bad-date');
+});
+
+test('a day and an adjustment carry only goals the plan would take', () => {
+  for (const g of [{}, { kcal: 0 }, { kcal: 20000, p: 2000, c: 2000, f: 2000, water: 20000 }]) {
+    assert.equal(checkChange({ ...day(1, '1:2:m1'), goal: g }, NOW), null);
+    assert.equal(checkChange({ ...day(1, null), goal: g }, NOW), null);
+  }
+  for (const g of [{ kcal: -1 }, { fib: 1 }, { kcal: '1' }, null, [], 5]) {
+    assert.equal(checkChange({ ...day(1, null), goal: g }, NOW), 'bad-goal', JSON.stringify(g));
+    assert.equal(checkChange(goal(1, 'm1', { base: g }), NOW), 'bad-goal', 'base ' + JSON.stringify(g));
+  }
+  for (const c of [goal(1, 'm1'), goal(1, '*', { name: '' }), goal(1, 'm1', { name: 'x'.repeat(40), base: {} }), drop(1, 'm1')])
+    assert.equal(checkChange(c, NOW), null);
+  for (const c of [goal(1, ''), goal(1, '__proto__'), goal(1, 5), goal(1, 'm1', { name: 'x'.repeat(41) }), goal(1, 'm1', { name: undefined }),
+    goal(1, 'm1', { goal: undefined }), goal(1, 'm1', { goal: { kcal: 20001 } }), goal(1, 'm1', { base: undefined })])
+    assert.equal(checkChange(c, NOW), 'bad-goal', JSON.stringify(c));
+});
+
+test('the newer water wins, and water, meals and the day menu do not undo each other', () => {
+  let m = month([meal(10, 'lunch'), day(10, '1:2:m1'), water(20, 500)]);
+  const old = applyToMonth(freeze(m), water(15, 900), NOW);
+  assert.deepEqual([old.stale, old.at, old.month], [true, 20, m]);
+  m = month([water(30, 700), day(40, '1:2:m1'), meal(41, 'dinner')], m);
+  const d = m.days['2026-12-27'];
+  assert.deepEqual(d.water, { at: 30, ml: 700 });
+  assert.deepEqual(d.plan, { at: 40, ref: '1:2:m1' });
+  assert.deepEqual(Object.keys(d.meals).sort(), ['dinner', 'lunch']);
+  assert.deepEqual(month([water(5)]).days['2026-12-27'], { meals: {}, water: { at: 5, ml: 500 } });
+  assert.equal(applyToMonth(emptyMonth(), water(NOW + 3600000), NOW).at, NOW + 300000);
+});
+
+test('the goal of a day goes when a newer day change has none', () => {
+  let m = month([{ ...day(10, '1:2:m1'), goal: { kcal: 1800 } }]);
+  assert.deepEqual(m.days['2026-12-27'].plan, { at: 10, ref: '1:2:m1', goal: { kcal: 1800 } });
+  m = month([day(11, '1:2:m1')], m);
+  assert.deepEqual(m.days['2026-12-27'].plan, { at: 11, ref: '1:2:m1' });
+  assert.deepEqual(month([{ ...day(12, null), goal: {} }], m).days['2026-12-27'].plan, { at: 12, ref: null });
+  assert.deepEqual(month([{ ...day(13, null), goal: { water: 2000 } }], m).days['2026-12-27'].plan, { at: 13, ref: null, goal: { water: 2000 } });
+});
+
+test('adjustments join a foods file from before they existed; the newer wins and a removal stays', () => {
+  let d = foods([goal(10, '*', { name: '', extra: 'x' })]);
+  assert.deepEqual(d, { foods: {}, measures: {}, goals: { '*': { at: 10, name: '', goal: { kcal: 1800 }, base: { kcal: 2000, p: 140 } } } });
+  d = foods([drop(20, '*'), goal(15, '*'), goal(10, 'constructor')], d);
+  assert.deepEqual(d.goals['*'], { at: 20, gone: true });
+  assert.equal(d.goals.constructor.at, 10);
+  const old = applyToFoods(d, goal(1, '*'), NOW);
+  assert.deepEqual([old.stale, old.at], [true, 20]);
+});
+
+test('50 live adjustments, and 200 ids counting the removed ones', () => {
+  const full = foods(many(50, i => goal(1, 'm' + i)));
+  assert.throws(() => applyToFoods(full, goal(1, 'one-more'), NOW), { code: 'too-many-goals' });
+  assert.ok(foods([goal(2, 'm0'), drop(2, 'm1'), goal(2, 'one-more')], full).goals['one-more'].goal);
+  const marks = freeze({ foods: {}, measures: {}, goals: Object.fromEntries(many(200, i => ['m' + i, { at: 1, gone: true }])) });
+  for (const c of [goal(1, 'one-more'), drop(1, 'one-more')]) assert.throws(() => applyToFoods(marks, c, NOW), { code: 'too-many-goals' });
+  assert.ok(foods([goal(2, 'm0')], marks).goals.m0.goal);
+});
+
+test('the prescribed goal always goes to the trainer; water and the student\'s goal only with tracking', () => {
+  const g = { kcal: 1800, p: 100, c: 200, f: 50, water: 2500 };
+  const dirty = { ...g, secret: 'secret' };
+  const lunch = { at: 1, name: 'Lunch', time: null, skipped: false, asPlanned: false, items: [], note: '' };
+  const water = { at: 3, ml: 700, secret: 'secret' };
+  const m = freeze({ days: {
+    '2026-12-27': { plan: { at: 2, ref: '1:2:m1', goal: dirty }, water, meals: { lunch } },
+    '2026-12-28': { plan: { at: 2, ref: '2:3:m1' }, water, meals: { lunch: { at: 3, gone: true } } },
+    '2026-12-29': { water: { at: 3, ml: 0 }, meals: {} },
+  }, plans: { '1:2:m1': menu([], { goal: dirty }), '2:3:m1': menu([]) } });
+  const off = projectDiary(m, '2026-12-27');
+  assert.deepEqual(off, projectDiary(m, '2026-12-27', { tracking: false }));
+  assert.deepEqual(Object.keys(off.days), ['2026-12-27']);   // a day of water only says there is water
+  assert.deepEqual(off.days['2026-12-27'].plan, { at: 2, ref: '1:2:m1' });
+  assert.equal(off.days['2026-12-27'].water, undefined);
+  assert.deepEqual(Object.keys(off.plans), ['1:2:m1']);   // the menu only an omitted day used stays behind
+  assert.deepEqual(off.plans['1:2:m1'].goal, g);
+  const on = projectDiary(m, '2026-12-27', { tracking: true });
+  assert.deepEqual(Object.keys(on.days), ['2026-12-27', '2026-12-28', '2026-12-29']);
+  assert.deepEqual(on.days['2026-12-27'].plan, { at: 2, ref: '1:2:m1', goal: g });
+  assert.deepEqual([on.days['2026-12-27'].water, on.days['2026-12-29']], [{ at: 3, ml: 700 }, { water: { at: 3, ml: 0 }, meals: {} }]);
+  assert.deepEqual(Object.keys(on.plans), ['1:2:m1', '2:3:m1']);
+  assert.ok(!JSON.stringify([off, on]).includes('secret'));
 });

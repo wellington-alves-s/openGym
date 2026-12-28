@@ -29,7 +29,7 @@ export function diaryRoutes({ json, readBody, audit, DATA, db, studentSession, r
     for (const change of changes) {
       const bad = checkChange(change, now);
       if (bad) { results.push({ ok: false, code: bad }); continue; }
-      const month = change.kind === 'meal' || change.kind === 'day' ? change.date.slice(0, 7) : null;
+      const month = ['meal', 'day', 'water'].includes(change.kind) ? change.date.slice(0, 7) : null;
       let file = files.get(month);
       if (!file) {
         const was = month ? readDiaryMonth(DATA, studentId, month) : readDiaryFoods(DATA, studentId);
@@ -76,11 +76,12 @@ export function diaryRoutes({ json, readBody, audit, DATA, db, studentSession, r
 
     'GET /api/trainer/students/{id}/diary/{month}': async (req, res) => {
       const g = rxGuard(req, res); if (!g) return;
-      if (!sharesOf(db.users.find(u => u.id === g.rec.id)?.consent).diet) return json(res, 200, { shared: false });
+      const { diet, tracking } = sharesOf(db.users.find(u => u.id === g.rec.id)?.consent);
+      if (!diet) return json(res, 200, { shared: false });
       const from = linkedDayOf(g.rec.linkedAt);
-      const month = projectDiary(readDiaryMonth(DATA, g.rec.id, req.diaryMonth), from);
+      const month = projectDiary(readDiaryMonth(DATA, g.rec.id, req.diaryMonth), from, { tracking });
       audit(req, 'student.diary', { user: g.trainer, target: g.rec });
-      json(res, 200, { shared: true, from, ...month });
+      json(res, 200, { shared: true, tracking, from, ...month });
     }
   };
 }

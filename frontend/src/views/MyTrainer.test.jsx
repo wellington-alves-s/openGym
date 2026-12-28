@@ -111,22 +111,23 @@ describe('MyTrainer', () => {
     expect(host.textContent).toContain('Your notes are not shared.')
     expect(sw(host, 'Body measurements').parentElement.textContent).toContain('Includes sex, birth date and height.')
     expect(sw(host, 'Progress photos').parentElement.textContent).toContain('Includes photos and videos of workouts and exercises.')
-    expect(sw(host, 'Diet').parentElement.textContent).toContain('What you log in the diary: meals, foods and amounts. Your notes do not go.')
+    expect(sw(host, 'Diet').parentElement.textContent).toContain('What you log in the diary: meals, foods, amounts, water and your goal changes. Your notes do not go.')
   })
 
   describe('confirming what is shared', () => {
-    const CHANGED = 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.'
-    const DIARY = 'What you share has changed. With Diet on, your food diary only goes once you confirm.'
+    const CHANGED = 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.'
+    const DIARY = 'What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.'
+    const TRACKING = 'What you share has changed. With Diet on, your water and your goal changes only go once you confirm.'
 
-    it.each([[0, CHANGED, DIARY], [1, CHANGED, DIARY], [2, DIARY, CHANGED]])('text %i shows its own card; Confirm resends the switches as they are, with text 3, and the card goes', async (text, shown, other) => {
+    it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING]])('text %i shows its own card; Confirm resends the switches as they are, with text 4, and the card goes', async (text, shown) => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
       expect(host.textContent).toContain(shown)
-      expect(host.textContent).not.toContain(other)
+      for (const other of [CHANGED, DIARY, TRACKING]) if (other !== shown) expect(host.textContent).not.toContain(other)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 3 }]])
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 4 }]])
       expect(host.textContent).not.toContain(shown)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
@@ -140,7 +141,7 @@ describe('MyTrainer', () => {
       expect(host.textContent).toContain(CHANGED)
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 3 })
+      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 4 })
     })
 
     it('the card stays until the server has the yes, and after a refusal, which is said', async () => {
@@ -159,7 +160,7 @@ describe('MyTrainer', () => {
     })
 
     it('is not asked of a student who already confirmed, or who has no trainer', async () => {
-      mocks.myTrainer.mockResolvedValue(answer({ text: 3 }))
+      mocks.myTrainer.mockResolvedValue(answer({ text: 4 }))
       let host = await open()
       expect(button(host, 'Confirm')).toBeUndefined()
       mocks.myTrainer.mockResolvedValue({ ...answer({ text: 0 }), trainer: null })

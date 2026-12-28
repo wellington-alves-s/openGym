@@ -152,7 +152,42 @@ test('the trainer reads the diary only with consent 3, from the link day, withou
   // one line, saying who read whose diary and nothing of what or when in it
   const [{ id, ts, ...line }, ...more] = reads(s);
   assert.deepEqual([line, more], [{ ev: 'student.diary', ok: true, uid: 'trainer01', name: 'Coach trainer01', tgt: 'student01', tname: 'student01' }, []]);
-  assert.deepEqual((await get(s, theirs('2026-04'), 'trainer01')).body, { shared: true, from: '2026-03-10', days: {}, plans: {} });
+  assert.deepEqual((await get(s, theirs('2026-04'), 'trainer01')).body, { shared: true, tracking: false, from: '2026-03-10', days: {}, plans: {} });
+});
+
+test('water goes to the month file, adjustments to the foods, and both are read back', async t => {
+  const s = await startServer(t, ON);
+  const now = Date.now();
+  const adjust = { kind: 'goal', id: 'm1', at: now, name: 'Training', goal: { kcal: 1800 }, base: { kcal: 2000 } };
+  assert.deepEqual(oks(await send(s, [{ kind: 'water', date: TODAY, at: now, ml: 700 }])), ['ok']);
+  assert.deepEqual(fs.readdirSync(at(s, 'diary/student01')), [`${MONTH}.json`]);
+  assert.deepEqual(oks(await send(s, [adjust, { ...adjust, id: 'm2', goal: { kcal: -1 } }])), ['ok', 'bad-goal']);
+  assert.deepEqual((await get(s, `${MINE}/${MONTH}`)).body.days, { [TODAY]: { meals: {}, water: { at: now, ml: 700 } } });
+  assert.deepEqual((await get(s, MINE)).body.foods.goals, { m1: { at: now, name: 'Training', goal: { kcal: 1800 }, base: { kcal: 2000 } } });
+});
+
+test('water and the goal of a day wait for consent 4; the prescribed goal goes with 3', async t => {
+  const goaled = { ...menu, goal: { kcal: 2000 } };
+  const seeded = JSON.stringify({
+    days: {
+      '2026-03-10': { plan: { at: 1, ref: REF, goal: { kcal: 1800 } }, water: { at: 1, ml: 700 }, meals: { breakfast: { at: 1, ...entry() } } },
+      '2026-03-11': { water: { at: 1, ml: 900 }, meals: {} }
+    },
+    plans: { [REF]: goaled }
+  });
+  const own = JSON.stringify({ foods: {}, measures: {}, goals: { m1: { at: 1, name: 'SECRETNAME', goal: { kcal: 1800 }, base: { kcal: 2222 } } } });
+  const users = USERS.map(u => (u.id === 'student01' ? { ...u, consent: { diet: true, text: 3 } } : u));
+  const s = await startServer(t, { ...ON, users, files: { ...files, [fileOf('2026-03')]: seeded, [fileOf('foods')]: own } });
+  const read = async () => (await get(s, theirs('2026-03'), 'trainer01')).body;
+  const three = await read();
+  assert.deepEqual([three.shared, three.tracking, Object.keys(three.days), three.plans[REF].goal], [true, false, ['2026-03-10'], { kcal: 2000 }]);
+  assert.deepEqual(three.days['2026-03-10'].plan, { at: 1, ref: REF });
+  assert.equal(three.days['2026-03-10'].water, undefined);
+  assert.equal((await s.call('/api/student/consent', { method: 'PUT', as: 'student01', body: { measures: false, photos: false, diet: true, text: 4 } })).status, 200);
+  const four = await read();
+  assert.deepEqual([four.tracking, Object.keys(four.days)], [true, ['2026-03-10', '2026-03-11']]);
+  assert.deepEqual([four.days['2026-03-10'].plan.goal, four.days['2026-03-10'].water], [{ kcal: 1800 }, { at: 1, ml: 700 }]);
+  assert.doesNotMatch(JSON.stringify([three, four]), /SECRETNAME|2222|"goals"|"base"/);
 });
 
 test('nobody else gets another student\'s diary', async t => {
@@ -224,10 +259,11 @@ test('nothing of the diary reaches the audit or the server log', async t => {
   const users = USERS.map(u => (u.id === 'student01' ? { ...u, consent: { diet: true, text: 3 } } : u));
   const s = await startServer(t, { ...ON, users });
   const secret = entry({ items: [item('SECRETFOOD')], note: 'private note' });
-  assert.deepEqual(oks(await send(s, [meal({ entry: secret }), meal({ slot: 'lunch', entry: { ...secret, skipped: 'SECRETFOOD' } })])), ['ok', 'bad-meal']);
+  assert.deepEqual(oks(await send(s, [meal({ entry: secret }), meal({ slot: 'lunch', entry: { ...secret, skipped: 'SECRETFOOD' } }),
+    { kind: 'water', date: TODAY, at: 1, ml: 4321 }, { kind: 'goal', id: 'm1', at: 1, name: 'SECRETGOAL', goal: { kcal: 1234 }, base: {} }])), ['ok', 'bad-meal', 'ok', 'ok']);
   assert.equal((await get(s, theirs(MONTH), 'trainer01')).status, 200);
   assert.equal(reads(s).length, 1);
   assert.equal((await get(s, theirs(MONTH), 'trainer02')).status, 404);   // audited
   assert.equal((await s.call('/api/student/unlink', { method: 'POST', as: 'student01' })).status, 200);
-  for (const text of [bytes(s, 'audit.log'), s.log()]) assert.doesNotMatch(text, /SECRETFOOD|private note|Breakfast/);
+  for (const text of [bytes(s, 'audit.log'), s.log()]) assert.doesNotMatch(text, /SECRETFOOD|SECRETGOAL|private note|Breakfast|kcal|"ml"/);
 });
