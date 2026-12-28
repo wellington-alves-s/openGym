@@ -231,6 +231,11 @@ describe('monthSummary', () => {
     expect(monthSummary(undefined, '2026-11', { today: TODAY })).toMatchObject({ recorded: 0, of: 30, adherence: null })
     expect(monthSummary(undefined, '2026-11', { today: TODAY, from: '2026-12-01' }).of).toBe(0)
   })
+
+  it('a day with no menu is recorded, and its meals are no extra ones', () => {
+    const month = log(emptyMonth(), YESTERDAY, null, 'lunch', eaten([egg]))
+    expect(monthSummary(month, '2026-12', { today: TODAY })).toMatchObject({ recorded: 1, planned: 0, extra: 0 })
+  })
 })
 
 describe('across months', () => {

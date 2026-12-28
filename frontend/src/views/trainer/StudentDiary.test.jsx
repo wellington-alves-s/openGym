@@ -110,6 +110,7 @@ describe('the food diary of a student', () => {
     await render()
     expect(host.textContent).toContain('Recorded 1 of 8 days')
     expect(host.textContent).not.toContain('Plan meals done')
+    expect(host.textContent).not.toContain('Extra meals')
     expect(day('2026-10-01').textContent).toContain('200 kcal')
     await open('2026-10-01')
     expect(day('2026-10-01').textContent).toContain('Rice')

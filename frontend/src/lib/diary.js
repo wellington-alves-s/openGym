@@ -140,8 +140,9 @@ export function monthSummary(month, monthKey, { today, from }) {
   for (const [date, day] of Object.entries(month?.days ?? {})) {
     if (date < start || date > end || !liveMeals(day).length) continue
     sum.recorded++
-    if (date >= today) continue
-    for (const { planned, entry, extra } of rowsOf(menuOf(month, day), day.meals)) {
+    const menu = menuOf(month, day)
+    if (date >= today || !menu) continue
+    for (const { planned, entry, extra } of rowsOf(menu, day.meals)) {
       if (extra) sum.extra++
       if (!planned) continue
       sum.planned++
