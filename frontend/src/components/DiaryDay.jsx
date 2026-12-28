@@ -138,14 +138,15 @@ export default function DiaryDay({ uid }) {
   const canAdjust = shown => date >= todayISO() && (!readDietCache(uid) || shown.canSwitch)
   // `menu` is the one the student saw. Its numbers must still be the prescribed ones, or what was typed
   // over the old would count as an adjustment of the new. `values: {}` goes back to the prescribed.
-  const saveGoal = async (menu, values) => {
+  // `clock` stamps what is written: at 0, just past what this device knows.
+  const saveGoal = async (menu, values, clock) => {
     if (!mine()) return
     const rec = readDietCache(uid)
     const fresh = menu && rec ? rec.plan.menus.find(m => m.id === menu.id) : menu
     // without a menu, a plan that came meanwhile would hide what is saved
     const changed = menu ? !(fresh && sameGoal(goalBase(menu), goalBase(fresh))) : !!rec
     if (changed) return toast(t('The trainer changed the goal and your adjustment is gone'))
-    await session.write(adjustChanges({ menu: fresh, menus: rec?.plan.menus, publishedAt: rec?.at, goals: goalsOf(session.getState()), values, now: Date.now() }))
+    await session.write(adjustChanges({ menu: fresh, menus: rec?.plan.menus, publishedAt: rec?.at, goals: goalsOf(session.getState()), values, now: clock() }))
     // The copies of the days with a record follow. Tomorrow may be of a month not read yet.
     const days = [todayISO(), addDays(todayISO(), 1)]
     for (const m of new Set(days.map(d => d.slice(0, 7)))) {
@@ -154,11 +155,11 @@ export default function DiaryDay({ uid }) {
     if (!mine()) return
     const changes = days.flatMap(d => {
       const now = viewOf(session.getState(), d, readDietCache(uid))
-      return dayRefresh({ date: d, view: now.view, day: now.day, now: Date.now() })
+      return dayRefresh({ date: d, view: now.view, day: now.day, now: clock() })
     })
     if (changes.length) await session.write(changes)
   }
-  const save = (menu, values) => saveGoal(menu, values).catch(() => toast(t('Could not save. Try again.')))
+  const save = (menu, values, clock = Date.now) => saveGoal(menu, values, clock).catch(() => toast(t('Could not save. Try again.')))
   const adjust = async () => {
     if (!mine()) return
     // without the goals there are, saving could remove one unseen
@@ -168,9 +169,10 @@ export default function DiaryDay({ uid }) {
     if (!canAdjust(now)) return redraw()
     sheet(close => <GoalAdjustSheet goal={now.goal} prescribed={now.prescribed} canReset={!!(now.menu && now.adjusted)} close={close} onSave={values => save(now.menu, values)} />)
   }
+  // OK is no new goal: it must lose to an adjustment made meanwhile on another device.
   const dismissDropped = () => {
     const { view: now } = current()
-    if (now.dropped) save(now.menu, {})
+    if (now.dropped) save(now.menu, {}, () => 0)
   }
   const editWater = () => {
     const { water } = current().view   // read once: the sheet compares what it saves with it

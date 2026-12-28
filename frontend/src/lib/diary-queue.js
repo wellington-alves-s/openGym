@@ -96,9 +96,12 @@ export function waitingEntries(queue) {
 
 const utf8 = text => new TextEncoder().encode(text).length
 
-/** What to send, in request-sized lots: at most `max` changes and `bytes` of body. Days go first. */
+/**
+ * What to send, in request-sized lots: at most `max` changes and `bytes` of body. Days go first. A server
+ * older than a kind of change answers 'bad-change', so that one goes again: it may have been updated.
+ */
 export function batches(queue, { max = 100, bytes = 900000 } = {}) {
-  const waiting = Object.values(queue).filter(c => !c.refused)
+  const waiting = Object.values(queue).filter(c => !c.refused || c.refused === 'bad-change')
   const empty = utf8('{"changes":[]}')
   const lots = []
   let lot = [], size = empty

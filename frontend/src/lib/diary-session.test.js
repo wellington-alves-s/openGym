@@ -171,6 +171,23 @@ describe('the device queue', () => {
     expect(api.putDiary).not.toHaveBeenCalled()   // refused: a sync never sends it again
   })
 
+  it('what a server too old to know was refused goes again once per flush, until it is updated', async () => {
+    const api = server(), water = { kind: 'water', date: TODAY, at: 10, ml: 500 }
+    api.putDiary.mockImplementation(async changes => ({ results: changes.map(() => ({ ok: false, code: 'bad-change' })) }))
+    const s = session(mem(), { api })
+    await s.write([water])
+    await s.flush()
+    api.putDiary.mockClear()
+    await s.flush()
+    expect(api.putDiary).toHaveBeenCalledTimes(1)
+    expect(s.getState().queue[`w|${TODAY}`].refused).toBe('bad-change')
+    expect(s.getState().stuck).toBe(false)
+    api.putDiary.mockImplementation(server().putDiary)
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    expect(s.getState().months['2026-12'].days[TODAY].water).toEqual({ at: 10, ml: 500 })
+  })
+
   it('a 400 on one change leaves it stuck though the rest was accepted after it', async () => {
     const api = server()
     api.putDiary.mockImplementation(async changes => {

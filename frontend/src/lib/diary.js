@@ -121,7 +121,7 @@ export function dayView({ date, today, month, planRec, lastMenu, mealNames, goal
 }
 
 const dayChange = (date, day, { ref, menu, adjusted }, now) => ({
-  kind: 'day', date, at: nextAt(day?.plan?.at, now), ref, ...(ref !== null && { menu: snapshotMenu(menu) }), ...(adjusted && { goal: adjusted }),
+  kind: 'day', date, at: nextAt(day?.plan?.at ?? 0, now), ref, ...(ref !== null && { menu: snapshotMenu(menu) }), ...(adjusted && { goal: adjusted }),
 })
 // The day's menu and goal as on screen, when its copy has others.
 const dayChanges = (date, day, view, now) =>

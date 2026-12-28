@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkChange } from '../../../api/diary.js'
+import { applyToFoods, applyToMonth, checkChange } from '../../../api/diary.js'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { foodItem, textItem } from '../lib/diet.js'
@@ -630,6 +630,46 @@ describe('the day panel', () => {
     await tap('OK')
     expect(state().queue['g|a'].goal).toBeNull()
     expect(host.textContent).not.toContain(gone)
+  })
+
+  // the plan of AT dropped the old adjustment, and another device adjusted again ten minutes ago
+  it('OK on an old notice never takes the place of a newer adjustment, nor of its copy in the day', async () => {
+    const old = goalPlan({ kcal: 1500 }).menus[0], oldRef = `0:${AT - 1000}:a`
+    const meals = { breakfast: logged('Breakfast', [bread]) }
+    const foods = { foods: {}, measures: {}, goals: { a: { at: AT - 900, name: 'Training day', goal: { kcal: 1800 }, base: { kcal: 1500 } } } }
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'], foods }))
+    myDiaryMonth.mockImplementation(async () => ({ days: { [TODAY]: { plan: { at: AT - 800, ref: oldRef, goal: { kcal: 1800 } }, meals } }, plans: { [oldRef]: old } }))
+    await show()
+    await act(() => diarySession(uid).load())
+    await tap('OK')
+
+    const now = Date.now(), at = now - 600000, ref = `1:${AT}:a`, goal = { kcal: 1700 }
+    const newer = { ...foods, goals: { a: { at, name: 'Training day', goal, base: full } } }
+    const month = { days: { [TODAY]: { plan: { at, ref, goal }, meals } }, plans: { [ref]: goalPlan(full).menus[0] } }
+    expect(state().queue['g|a'].goal).toBeNull()
+    expect(day().ref).toBe(ref)
+    expect(applyToFoods(newer, state().queue['g|a'], now)).toMatchObject({ stale: true, doc: newer })
+    expect(applyToMonth(month, day(), now)).toMatchObject({ stale: true, month })
+  })
+
+  it('OK on the notice gives a day logged with no plan a stamp the server takes', async () => {
+    myDiary.mockImplementation(async () => ({ ...bank({ a: { at: 5, name: 'Training day', goal: { kcal: 1800 }, base: { kcal: 1500 } } }), months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => monthDoc(TODAY, { breakfast: logged('Breakfast', [bread]) }))
+    await show()
+    await act(() => diarySession(uid).load())
+    await tap('OK')
+    expect(day().at).toBe(1)
+    expect(checkChange(day(), Date.now())).toBeNull()
+  })
+
+  it('an untouched goal sheet writes nothing over an adjustment that came meanwhile', async () => {
+    await show({ ...full, kcal: 2000.4 })
+    await tap('Adjust goal')
+    const newer = { kind: 'goal', id: 'a', at: Date.now(), name: 'Training day', goal: { kcal: 1700 }, base: { ...full, kcal: 2000.4 } }
+    await act(() => diarySession(uid).write([newer]))
+    await tap('Save', sheet())
+    expect(sheet()).toBeUndefined()
+    expect(queued()).toEqual([newer])
   })
 
   it('does not save over numbers that changed while the sheet was open', async () => {
