@@ -111,6 +111,7 @@ describe('the Meal plan card', () => {
     api.getDiet.mockRejectedValueOnce(new Error('offline'))
     await card()
     expect(host.querySelector('[role="alert"]').textContent).toContain('Could not load the meal plan.')
+    expect(find('Food diary')).toBeTruthy()   // it does not need the plan
     await click('Try again')
     expect(host.textContent).toContain('Edit meal plan')
   })

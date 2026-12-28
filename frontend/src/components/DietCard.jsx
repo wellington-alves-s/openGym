@@ -23,9 +23,10 @@ export default function DietCard({ student, paused }) {
   useEffect(() => { load() }, [load])
 
   if (!joined || diet == null) return null
+  const diary = <Button size="sm" onClick={() => nav('/students/' + sid + '/diary')}>{t('Food diary')}</Button>
   if (diet === 'failed') return <div className="card" role="alert">
     <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the meal plan. Check your connection and try again.')}</div>
-    <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>{diary}</div>
   </div>
 
   const current = diet.versions.find(x => x.v === diet.current)
@@ -36,7 +37,7 @@ export default function DietCard({ student, paused }) {
     {paused && <div className="small" style={{ marginTop: 4, color: 'var(--red)' }}>{t('New training and meal plans are paused for this student.')}</div>}
     <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
       <Button size="sm" variant="primary" onClick={() => nav('/students/' + sid + '/diet')}>{t('Edit meal plan')}</Button>
-      <Button size="sm" onClick={() => nav('/students/' + sid + '/diary')}>{t('Food diary')}</Button>
+      {diary}
     </div>
   </div>
 }
