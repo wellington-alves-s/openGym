@@ -642,6 +642,44 @@ describe('the day panel', () => {
     expect(useUI.getState().toast).toHaveBeenCalledWith('The trainer changed the goal and your adjustment is gone')
   })
 
+  it('without a plan keeps a goal of one’s own, on the day with a record too', async () => {
+    await render(<Diet />)
+    await tap('Skip meal', meal('lunch'))
+    await adjust('1800')
+    expect(state().queue['g|*']).toMatchObject({ goal: { kcal: 1800 }, base: {}, name: '' })
+    expect(day()).toMatchObject({ ref: null, goal: { kcal: 1800 } })
+    expect(host.textContent).toContain('1,800 kcal left')
+  })
+
+  it('does not save a goal of one’s own once a plan arrived with the sheet open', async () => {
+    await render(<Diet />)
+    await tap('Adjust goal')
+    await type('Calorie goal (kcal)', '1800')
+    await act(async () => keep())
+    await tap('Save', sheet())
+    expect(queued()).toEqual([])
+    expect(useUI.getState().toast).toHaveBeenCalledWith('The trainer changed the goal and your adjustment is gone')
+  })
+
+  it('offers no adjustment over a day written with a newer plan than the one here', async () => {
+    const ref = `2:${AT + 1}:a`
+    myDiary.mockImplementation(async () => ({ ...bank(), months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => ({ days: { [TODAY]: { plan: { at: 5, ref }, meals: {} } }, plans: { [ref]: goalPlan(full).menus[0] } }))
+    await show()
+    expect(host.textContent).toContain('2,000 kcal left')
+    expect(find(host, 'Adjust goal')).toBeUndefined()
+  })
+
+  it('an untouched water sheet writes nothing over water that came meanwhile', async () => {
+    await show()
+    await tap('Edit water')
+    await act(() => diarySession(uid).write([{ kind: 'water', date: TODAY, at: Date.now(), ml: 700 }]))
+    await act(async () => useUI.setState(s => ({ sheets: [...s.sheets] })))
+    await act(async () => root.render(<><Diet /><Modals /></>))
+    await tap('Save', sheet())
+    expect(state().queue[`w|${TODAY}`].ml).toBe(700)
+  })
+
   it('does not open the adjustment while the goals cannot be read', async () => {
     myDiary.mockRejectedValue(new TypeError('network'))
     await show()

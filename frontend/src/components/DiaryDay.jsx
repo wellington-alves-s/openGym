@@ -142,7 +142,9 @@ export default function DiaryDay({ uid }) {
     if (!mine()) return
     const rec = readDietCache(uid)
     const fresh = menu && rec ? rec.plan.menus.find(m => m.id === menu.id) : menu
-    if (menu && !(fresh && sameGoal(goalBase(menu), goalBase(fresh)))) return toast(t('The trainer changed the goal and your adjustment is gone'))
+    // without a menu, a plan that came meanwhile would hide what is saved
+    const changed = menu ? !(fresh && sameGoal(goalBase(menu), goalBase(fresh))) : !!rec
+    if (changed) return toast(t('The trainer changed the goal and your adjustment is gone'))
     await session.write(adjustChanges({ menu: fresh, menus: rec?.plan.menus, publishedAt: rec?.at, goals: goalsOf(session.getState()), values, now: Date.now() }))
     // The copies of the days with a record follow. Tomorrow may be of a month not read yet.
     const days = [todayISO(), addDays(todayISO(), 1)]
@@ -170,7 +172,10 @@ export default function DiaryDay({ uid }) {
     const { view: now } = current()
     if (now.dropped) save(now.menu, {})
   }
-  const editWater = () => sheet(close => <WaterSheet ml={current().view.water} close={close} onSave={ml => drink(() => ml)} />)
+  const editWater = () => {
+    const { water } = current().view   // read once: the sheet compares what it saves with it
+    sheet(close => <WaterSheet ml={water} close={close} onSave={ml => drink(() => ml)} />)
+  }
   const edit = row => sheet(close => <DiaryMealSheet uid={uid} date={date} row={row} planRec={planRec} close={close} onSave={fields => log(row, fields)} />)
   const another = () => sheet(close => <MealNameSheet close={close} onName={name => edit({
     slot: 'x-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''),
