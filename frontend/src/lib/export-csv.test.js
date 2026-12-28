@@ -55,6 +55,8 @@ describe('csvField', () => {
     expect(csvField('=1+1')).toBe("'=1+1")
     expect(csvField('@cmd')).toBe("'@cmd")
     expect(csvField('-5')).toBe('-5')
+    expect(csvField(-62.5)).toBe('-62.5')
+    expect(csvField('-1+HYPERLINK(A1)')).toBe("'-1+HYPERLINK(A1)")
   })
 })
 

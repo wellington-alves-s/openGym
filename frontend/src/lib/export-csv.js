@@ -29,7 +29,7 @@ export function csvField(v) {
   let s = String(v)
   // A name starting with = + - @ is a formula to a spreadsheet, and a shared plan's name came from
   // someone else. The apostrophe is how spreadsheets spell "this is text"; the importer drops it.
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
 }
 
