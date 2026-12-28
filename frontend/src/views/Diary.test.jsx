@@ -618,7 +618,7 @@ describe('the day panel', () => {
     await tap('Save', sheet())
     const marked = () => [...host.querySelectorAll('.small')].filter(el => /adjusted by you/.test(el.textContent) && !el.querySelector('.small')).map(el => el.textContent)
     expect(host.textContent).toContain('0 of 2,000 kcalAdjust goalProtein · adjusted by you0 of 150 g')
-    expect(water().textContent).toContain('Water · adjusted by you 0 of 3 L')
+    expect(water().textContent).toContain('Water · adjusted by you · 0 of 3 L')
     expect(marked()).toHaveLength(2)
     await render(<Home />)
     expect(marked()).toHaveLength(2)

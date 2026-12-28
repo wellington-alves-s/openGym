@@ -42,7 +42,7 @@ export default function GoalPanel({ view, compact, waterRefused, onAdjust, onWat
     {!compact && <div className="small dim" style={{ marginTop: 8 }}>{t('Fibre {0} g', whole(eaten.fib))}</div>}
     <div data-water style={{ marginTop: 8 }}>
       <div className="row between small" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <span>{t('Water')}{note('water')} <span className="dim">{goal.water === undefined ? litres(water) : t('{0} of {1}', litres(water), litres(goal.water))} L</span></span>
+        <span>{t('Water')}{note('water')} <span className="dim">{mine('water') && '· '}{goal.water === undefined ? litres(water) : t('{0} of {1}', litres(water), litres(goal.water))} L</span></span>
         {!compact && <span className="row" style={{ gap: 6 }}>
           {[200, 500].map(ml => <Button key={ml} size="sm" onClick={() => onWater(ml)}>{`+${ml}`}</Button>)}
           <Button size="sm" icon="pencil" aria-label={t('Edit water')} onClick={onEditWater} />
