@@ -7946,7 +7946,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">A daily nutrition goal: energy in kcal, protein, carbohydrate and fat in grams, water in ml.</span>
   </summary>
   <div class="ep-body">
-<p>A missing key is no goal for it, 0 is a goal. Any other key is refused.</p>
+<p>0 is a goal. Any other key is refused. What a missing key means depends on where it is: in the <code>goal</code> of a menu, kcal, p, c or f is then the sum of the menu's main items when any of them states it (water, or a value no item states, has no goal); in the student's adjustment (<code>plan.goal</code> of a day, the <code>goal</code> change) the prescribed value stands.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">kcal</span>
@@ -8035,7 +8035,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum"><code>meal</code>: <code>date</code>, <code>slot</code> (1 to 64 characters), <code>at</code>, <code>entry</code> (<code>{ gone: true }</code> removes).</span>
   </summary>
   <div class="ep-body">
-<p><code>day</code>: <code>date</code>, <code>at</code>, <code>ref</code>, <code>menu</code> when <code>ref</code> is not null, and <code>goal</code>, the adjustment the day keeps (a DietGoal; left out or empty for none). <code>water</code>: <code>date</code>, <code>at</code>, <code>ml</code> (the day's total, a whole number from 0 to 20000). <code>food</code>: <code>id</code>, <code>at</code>, <code>food</code> (null removes). <code>measures</code>: <code>food</code> (the food id), <code>at</code>, <code>list</code> of <code>{ name, grams }</code>. <code>goal</code>: <code>id</code> (the menu id, or <code>*</code> without a plan), <code>at</code> and either <code>name</code> (the menu's name), <code>goal</code> (the adjusted fields) and <code>base</code> (the prescribed goal it was made on), both a DietGoal, or <code>goal: null</code>, which removes the adjustment.</p>
+<p><code>day</code>: <code>date</code>, <code>at</code>, <code>ref</code>, <code>menu</code> when <code>ref</code> is not null, and <code>goal</code>, the adjustment the day keeps (a DietGoal; left out or empty for none). <code>water</code>: <code>date</code>, <code>at</code>, <code>ml</code> (the day's total, a whole number from 0 to 20000). <code>food</code>: <code>id</code>, <code>at</code>, <code>food</code> (null removes). <code>measures</code>: <code>food</code> (the food id), <code>at</code>, <code>list</code> of <code>{ name, grams }</code>. <code>goal</code>: <code>id</code> (the menu id, or <code>*</code> without a plan), <code>at</code> and either <code>name</code> (the menu's name, a string of up to 40 characters, required; empty for <code>*</code>), <code>goal</code> (the adjusted fields) and <code>base</code> (the prescribed goal it was made on), both a DietGoal, or <code>goal: null</code>, which removes the adjustment.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">kind<em class="p-req" title="required">required</em></span>

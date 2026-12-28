@@ -264,7 +264,8 @@ student role, linked or not; deleting the account removes the folder either way.
 day, one day's menu, one day's water, one food, one food's measures or one adjusted goal: the newest `at` of each wins
 (an equal one applies), so there is no revision and no 409, and a removed meal, food or goal leaves a `gone` mark. A
 device stamps past the `at` it knows, and the server caps `at` at 5 minutes ahead and answers with the one it kept.
-The trainer prescribes a goal per menu (`menu.goal`: kcal, `p`, `c`, `f`, `water`), the student may adjust it (the
+The trainer prescribes a goal per menu (`menu.goal`: kcal, `p`, `c`, `f`, `water`; one left out is the sum of the
+menu's main items when any of them states it, except water, which then has no goal), the student may adjust it (the
 current adjustments are in `foods.json`, keyed by menu; one lapses when the prescribed numbers change) and logs water
 as one total per day; `lib/goals.js` and the reports of `lib/diet-report.js` are pure too. A past day with a record
 keeps its own copy of the menu and of the adjustment, so publishing a new plan leaves it as it was. On the
@@ -273,7 +274,8 @@ this, and tomorrow's), the foods and the send queue are in their own IndexedDB (
 without it), never in `localStorage` or `useStore`, so the diary cannot stop a workout from being saved; the phones
 also keep the queue in a file. `lib/diary.js` (the day, adherence, CSV) and `lib/diary-queue.js` are pure,
 `lib/diary-session.js` caches and sends; a change leaves the queue once the server took it or already had a newer
-one, a refused one stays marked, signing out drops the cache and keeps the queue for that account, and deleting the
+one, a refused one stays marked and is not sent again until edited (except `bad-change`, the answer of a server older
+than that kind of change, which goes again on every send), signing out drops the cache and keeps the queue for that account, and deleting the
 account drops both. The trainer
 reads a month (`/students/:sid/diary`, kept in memory only, audited as `student.diary` with none of its content) only
 while the student's `diet` share is on and the accepted consent text is 3 or later (`sharesOf`; each share has its own

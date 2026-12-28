@@ -3388,7 +3388,7 @@ paths:
                       photos: { type: boolean }
                       extras: { type: boolean, description: Version 2 or later of the consent text was accepted. }
                       diet: { type: boolean, description: 'Diet is on and version 3 or later of the consent text was accepted.' }
-                      tracking: { type: boolean, description: 'Diet is on and version 4 or later of the consent text was accepted: the diary''s water and the student''s goal adjustments go too.' }
+                      tracking: { type: boolean, description: 'Diet is on and version 4 or later of the consent text was accepted: `GET /api/trainer/students/{id}/diary` then has the water and the student''s goal adjustments. Neither is in this answer.' }
                   linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
                   versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
               example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false }, linkedAt: 1788700000000, versions: [] }
@@ -6848,7 +6848,10 @@ components:
       type: object
       description: >-
         A daily nutrition goal: energy in kcal, protein, carbohydrate and fat in grams, water in ml.
-        A missing key is no goal for it, 0 is a goal. Any other key is refused.
+        0 is a goal. Any other key is refused. What a missing key means depends on where it is: in the
+        `goal` of a menu, kcal, p, c or f is then the sum of the menu's main items when any of them
+        states it (water, or a value no item states, has no goal); in the student's adjustment
+        (`plan.goal` of a day, the `goal` change) the prescribed value stands.
       additionalProperties: false
       properties:
         kcal: { type: number, minimum: 0, maximum: 20000 }
@@ -6892,9 +6895,9 @@ components:
         day keeps (a DietGoal; left out or empty for none). `water`: `date`, `at`, `ml` (the day's
         total, a whole number from 0 to 20000). `food`: `id`, `at`, `food` (null removes).
         `measures`: `food` (the food id), `at`, `list` of `{ name, grams }`. `goal`: `id` (the menu
-        id, or `*` without a plan), `at` and either `name` (the menu's name), `goal` (the adjusted
-        fields) and `base` (the prescribed goal it was made on), both a DietGoal, or `goal: null`,
-        which removes the adjustment.
+        id, or `*` without a plan), `at` and either `name` (the menu's name, a string of up to 40
+        characters, required; empty for `*`), `goal` (the adjusted fields) and `base` (the prescribed
+        goal it was made on), both a DietGoal, or `goal: null`, which removes the adjustment.
       required: [kind, at]
       properties:
         kind: { type: string, enum: [meal, day, water, food, measures, goal] }
