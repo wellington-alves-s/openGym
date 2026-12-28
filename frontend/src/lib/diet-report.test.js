@@ -114,6 +114,25 @@ describe('the goal of a report', () => {
     expect(r.uses).toEqual({ kcal: 1900 })
   })
 
+  it('takes the water goal from the days with water, as their average', () => {
+    const other = { id: 'r', name: 'Rest', goal: { kcal: 1700, water: 3000 }, meals: [] }
+    const dry = { id: 'd', name: 'Dry', goal: { kcal: 1700 }, meals: [] }
+    const trainer = { planRec: null, goals: undefined, measure: 'prescribed' }
+    const r = report({ [MON]: lunch(undefined, { water: 1500, goal: { water: 2500 } }), [TUE]: lunch(other, { goal: { water: 4000 } }) }, trainer)
+    expect(r).toMatchObject({ water: { avg: 1500, days: 1 }, goal: { kcal: 1850, water: 2000 }, uses: { water: 2500 } })
+    // adjusted only on a day out of the average
+    expect(report({ [MON]: lunch(undefined, { water: 1500 }), [TUE]: lunch(other, { goal: { water: 4000 } }) }, trainer).uses).toBeUndefined()
+    // no goal on the day with water: another day's is not borrowed
+    expect('water' in report({ [MON]: lunch(dry, { water: 1500 }), [TUE]: lunch(other) }, trainer).goal).toBe(false)
+  })
+
+  it('a day with only water has its water goal and no other; with no water the recorded days give it', () => {
+    const only = { [MON]: [training(GOAL), {}, { water: 900 }] }
+    expect(dayReport(only, MON)).toMatchObject({ days: 0, water: { avg: 900, days: 1 } })
+    expect(dayReport(only, MON).goal).toEqual({ water: 2000 })
+    expect(report({ [MON]: lunch() })).toMatchObject({ water: null, goal: PRESCRIBED })
+  })
+
   it('uses the current adjustment on today', () => {
     const goals = { a: { at: 9, name: 'Training', goal: { kcal: 1800 }, base: goalBase(training(GOAL)) } }
     expect(dayReport({}, TODAY, { goals })).toMatchObject({ days: 0, goal: {}, bars: [{ date: TODAY, kcal: null, goal: 1800 }] })

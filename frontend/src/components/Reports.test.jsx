@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { foodItem, textItem } from '../lib/diet.js'
 import { writeDietCache } from '../lib/diet-cache.js'
-import { myDiaryMonth } from '../lib/trainer-api.js'
+import { diarySession } from '../lib/diary-session.js'
+import { myDiaryMonth, putDiary } from '../lib/trainer-api.js'
 import Diet from '../views/Diet.jsx'
 import Reports from './Reports.jsx'
 
@@ -158,6 +159,25 @@ describe('the Reports tab', () => {
     expect(text()).toContain('16 Dec 2024')
   })
 
+  it('back on the current month by the arrows, Day opens on today', async () => {
+    await open()
+    await tap('Month')
+    await tap('Previous month')
+    await tap('Next month')
+    expect(text()).toContain('December 2026')
+    await tap('Day')
+    expect(text()).toContain('Today · ')
+  })
+
+  it('says that an entry of the period was refused, and nothing of one outside it', async () => {
+    putDiary.mockImplementation(async changes => ({ results: changes.map(() => ({ ok: false, code: 'month-full' })) }))
+    await act(() => diarySession(uid).write([{ kind: 'water', date: '2026-12-15', at: 9, ml: 500 }]))
+    await open()
+    expect(text()).toContain('Food diary: Not saved')
+    await tap('Previous week')
+    expect(text()).not.toContain('Not saved')
+  })
+
   it('a week with only today logged says today is not in it', async () => {
     serve({ '2026-12-16': lunch })
     await open()
@@ -189,6 +209,25 @@ describe('the Reports tab', () => {
 })
 
 describe('Reports', () => {
+  const blank = { days: 1, eaten: { kcal: 0, p: 0, c: 0, f: 0 }, goal: {}, bars: [], planned: 0, done: 0, meals: [], top: { kcal: [], p: [], c: [], f: [] }, water: null, partial: false }
+  const show = over => render(<Reports kind="week" anchor="2026-12-16" onChange={() => {}} period={{ from: '2026-12-14', to: '2026-12-20' }}
+    report={{ ...blank, ...over }} today="2026-12-16" min="2024-12-16" status="ready" />)
+
+  it('with no water logged the water line has the goal, never 0 L', async () => {
+    await show({ goal: { water: 2500 } })
+    expect(text()).toContain('Water per dayGoal: 2.5 L')
+    expect(text()).not.toMatch(/(^|\D)0 (of [\d.]+ )?L/)
+    await show({})
+    expect(text()).not.toContain('Water')
+  })
+
+  it('draws no chart when no day has kcal nor a goal', async () => {
+    await show({ bars: [{ date: '2026-12-15', kcal: 0 }, { date: '2026-12-16', kcal: null }] })
+    expect(text()).not.toContain('Calories per day')
+    await show({ bars: [{ date: '2026-12-15', kcal: 0, goal: 0 }] })
+    expect(text()).toContain('Calories per day')
+  })
+
   it('a goal of 0 is one, with no percentage of it', async () => {
     const report = {
       days: 1, eaten: { kcal: 100, p: 5, c: 0, f: 0 }, goal: { kcal: 0, p: 0, water: 0 }, bars: [{ date: '2026-12-15', kcal: 0, goal: 0 }],

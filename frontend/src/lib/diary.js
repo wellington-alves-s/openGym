@@ -252,7 +252,7 @@ export function diaryCsv(months, labels) {
     }
     const ml = day.water?.ml, goal = day.plan?.goal
     if (ml > 0) rows.push([date, labels.water, '', '', ml, 'ml', '', '', '', '', '', ''])
-    if (goal) rows.push([date, labels.goal, '', '', num(goal.water), goal.water === undefined ? '' : 'ml', ...['kcal', 'p', 'c', 'f'].map(k => num(goal[k])), '', ''])
+    if (goal && hasRecord(day)) rows.push([date, labels.goal, '', '', num(goal.water), goal.water === undefined ? '' : 'ml', ...['kcal', 'p', 'c', 'f'].map(k => num(goal[k])), '', ''])
   }
   return rows.map(cells => cells.map(csvField).join(',')).join('\r\n') + '\r\n'
 }

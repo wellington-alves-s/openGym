@@ -63,12 +63,9 @@ function Summary({ data, month, today }) {
   const sum = monthSummary(data, month, { today, from: data.from })
   return <div className="card">
     <strong>{t('Recorded {0} of {1} days', sum.recorded, sum.of)}</strong>
-    {sum.planned > 0 && <>
-      <div style={{ marginTop: 4 }}>{t('Plan meals done: {0} of {1} ({2}%)', sum.done, sum.planned, Math.round(sum.adherence * 100))}</div>
-      <div className="small dim" style={{ marginTop: 4 }}>
-        {[t('As planned: {0}', sum.asPlanned), t('With changes: {0}', sum.changed), t('Skipped: {0}', sum.skipped), t('Not recorded: {0}', sum.blank)].join(' · ')}
-      </div>
-    </>}
+    {sum.planned > 0 && <div className="small dim" style={{ marginTop: 4 }}>
+      {[t('As planned: {0}', sum.asPlanned), t('With changes: {0}', sum.changed), t('Skipped: {0}', sum.skipped), t('Not recorded: {0}', sum.blank)].join(' · ')}
+    </div>}
     {sum.extra > 0 && <div className="small dim" style={{ marginTop: 4 }}>{t('Extra meals: {0}', sum.extra)}</div>}
   </div>
 }
@@ -89,6 +86,7 @@ function Diary({ sid }) {
 
   const loaded = Object.values(months).flatMap(m => m.data ?? [])
   const notShared = loaded.some(d => d.shared === false)
+  const untracked = loaded.some(d => d.tracking === false)
   const from = loaded.find(d => d.from)?.from
   const period = periodOf(kind, anchor, weekStart)
   const need = period.months.filter(m => m <= today.slice(0, 7) && (!from || m >= from.slice(0, 7)))
@@ -118,6 +116,12 @@ function Diary({ sid }) {
   const read = ready ? Object.fromEntries(need.map(m => [m, months[m].data])) : {}
   // no bar for a day before the link: it was never the trainer's to see, so not "not recorded"
   const report = ready ? reportOf({ months: read, from: from > period.from ? from : period.from, to: period.to, today, kind, measure: 'prescribed', mealNames: [] }) : null
+  // the prescribed water is the trainer's own, but alone it would read as nothing logged
+  if (untracked && report) {
+    report.water = null
+    delete report.goal.water
+    delete report.uses?.water
+  }
   const days = Object.entries(read)
     .flatMap(([month, data]) => Object.keys(data.days).filter(date => date.startsWith(month) && date >= period.from && date <= period.to))
     .sort().reverse()
@@ -133,7 +137,7 @@ function Diary({ sid }) {
       </div>
     </div>
     {notShared ? <div className="card muted">{t('The student does not share the diet.')}</div> : <>
-      {loaded.some(d => d.tracking === false) && <div className="card small muted">{t('The student does not share water or goal changes.')}</div>}
+      {untracked && <div className="card small muted">{t('The student does not share water or goal changes.')}</div>}
       <Reports kind={kind} anchor={anchor} onChange={(k, a) => setShown({ kind: k, anchor: a })} period={period}
         report={report} today={today} min={from ?? today} status={ready ? 'ready' : failed.length ? 'failed' : 'loading'} onRetry={retry} />
       {kind === 'month' && read[need[0]] && <Summary data={read[need[0]]} month={need[0]} today={today} />}

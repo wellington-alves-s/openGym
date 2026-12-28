@@ -75,7 +75,7 @@ describe('the food diary of a student', () => {
     await render()
     expect(api.getStudentDiary).toHaveBeenCalledWith('s1', '2026-10')
     expect(host.querySelector('h2').textContent).toBe('Bia')
-    for (const line of ['Recorded 2 of 8 days', 'Plan meals done: 4 of 6 (67%)', 'As planned: 3', 'With changes: 1', 'Skipped: 1', 'Not recorded: 1', 'Extra meals: 1']) {
+    for (const line of ['Recorded 2 of 8 days', 'Plan meals: 4 of 6 (67%)', 'As planned: 3', 'With changes: 1', 'Skipped: 1', 'Not recorded: 1', 'Extra meals: 1']) {
       expect(host.textContent).toContain(line)
     }
     expect([...host.querySelectorAll('[data-day]')].map(el => el.getAttribute('data-day'))).toEqual(['2026-10-02', '2026-10-01'])
@@ -124,7 +124,7 @@ describe('the food diary of a student', () => {
     api.getStudentDiary.mockResolvedValue({ shared: true, from: '2026-09-10', plans: {}, days: { '2026-10-01': { meals: { lunch: entry('Lunch', [food('Rice', 200)]) } } } })
     await render()
     expect(host.textContent).toContain('Recorded 1 of 8 days')
-    expect(host.textContent).not.toContain('Plan meals done')
+    expect(host.textContent).not.toContain('Plan meals')
     expect(host.textContent).not.toContain('Extra meals')
     expect(day('2026-10-01').textContent).toContain('200 kcal')
     await open('2026-10-01')

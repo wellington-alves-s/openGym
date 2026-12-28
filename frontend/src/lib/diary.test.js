@@ -483,11 +483,14 @@ describe('across months', () => {
   it('diaryCsv adds the water and the goal of the student to the days that have them', () => {
     const days = {
       '2026-12-26': { plan: { at: 1, ref: null, goal: { kcal: 1800, p: 0, water: 2500 } }, water: { at: 1, ml: 1200 }, meals: {} },
-      '2026-12-27': { plan: { at: 1, ref: null, goal: { f: 50 } }, water: { at: 1, ml: 0 }, meals: {} },
+      '2026-12-27': { plan: { at: 1, ref: null, goal: { f: 50 } }, water: { at: 1, ml: 100 }, meals: {} },
+      // emptied again: its goal says nothing
+      '2026-12-28': { plan: { at: 1, ref: null, goal: { f: 50 } }, water: { at: 1, ml: 0 }, meals: { lunch: { at: 1, gone: true } } },
     }
     expect(diaryCsv({ '2026-12': { days, plans: {} } }, { ...labels, water: 'Water', goal: "Student's goal" }).split('\r\n').slice(1, -1)).toEqual([
       '2026-12-26,Water,,,1200,ml,,,,,,',
       "2026-12-26,Student's goal,,,2500,ml,1800,0,,,,",
+      '2026-12-27,Water,,,100,ml,,,,,,',
       "2026-12-27,Student's goal,,,,,,,,50,,",
     ])
   })

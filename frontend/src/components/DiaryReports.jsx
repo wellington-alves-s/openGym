@@ -6,6 +6,7 @@ import { diarySession, useDiary } from '../lib/diary-session.js'
 import { readDietCache, subscribeDiet } from '../lib/diet-cache.js'
 import { periodOf, reportOf } from '../lib/diet-report.js'
 import { todayISO, weekStartOf } from '../lib/format.js'
+import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { goalsOf, mealNames } from './DiaryDay.jsx'
 import { diaryRange } from './DiaryMealSheet.jsx'
@@ -38,6 +39,12 @@ export default function DiaryReports({ uid }) {
     goals: goalsOf(state), measure: 'own', mealNames: mealNames(),
   }) : null
 
-  return <Reports kind={kind} anchor={anchor} onChange={(k, a) => setShown({ kind: k, anchor: a })} period={period}
-    report={report} today={today} min={diaryRange().min} status={status} onRetry={retry} />
+  // the numbers count what this device shows, so what the server refused is in them
+  const refused = Object.values(state.queue).some(c => c.refused && c.date >= period.from && c.date <= period.to)
+
+  return <>
+    {refused && <div className="card small" role="status" style={{ color: 'var(--red)' }}>{t('Food diary')}: {t('Not saved')}</div>}
+    <Reports kind={kind} anchor={anchor} onChange={(k, a) => setShown({ kind: k, anchor: a })} period={period}
+      report={report} today={today} min={diaryRange().min} status={status} onRetry={retry} />
+  </>
 }
