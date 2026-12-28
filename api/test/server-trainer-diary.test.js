@@ -214,7 +214,7 @@ test('nobody else gets another student\'s diary', async t => {
 
 test('a damaged file is a 500 and is never written over', async t => {
   const users = USERS.map(u => (u.id === 'student01' ? { ...u, consent: { diet: true, text: 3 } } : u));
-  for (const bad of ['{"days":', '{"x":1}', 'null']) {
+  for (const bad of ['{"days":', '{"x":1}', 'null', '{"foods":{},"measures":{},"goals":[]}']) {
     const s = await startServer(t, { ...ON, users, files: { ...files, [fileOf(MONTH)]: bad } });
     assert.equal((await get(s, `${MINE}/${MONTH}`)).status, 500, bad);
     assert.equal((await get(s, theirs(MONTH), 'trainer01')).status, 500, bad);

@@ -8,8 +8,8 @@
  *
  * A change writes one meal, one day's menu or water, one food, one food's measures or one adjusted goal,
  * and the newest `at` of each wins. A removed meal, food or goal leaves a `gone` mark so it does not come
- * back. Items, menus and goals follow the diet plan's rules (diet.js). Keys come from outside: only Object.hasOwn reads them. Nothing here
- * mutates its argument, and errors carry a `.code`. No I/O here. */
+ * back. Items, menus and goals follow the diet plan's rules (diet.js). Keys come from outside: only
+ * Object.hasOwn reads them. Nothing here mutates its argument, and errors carry a `.code`. No I/O here. */
 import { DIET_LIMITS, GOAL_LIMITS, checkFoods, checkPlan, isGoal } from './diet.js';
 import { isDate } from './rx.js';
 import { keys, list, map, record } from './student-projection.js';
