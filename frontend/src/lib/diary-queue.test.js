@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { applyToFoods, applyToMonth, emptyDiaryFoods } from '../../../api/diary.js'
 import { bankChanges, bankDoc, batches, changeKey, emptyFoods, emptyMonth, enqueue, mergeFoods, mergeMonth, newest, overlayFoods, overlayMonth, settle, waitingEntries } from './diary-queue.js'
 
 const meal = (at, slot = 'lunch', over = {}) => ({ kind: 'meal', date: '2026-12-27', slot, at, entry: { name: 'Lunch', time: null, skipped: false, asPlanned: true, items: [], note: '' }, ...over })
@@ -10,6 +11,8 @@ describe('the send queue', () => {
   it('names each unit of writing', () => {
     expect([meal(1), dayOf(1), { kind: 'food', id: 'x' }, { kind: 'measures', food: 'x' }].map(changeKey))
       .toEqual(['m|2026-12-27|lunch', 'd|2026-12-27', 'f|x', 's|x'])
+    expect(changeKey({ kind: 'water', date: '2026-12-27' })).toBe('w|2026-12-27')
+    expect(changeKey({ kind: 'goal', id: 'a' })).toBe('g|a')
   })
   it('keeps the edit made while the send was out', () => {
     const sent = [meal(10)]
@@ -62,6 +65,20 @@ describe('waitingEntries', () => {
     expect(waitingEntries(refused)).toBe(1)
     expect(waitingEntries(settle(refused, [dayOf(1)], [{ ok: true }]))).toBe(0)
   })
+  it('counts water, a goal and the day change that goes with them as one entry', () => {
+    const q = list => list.reduce((all, c) => enqueue(all, c), {})
+    const water = { kind: 'water', date: '2026-12-27', at: 1, ml: 200 }
+    const goal = { kind: 'goal', id: 'a', at: 1, goal: null }
+    const tomorrow = dayOf(1, '1:1:a', { date: '2026-12-28' })
+    expect(waitingEntries(q([water]))).toBe(1)
+    expect(waitingEntries(q([water, dayOf(1)]))).toBe(1)
+    expect(waitingEntries(q([meal(1), water, dayOf(1)]))).toBe(2)
+    expect(waitingEntries(q([goal]))).toBe(1)
+    expect(waitingEntries(q([goal, dayOf(1), tomorrow]))).toBe(1)
+    expect(waitingEntries(q([water, tomorrow]))).toBe(2)
+    const refused = settle(q([goal, dayOf(1)]), [goal], [{ ok: false }])
+    expect(waitingEntries(refused)).toBe(1)
+  })
 })
 
 describe('overlay and merge', () => {
@@ -92,6 +109,57 @@ describe('overlay and merge', () => {
     expect(mergeMonth(b, a)).toEqual(merged)
     expect(mergeFoods({ foods: { f: { at: 2, gone: true } }, measures: { f: { at: 1, list: [] } } }, { foods: { f: { at: 1 } }, measures: { f: { at: 3, list: [] } } }))
       .toEqual({ foods: { f: { at: 2, gone: true } }, measures: { f: { at: 3, list: [] } } })
+  })
+})
+
+describe('water and goals, as the server writes them', () => {
+  const date = '2026-12-27', now = 100
+  const water = (at, ml) => ({ kind: 'water', date, at, ml })
+  const overlay = (doc, c) => overlayMonth(doc, '2026-12', enqueue({}, c))
+  // a day with a plan and its goal, water and a meal
+  const full = [dayOf(5, '1:1:a', { goal: { kcal: 2000 } }), water(5, 500), meal(5)].reduce((doc, c) => applyToMonth(doc, c, now).month, emptyMonth())
+
+  it.each([
+    ['water', water(9, 800)],
+    ['no water at all', water(9, 0)],
+    ['older water', water(1, 800)],
+    ['a day with a goal', dayOf(9, '1:1:a', { goal: { kcal: 0, water: 3000 } })],
+    ['a day without a goal', dayOf(9)],
+    ['a day with an empty goal', dayOf(9, '1:1:a', { goal: {} })],
+    ['an older day', dayOf(1)],
+    ['a day with no plan, only a goal', dayOf(9, null, { menu: undefined, goal: { p: 100 } })],
+  ])('%s', (_, change) => {
+    for (const doc of [emptyMonth(), full]) expect(overlay(doc, change).days).toStrictEqual(applyToMonth(doc, change, now).month.days)
+  })
+  it('water alone brings no plan', () => {
+    expect(overlay(emptyMonth(), water(1, 200)).days[date]).toStrictEqual({ water: { at: 1, ml: 200 }, meals: {} })
+  })
+  it('joins the water of two copies, and never drops the only one', () => {
+    const copy = at => ({ days: { [date]: { water: { at, ml: at * 100 }, meals: {} } }, plans: {} })
+    const none = month('lunch', 1)
+    expect(mergeMonth(copy(1), copy(2)).days[date].water).toEqual({ at: 2, ml: 200 })
+    expect(mergeMonth(copy(2), copy(1)).days[date].water).toEqual({ at: 2, ml: 200 })
+    expect(mergeMonth(copy(1), none).days[date].water).toEqual({ at: 1, ml: 100 })
+    expect(mergeMonth(none, copy(1)).days[date].water).toEqual({ at: 1, ml: 100 })
+    expect(mergeMonth(none, none).days[date]).not.toHaveProperty('water')
+  })
+  it('writes an adjusted goal and its removal', () => {
+    const set = (at, goal) => ({ kind: 'goal', id: '*', at, name: '', goal, base: { kcal: 2000 } })
+    let server = emptyDiaryFoods(), device = emptyFoods()
+    for (const change of [set(5, { kcal: 1800 }), set(3, { kcal: 1 }), { kind: 'goal', id: '*', at: 9, goal: null }]) {
+      server = applyToFoods(server, change, now).doc
+      device = overlayFoods(device, enqueue({}, change))
+      expect(device).toStrictEqual(server)
+    }
+    expect(device.goals['*']).toStrictEqual({ at: 9, gone: true })
+  })
+  it('joins the goals of two copies, and creates none where neither has them', () => {
+    const goals = at => ({ ...emptyFoods(), goals: { a: { at, gone: true } } })
+    expect(mergeFoods(goals(1), goals(2)).goals.a.at).toBe(2)
+    expect(mergeFoods(goals(2), goals(1)).goals.a.at).toBe(2)
+    expect(mergeFoods(goals(1), emptyFoods()).goals.a.at).toBe(1)
+    expect(mergeFoods(emptyFoods(), goals(1)).goals.a.at).toBe(1)
+    expect(mergeFoods(emptyFoods(), emptyFoods())).not.toHaveProperty('goals')
   })
 })
 

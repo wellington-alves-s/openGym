@@ -1,7 +1,8 @@
 // The diary's send queue and the joining of copies, all pure. A change is one unit of writing
-// (api/diary.js): { kind: 'meal', date, slot, at, entry }, { kind: 'day', date, at, ref, menu },
-// { kind: 'food', id, at, food } or { kind: 'measures', food, at, list }. The queue maps its key to
-// the newest change. Keys come from data, so they are read with Object.hasOwn only.
+// (api/diary.js): { kind: 'meal', date, slot, at, entry }, { kind: 'day', date, at, ref, menu, goal? },
+// { kind: 'water', date, at, ml }, { kind: 'food', id, at, food }, { kind: 'measures', food, at, list },
+// { kind: 'goal', id, at, name, goal, base } or { kind: 'goal', id, at, goal: null }. The queue maps its
+// key to the newest change. Keys come from data, so they are read with Object.hasOwn only.
 
 import { nextAt } from './diary.js'
 
@@ -12,7 +13,13 @@ const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : undefined
 export const emptyMonth = () => ({ days: {}, plans: {} })
 export const emptyFoods = () => ({ foods: {}, measures: {} })
 
-export const changeKey = c => (c.kind === 'meal' ? `m|${c.date}|${c.slot}` : c.kind === 'day' ? `d|${c.date}` : c.kind === 'food' ? `f|${c.id}` : `s|${c.food}`)
+export function changeKey(c) {
+  if (c.kind === 'meal') return `m|${c.date}|${c.slot}`
+  if (c.kind === 'day') return `d|${c.date}`
+  if (c.kind === 'water') return `w|${c.date}`
+  if (c.kind === 'goal') return `g|${c.id}`
+  return c.kind === 'food' ? `f|${c.id}` : `s|${c.food}`
+}
 
 /** A new edit. It always takes the place of the queued one, stamped after it, and is no longer refused. */
 export function enqueue(queue, { refused, ...change }) {
@@ -36,8 +43,8 @@ const mergeMap = (a = {}, b = {}, pick = newer) =>
 
 const mergeDay = (a, b) => {
   if (!a || !b) return a || b
-  const plan = newer(a.plan, b.plan)
-  return { ...(plan ? { plan } : {}), meals: mergeMap(a.meals, b.meals) }
+  const plan = newer(a.plan, b.plan), water = newer(a.water, b.water)
+  return { ...(plan ? { plan } : {}), ...(water ? { water } : {}), meals: mergeMap(a.meals, b.meals) }
 }
 
 /** Two copies of a month: nothing is ever lost, a removal being a `gone` mark like any other. */
@@ -47,16 +54,24 @@ export function mergeMonth(a, b) {
   return { days, plans: Object.fromEntries(Object.entries({ ...a.plans, ...b.plans }).filter(([ref]) => used.has(ref))) }
 }
 
-export const mergeFoods = (a, b) => ({ foods: mergeMap(a.foods, b.foods), measures: mergeMap(a.measures, b.measures) })
+// A bank without adjusted goals stays without the key, as on the server.
+export const mergeFoods = (a, b) => ({
+  foods: mergeMap(a.foods, b.foods),
+  measures: mergeMap(a.measures, b.measures),
+  ...(a.goals || b.goals ? { goals: mergeMap(a.goals, b.goals) } : {}),
+})
+
+const dayChange = c => {
+  if (c.kind === 'meal') return { meals: { [c.slot]: c.entry.gone ? { at: c.at, gone: true } : { ...c.entry, at: c.at } } }
+  if (c.kind === 'water') return { water: { at: c.at, ml: c.ml }, meals: {} }
+  return { plan: { at: c.at, ref: c.ref, ...(c.goal && Object.keys(c.goal).length ? { goal: c.goal } : {}) }, meals: {} }
+}
 
 /** The month with what still waits (or was just accepted) on top. */
 export function overlayMonth(doc, monthKey, queue) {
   return Object.values(queue).reduce((month, c) => {
     if (!c.date?.startsWith(monthKey)) return month
-    const day = c.kind === 'meal'
-      ? { meals: { [c.slot]: c.entry.gone ? { at: c.at, gone: true } : { ...c.entry, at: c.at } } }
-      : { plan: { at: c.at, ref: c.ref }, meals: {} }
-    return mergeMonth(month, { days: { [c.date]: day }, plans: c.ref ? { [c.ref]: c.menu } : {} })
+    return mergeMonth(month, { days: { [c.date]: dayChange(c) }, plans: c.ref ? { [c.ref]: c.menu } : {} })
   }, doc)
 }
 
@@ -64,15 +79,19 @@ export function overlayFoods(doc, queue) {
   return Object.values(queue).reduce((foods, c) => {
     if (c.kind === 'food') return mergeFoods(foods, { foods: { [c.id]: c.food ? { at: c.at, food: c.food } : { at: c.at, gone: true } } })
     if (c.kind === 'measures') return mergeFoods(foods, { measures: { [c.food]: { at: c.at, list: c.list } } })
+    if (c.kind === 'goal') return mergeFoods(foods, { goals: { [c.id]: c.goal === null ? { at: c.at, gone: true } : { at: c.at, name: c.name, goal: c.goal, base: c.base } } })
     return foods
   }, doc)
 }
 
-/** How many entries wait to be sent, for people: a meal and the menu queued with it are one. */
+/** How many entries wait to be sent, for people: the menu queued with a meal, water or a goal is one with it. */
 export function waitingEntries(queue) {
   const waiting = Object.values(queue).filter(c => !c.refused)
-  const meals = new Set(waiting.filter(c => c.kind === 'meal').map(c => c.date))
-  return waiting.filter(c => c.kind !== 'day' || !meals.has(c.date)).length
+  const dates = new Set(waiting.filter(c => c.kind === 'meal' || c.kind === 'water').map(c => c.date))
+  // shortcut: a goal has no date, so while one waits no day change counts; a menu switched on its own
+  // meanwhile goes uncounted. Link the two in the change if the number ever has to be exact.
+  const goal = waiting.some(c => c.kind === 'goal')
+  return waiting.filter(c => c.kind !== 'day' || !(goal || dates.has(c.date))).length
 }
 
 const utf8 = text => new TextEncoder().encode(text).length
