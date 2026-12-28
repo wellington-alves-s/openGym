@@ -431,7 +431,23 @@ function fakeIdb() {
       return t
     },
   }
-  return { rows, open() { const r = { result: db }; later(() => r.onsuccess?.()); return r } }
+  // each open is a connection of its own; `drop(name)` kills those open now, as iOS does to an app in the background
+  const idb = { rows, opened: 0, live: [], open() {
+    const conn = { ...db }
+    const r = { result: conn }
+    idb.opened++
+    idb.live.push(conn)
+    later(() => r.onsuccess?.())
+    return r
+  }, drop(name) {
+    for (const conn of idb.live.splice(0)) conn.transaction = () => {
+      if (name === 'InvalidStateError') throw new DOMException('gone', name)
+      const t = { objectStore: () => ({ get: () => ({}), put: () => ({}), delete: () => ({}) }) }
+      later(() => t.onerror?.({ target: { error: new DOMException('gone', name) } }))
+      return t
+    }
+  } }
+  return idb
 }
 
 describe('the diary database', () => {
@@ -446,6 +462,37 @@ describe('the diary database', () => {
     await db.set('u10|queue', 3)
     await db.remove('u1|')
     expect([...idb.rows.keys()]).toEqual(['u10|queue'])
+  })
+
+  it.each(['InvalidStateError', 'UnknownError'])('a connection that died with %s is opened again, once, and the writes are on disk', async name => {
+    const idb = fakeIdb()
+    const db = openDiaryDb({ idb })
+    await db.set('u1|queue', { a: 1 })
+    idb.drop(name)
+    await Promise.all([db.update('u1|queue', q => ({ ...q, b: 2 })), db.update('u1|queue', q => ({ ...q, c: 3 }))])
+    expect(idb.rows.get('u1|queue')).toEqual({ a: 1, b: 2, c: 3 })
+    expect(idb.opened).toBe(2)
+  })
+
+  it('a database that does not open again refuses the write, never keeping it in memory as if saved', async () => {
+    const idb = fakeIdb(), real = idb.open
+    const db = openDiaryDb({ idb })
+    await db.set('k', 1)
+    idb.drop('InvalidStateError')
+    idb.open = () => { throw new Error('no') }
+    await expect(db.set('k', 2)).rejects.toThrow()
+    idb.open = real
+    await db.set('k', 3)
+    expect(idb.rows.get('k')).toBe(3)
+  })
+
+  it('any other failure is not retried', async () => {
+    const idb = fakeIdb()
+    const db = openDiaryDb({ idb })
+    await db.ready
+    idb.drop('QuotaExceededError')
+    await expect(db.set('k', 1)).rejects.toThrow('gone')
+    expect(idb.opened).toBe(1)
   })
 
   it('falls back to memory when the database cannot open', async () => {

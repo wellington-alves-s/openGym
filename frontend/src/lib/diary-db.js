@@ -7,34 +7,45 @@ const STORE = 'kv'
 
 const done = tx => new Promise((resolve, reject) => {
   tx.oncomplete = () => resolve()
-  tx.onerror = () => reject(tx.error)
+  tx.onerror = e => reject(tx.error || e.target.error)   // tx.error is only set once it aborts
   tx.onabort = () => reject(tx.error || new Error('aborted'))
 })
 
 export function openDiaryDb({ idb = globalThis.indexedDB } = {}) {
   const mem = new Map()
   let db = null
+  const connect = async () => {
+    const conn = await new Promise((resolve, reject) => {
+      const r = idb.open(DB, 1)
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE) }
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+      r.onblocked = () => reject(new Error('blocked'))
+    })
+    conn.onversionchange = () => conn.close()
+    db = conn
+  }
   const ready = (async () => {
     if (!idb) return false
-    try {
-      db = await new Promise((resolve, reject) => {
-        const r = idb.open(DB, 1)
-        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE) }
-        r.onsuccess = () => resolve(r.result)
-        r.onerror = () => reject(r.error)
-        r.onblocked = () => reject(new Error('blocked'))
-      })
-      db.onversionchange = () => db.close()
-      return true
-    } catch { return false }
+    try { await connect(); return true } catch { return false }
   })()
 
-  // `work` makes its requests at once and returns a reader of the result.
-  const run = async (mode, work) => {
-    const tx = db.transaction(STORE, mode)
-    const result = work(tx.objectStore(STORE))
-    await done(tx)
-    return result()
+  // `work` makes its requests at once and returns a reader of the result. A browser may drop the
+  // connection of an app in the background: it is opened again, once for all who find it dead, and
+  // `work` runs a second time, so it must be pure. `db` never goes back to null, which is the Map.
+  let reopening = null
+  const run = async (mode, work, retry = true) => {
+    const used = db
+    try {
+      const tx = used.transaction(STORE, mode)
+      const result = work(tx.objectStore(STORE))
+      await done(tx)
+      return result()
+    } catch (e) {
+      if (!retry || !['InvalidStateError', 'UnknownError'].includes(e?.name)) throw e
+      if (db === used) await (reopening ??= connect().finally(() => { reopening = null }))
+      return run(mode, work, false)
+    }
   }
 
   return {
