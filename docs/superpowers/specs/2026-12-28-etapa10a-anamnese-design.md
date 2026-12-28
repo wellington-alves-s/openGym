@@ -97,7 +97,8 @@ perguntas, o `trainerId`, a data do pedido e, depois, o rascunho ou as respostas
 - **Apagar** pelo aluno remove o registro inteiro, também do que o personal vê. O personal não apaga respostas.
 - Depois de enviado, para mudar uma resposta o aluno retira, edita e envia de novo (nova data de envio).
 - Pedir outra vez cria outro registro, e o histórico fica por data.
-- Limites: 5 pedidos pendentes e 50 registros por aluno para um mesmo personal.
+- Limites: 5 pedidos pendentes e 50 registros por aluno para um mesmo personal. Cancelados não contam em
+  nenhum dos dois (senão o limite revelaria que o aluno tinha escrito algo); retirados contam como pendentes.
 
 ### Rascunho
 
@@ -124,8 +125,8 @@ personal; dela e de 10c se espera reaproveitar o lugar onde os dados ficam e a r
 - O personal só alcança registros com o seu `trainerId` de um aluno com vínculo ativo. O resto responde 404,
   como aluno desconhecido.
 - **Desvincular:** o personal perde o acesso na hora. O aluno mantém tudo, mas pedidos pendentes não podem mais
-  ser enviados. Um novo personal não vê os anteriores. Se o aluno voltar ao mesmo personal, ele volta a ver o que
-  tinha sido enviado a ele, como acontece com os arquivos.
+  ser enviados. Um novo personal não vê os anteriores. O acesso se decide pelo `trainerId` do registro mais o
+  vínculo ativo, como nos arquivos; hoje não há como refazer um vínculo, e esta etapa não cria esse fluxo.
 - **Conta do personal apagada ou desativada:** vale como desvincular.
 - **Conta do aluno apagada:** o arquivo é apagado, com o modo personal ligado ou não.
 - **`TRAINER_MODE` desligado:** as rotas não existem; o que está no disco fica.
