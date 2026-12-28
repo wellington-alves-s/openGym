@@ -23,14 +23,14 @@ export function Item({ item, sub }) {
 
 const whole = n => Math.round(n).toLocaleString(dateLocale())
 
-// What a diary day adds up to, against its menu's total when it has one. `bare` inside a card.
+// What a diary day adds up to, each value against the prescribed one when there is one. `bare` inside a card.
 export function Totals({ view, bare }) {
-  const { eaten, target } = view
-  const of = k => (target ? `${whole(eaten[k])}/${whole(target[k])}` : whole(eaten[k]))
+  const { eaten, prescribed, menu } = view
+  const of = k => (prescribed[k] !== undefined ? `${whole(eaten[k])}/${whole(prescribed[k])}` : whole(eaten[k]))
   return <div className={bare ? undefined : 'card'} style={bare ? { marginTop: 6 } : undefined}>
-    <strong>{target ? t('{0} of {1} kcal', whole(eaten.kcal), whole(target.kcal)) : `${whole(eaten.kcal)} kcal`}</strong>
+    <strong>{prescribed.kcal !== undefined ? t('{0} of {1} kcal', whole(eaten.kcal), whole(prescribed.kcal)) : `${whole(eaten.kcal)} kcal`}</strong>
     <div className="small dim">{[t('Protein {0} g', of('p')), t('Carbohydrate {0} g', of('c')), t('Fat {0} g', of('f')), t('Fibre {0} g', of('fib'))].join(' · ')}</div>
-    <Partial totals={{ partial: eaten.partial || target?.partial }} />
+    <Partial totals={{ partial: eaten.partial || (menu && menuTotals(menu).partial) }} />
   </div>
 }
 

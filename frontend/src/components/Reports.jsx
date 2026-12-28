@@ -1,7 +1,7 @@
 // A day, week or month report as reportOf (lib/diet-report.js) gives it. It only shows: the period,
 // the numbers and how far the reading got all come by props. `report` is read when `status` is
 // 'ready' and never before.
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { stepPeriod } from '../lib/diet-report.js'
 import { MONTHS_LONG, fmtDate, fmtDateRange } from '../lib/format.js'
 import { t, tn } from '../lib/i18n.js'
@@ -30,9 +30,12 @@ const Line = ({ label, value }) => <div className="row between small" style={{ g
   <span className="dim" style={{ flex: 'none' }}>{value}</span>
 </div>
 
+const Uses = ({ value }) => <div className="small dim" style={{ textAlign: 'end' }}>{t('Student uses: {0}', value)}</div>
+
 function Numbers({ kind, report, today }) {
   const [by, setBy] = useState('kcal')
-  const { days, eaten, goal, bars, planned, done, meals, top, water, partial } = report
+  // `uses` is what the student set where it differs from the prescribed, only on the trainer's report
+  const { days, eaten, goal, uses = {}, bars, planned, done, meals, top, water, partial } = report
   const single = kind === 'day'
   const eatenMeals = meals.filter(m => m.kcal > 0)
   const unit = by === 'kcal' ? 'kcal' : 'g'
@@ -43,11 +46,15 @@ function Numbers({ kind, report, today }) {
     <div className="card">
       {!days ? <div className="muted">{[t('Nothing recorded in this period'), todayOut].filter(Boolean).join(' · ')}</div> : <>
         {!single && <strong>{[tn('Average of {0} recorded day', 'Average of {0} recorded days', days), todayOut].filter(Boolean).join(' · ')}</strong>}
-        {VALUES.map(([key, label, u]) => <Line key={key} label={label()} value={against(eaten[key], goal[key], u)} />)}
+        {VALUES.map(([key, label, u]) => <Fragment key={key}>
+          <Line label={label()} value={against(eaten[key], goal[key], u)} />
+          {uses[key] !== undefined && <Uses value={`${whole(uses[key])} ${u}`} />}
+        </Fragment>)}
         {planned > 0 && <Line label={t('Plan meals: {0} of {1} ({2}%)', done, planned, Math.round(100 * done / planned))} />}
       </>}
-      {water && <Line label={single ? t('Water') : t('Water per day')}
-        value={`${goal.water === undefined ? litres(water.avg) : t('{0} of {1}', litres(water.avg), litres(goal.water))} L`} />}
+      {(water || uses.water !== undefined) && <Line label={single ? t('Water') : t('Water per day')}
+        value={water && `${goal.water === undefined ? litres(water.avg) : t('{0} of {1}', litres(water.avg), litres(goal.water))} L`} />}
+      {uses.water !== undefined && <Uses value={`${litres(uses.water)} L`} />}
       {partial && <div className="small dim" style={{ marginTop: 8 }}>{t('Does not include items without values.')}</div>}
     </div>
     {!single && bars.some(b => b.kcal !== null || b.goal !== undefined) && <div className="card">

@@ -2512,6 +2512,7 @@ export const PT_BR_OVERRIDES = {
   'Average of {0} recorded day': 'Média de {0} dia registrado',
   'Average of {0} recorded days': 'Média de {0} dias registrados',
   'Nothing recorded in this period': 'Nada registrado neste período',
+  'The student does not share water or goal changes.': 'O aluno não compartilha a água nem as mudanças de meta.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -142,7 +142,8 @@ describe('the food diary of a student', () => {
   it('a diary that does not load says so, and Try again reads it again', async () => {
     api.getStudentDiary.mockRejectedValueOnce(new Error('offline'))
     await render()
-    expect(host.querySelector('[role="alert"]').textContent).toContain('Could not load')
+    expect(host.textContent).toContain('This month needs a connection.')
+    expect(host.textContent).not.toContain('Recorded')
     await click('Try again')
     expect(host.textContent).toContain('Recorded 2 of 8 days')
   })
@@ -191,5 +192,142 @@ describe('the food diary of a student', () => {
     await settle()
     await click('Food diary')
     expect(host.textContent).toBe('/students/s1/diary')
+  })
+})
+
+const asked = () => api.getStudentDiary.mock.calls.map(c => c[1]).sort()
+const listed = () => [...host.querySelectorAll('[data-day]')].map(el => el.getAttribute('data-day'))
+const today = date => vi.setSystemTime(new Date(date + 'T12:00:00'))
+/** One month each, as the server answers: only its own days. */
+const byMonth = answers => api.getStudentDiary.mockImplementation((id, month) => Promise.resolve(answers[month] ?? empty()))
+
+describe('the reports on a student diary', () => {
+  it('opens on the month, and a week or a day lists only its own days', async () => {
+    byMonth({ '2026-10': october() })
+    await render()
+    expect(find('Month').getAttribute('aria-pressed')).toBe('true')
+    expect(host.textContent).toContain('October 2026')
+    expect(host.textContent).toContain('Average of 2 recorded days')
+    expect(host.textContent).toContain('Recorded 2 of 8 days')
+    await click('Week')   // 5 to 11 October, nothing in it
+    expect(listed()).toEqual([])
+    expect(host.textContent).not.toContain('Recorded 2 of 8 days')
+    await click('Previous week')   // 28 September to 4 October
+    expect(listed()).toEqual(['2026-10-02', '2026-10-01'])
+    await click('Day')   // Thursday 1 October
+    expect(listed()).toEqual(['2026-10-01'])
+  })
+
+  it('never reads the month to come, nor one before the link', async () => {
+    today('2026-10-31')   // the week is 26 October to 1 November
+    await render()
+    await click('Week')
+    expect(asked()).toEqual(['2026-10'])
+    expect(host.textContent).toContain('Nothing recorded in this period')
+
+    act(() => root.unmount()); root = createRoot(host)
+    api.getStudentDiary.mockClear()
+    api.getStudentDiary.mockResolvedValue(empty('2026-10-01'))
+    today('2026-10-02')   // the week is 28 September to 4 October
+    await render()
+    await click('Week')
+    expect(asked()).toEqual(['2026-10'])
+    expect(host.textContent).toContain('Nothing recorded in this period')
+  })
+
+  it('a week in two months reads each once, and switching around never reads one again', async () => {
+    today('2026-10-02')
+    let late
+    api.getStudentDiary.mockImplementation((id, month) => month === '2026-09' ? new Promise(r => { late = r }) : Promise.resolve(october()))
+    await render()
+    await click('Week')
+    expect(host.textContent).toContain('Loading')
+    expect(host.textContent).not.toContain('kcal')
+    await click('Month'); await click('Week')
+    await act(async () => late(empty())); await settle()
+    expect(listed()).toEqual(['2026-10-02', '2026-10-01'])
+    await click('Day'); await click('Week'); await click('Month')
+    expect(asked()).toEqual(['2026-09', '2026-10'])
+  })
+
+  it('one of the two months failing shows no number, and Try again reads only that one', async () => {
+    today('2026-10-02')
+    let down = true
+    api.getStudentDiary.mockImplementation((id, month) => month === '2026-09' && down ? Promise.reject(new Error('down')) : Promise.resolve(month === '2026-10' ? october() : empty()))
+    await render()
+    await click('Week')
+    expect(host.textContent).toContain('This month needs a connection.')
+    expect(host.textContent).not.toContain('kcal')
+    expect(listed()).toEqual([])
+    expect(asked()).toEqual(['2026-09', '2026-10'])
+    down = false
+    await click('Try again')
+    expect(asked()).toEqual(['2026-09', '2026-09', '2026-10'])
+    expect(listed()).toEqual(['2026-10-02', '2026-10-01'])
+  })
+
+  it('with the first month unread, the link day is unknown, so no earlier one is read', async () => {
+    today('2026-10-02')
+    api.getStudentDiary.mockRejectedValue(new Error('down'))
+    await render()
+    await click('Week')
+    expect(asked()).toEqual(['2026-10'])
+    expect(host.textContent).toContain('This month needs a connection.')
+    expect(find('Previous week').disabled).toBe(true)
+  })
+
+  const goalMenu = { ...MENU, goal: { kcal: 2000, p: 140, water: 2500 } }
+  const adjusted = (goal, meals = { breakfast: entry('Breakfast', [food('Bread', 200)]) }) => ({ plan: { ...plan, goal }, meals })
+  const goals = days => ({ shared: true, tracking: true, from: '2026-09-10', plans: { '2:1:m1': goalMenu }, days })
+
+  it('compares with the prescribed goal and says beside it what the student uses', async () => {
+    api.getStudentDiary.mockResolvedValue(goals({ '2026-10-05': adjusted({ kcal: 1800 }), '2026-10-06': adjusted({ p: 150 }) }))
+    await render()
+    expect(host.textContent).toContain('200 of 2,000 kcal · 10%')
+    expect(host.textContent).toContain('Student uses: 1,800 kcal')   // the report's calories
+    expect(host.textContent).toContain('Student uses: 150 g')        // and its protein
+    // a day says it before being opened, with the fields the student changed only
+    expect(day('2026-10-05').textContent).toContain('200 of 2,000 kcal')
+    expect(day('2026-10-05').textContent).toContain('Student uses: 1,800 kcal')
+    expect(day('2026-10-06').textContent).toContain('Student uses: Protein 150 g')
+    expect(day('2026-10-06').textContent).not.toContain('uses: 1,800')
+    await open('2026-10-05')
+    expect(day('2026-10-05').textContent).toContain('Protein 20/140 g')
+  })
+
+  it('says the water goal the student uses even with no water logged', async () => {
+    api.getStudentDiary.mockResolvedValue(goals({ '2026-10-05': adjusted({ water: 3000 }) }))
+    await render()
+    expect(host.textContent).toContain('Water per day')
+    expect(host.textContent).toContain('Student uses: 3 L')
+    expect(host.textContent).not.toContain('0 of 2.5 L')
+  })
+
+  const UNSHARED = 'The student does not share water or goal changes.'
+  it('says when water and goal changes are not shared, with no water to show', async () => {
+    api.getStudentDiary.mockResolvedValue({ ...goals({ '2026-10-05': adjusted(undefined) }), tracking: false })
+    await render()
+    expect(host.textContent).toContain(UNSHARED)
+    expect(host.textContent).toContain('200 of 2,000 kcal')
+    expect(host.textContent).not.toContain('Water')
+    expect(host.textContent).not.toContain('Student uses')
+  })
+
+  it('says nothing of the sharing when they are shared', async () => {
+    api.getStudentDiary.mockResolvedValue(goals({ '2026-10-05': { ...adjusted(undefined), water: { at: 1, ml: 1500 } } }))
+    await render()
+    expect(host.textContent).not.toContain(UNSHARED)
+    expect(host.textContent).toContain('1.5 of 2.5 L')
+  })
+
+  it('a menu of text with no values has plain kcal, never a goal of 0', async () => {
+    const text = { id: 't', name: 'Loose', meals: [meal('Breakfast', [{ text: 'fruit' }])] }
+    api.getStudentDiary.mockResolvedValue({ ...goals({ '2026-10-05': adjusted(undefined) }), plans: { '2:1:m1': text } })
+    await render()
+    expect(host.textContent).toContain('Calories200 kcal')
+    expect(day('2026-10-05').textContent).toContain('Mon 5 Oct200 kcal')
+    await open('2026-10-05')
+    expect(day('2026-10-05').textContent).toContain('Loose200 kcalProtein 20 g')
+    expect(host.textContent).not.toMatch(/NaN|\/0 g/)
   })
 })

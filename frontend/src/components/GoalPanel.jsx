@@ -1,5 +1,6 @@
 // What is left of the day's goal, the macros against theirs and the water. `view` is dayView's (lib/diary.js).
 // `compact` is the Home card's: only what is left, the macro bars and the water, with nothing to tap.
+import { menuTotals } from '../lib/diet.js'
 import { dateLocale, t } from '../lib/i18n.js'
 import { whole } from './DiaryMealSheet.jsx'
 import { Button } from './ui.jsx'
@@ -14,7 +15,7 @@ function Bar({ label, eaten, goal }) {
 }
 
 export default function GoalPanel({ view, compact, waterRefused, onAdjust, onWater, onEditWater }) {
-  const { eaten, goal, prescribed, adjusted, target, water } = view
+  const { eaten, goal, prescribed, adjusted, menu, water } = view
   const hasKcal = goal.kcal !== undefined
   const left = hasKcal ? Math.round(goal.kcal) - Math.round(eaten.kcal) : 0
 
@@ -47,6 +48,6 @@ export default function GoalPanel({ view, compact, waterRefused, onAdjust, onWat
       </div>
       {waterRefused && <div className="small" role="alert" style={{ marginTop: 4, color: 'var(--red)' }}>{t('Not saved')}</div>}
     </div>
-    {!compact && (eaten.partial || target?.partial) && <div className="small dim" style={{ marginTop: 8 }}>{t('Does not include items without values.')}</div>}
+    {!compact && (eaten.partial || (menu && menuTotals(menu).partial)) && <div className="small dim" style={{ marginTop: 8 }}>{t('Does not include items without values.')}</div>}
   </div>
 }

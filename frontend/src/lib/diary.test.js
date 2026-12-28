@@ -97,16 +97,16 @@ describe('dayView', () => {
     const v = view(TODAY, logged(), null)
     expect(v.canSwitch).toBe(false)
     expect(v.rows.map(r => r.slot)).toEqual(['breakfast', 'lunch'])
-    expect(view('2026-12-20', logged(), null)).toMatchObject({ menu: null, ref: null, rows: [], target: null })
+    expect(view('2026-12-20', logged(), null)).toMatchObject({ menu: null, ref: null, rows: [], prescribed: {} })
   })
 
-  it('without a menu lists the default meals, with no target', () => {
+  it('without a menu lists the default meals, with no prescribed goal', () => {
     const v = view(TODAY, undefined, null, { mealNames: ['Café da manhã', 'Almoço'] })
     expect(v.rows).toEqual([
       { slot: 'cafe da manha', name: 'Café da manhã', time: null, planned: null, entry: null, extra: false },
       { slot: 'almoco', name: 'Almoço', time: null, planned: null, entry: null, extra: false },
     ])
-    expect(v).toMatchObject({ menu: null, menus: [], ref: null, canSwitch: false, target: null })
+    expect(v).toMatchObject({ menu: null, menus: [], ref: null, canSwitch: false, prescribed: {} })
   })
 
   it('a day with nothing but removed meals follows the current plan', () => {
@@ -132,7 +132,7 @@ describe('dayView', () => {
     const month = log(log(emptyMonth(), TODAY, plan1, 'breakfast', eaten([egg])), TODAY, plan1, 'lunch', skip)
     const v = view(TODAY, month, plan1)
     expect(v.eaten.kcal).toBe(100)
-    expect(v.target.kcal).toBe(200)
+    expect(v.prescribed.kcal).toBe(200)
   })
 })
 

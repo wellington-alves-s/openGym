@@ -90,7 +90,7 @@ export const studentDiet = () => api('/api/student/diet')   // → { v, at, note
 export const myDiary = () => api('/api/student/diary')   // → { months, foods }
 export const myDiaryMonth = month => api(`/api/student/diary/${seg(month)}`)   // → { days, plans }
 export const putDiary = changes => send('PUT', '/api/student/diary', { changes })   // → { results }, one per change
-export const getStudentDiary = (id, month) => api(`/api/trainer/students/${seg(id)}/diary/${seg(month)}`)   // → { shared, from, days, plans }
+export const getStudentDiary = (id, month) => api(`/api/trainer/students/${seg(id)}/diary/${seg(month)}`)   // → { shared, tracking, from, days, plans }
 
 // The owner's side.
 export const listTrainers = async () => (await api('/api/admin/trainers')).trainers || []

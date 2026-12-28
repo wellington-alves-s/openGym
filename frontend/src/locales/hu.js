@@ -3531,4 +3531,6 @@ export default {
   'Calories per day': 'Calories per day',
   'Calories per meal': 'Calories per meal',
   'What weighs most': 'What weighs most',
+  'Student uses: {0}': 'Student uses: {0}',
+  'The student does not share water or goal changes.': 'The student does not share water or goal changes.',
 }

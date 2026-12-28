@@ -5,7 +5,7 @@
 // api/diary.js checks every change built here. Keys come from data: only Object.hasOwn reads them.
 // No React and no i18n; `today` is always a parameter.
 
-import { GOAL_LIMITS, itemTotals, mealTotals, menuTotals } from './diet.js'
+import { GOAL_LIMITS, itemTotals, mealTotals } from './diet.js'
 import { csvField } from './export-csv.js'
 import { GOAL_KEYS, GENERAL, adjustmentOf, goalBase, leftBehind, prescribedGoal, sameGoal } from './goals.js'
 
@@ -111,7 +111,6 @@ export function dayView({ date, today, month, planRec, lastMenu, mealNames, goal
     canSwitch,
     rows,
     eaten: mealTotals({ items: rows.flatMap(r => (r.entry && !r.entry.skipped ? r.entry.items : [])) }),
-    target: menu ? menuTotals(menu) : null,
     water: day?.water?.ml ?? 0,
     prescribed,
     adjusted,
