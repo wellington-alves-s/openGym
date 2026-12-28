@@ -237,6 +237,13 @@ describe('the goal of a menu', () => {
     expect(get('Water goal (ml)').placeholder).toBe('')
   })
 
+  it('comes before the sum that stays in view over the meals', async () => {
+    await mount()
+    const sum = host.querySelector('[data-day-total]')
+    expect(get('Water goal (ml)').compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(sum.compareDocumentPosition(get('Meal name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('takes a macro as % of the calories, kept in grams, and only when there are calories', async () => {
     await mount(empty())
     expect(get('%').disabled).toBe(true)

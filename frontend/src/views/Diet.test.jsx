@@ -61,6 +61,13 @@ describe('DietView', () => {
     expect(text.split(PARTIAL)).toHaveLength(3)
   })
 
+  it('names the sum of the items beside a goal', async () => {
+    const p = plan()
+    p.menus[0].goal = { kcal: 1850 }
+    await render(<DietView plan={p} />)
+    expect(host.textContent).toContain('Goal: 1,850 kcalPlan: ')
+  })
+
   it('gives a free text the whole row, there being no amount beside it', async () => {
     await render(<DietView plan={plan()} />)
     const line = [...host.querySelectorAll('.row')].find(r => r.textContent === 'Black coffee')

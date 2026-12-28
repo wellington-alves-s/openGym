@@ -50,7 +50,8 @@ function menuHTML(menu) {
   const tot = menuTotals(menu)
   const noSum = goalOnly(menu)
   const goal = hasGoal(menu) ? `<div class="diet-day">${esc(t('Goal: {0}', goalLine(menu.goal)))}</div>` : ''
-  const sum = noSum ? '' : `<div class="diet-day">${esc(dayLine(tot))}</div>${partial(tot)}`
+  // beside a goal the sum is named, or it reads as part of it
+  const sum = noSum ? '' : `${goal ? `<div class="small muted">${esc(t('Plan: {0}', dayLine(tot)))}</div>` : `<div class="diet-day">${esc(dayLine(tot))}</div>`}${partial(tot)}`
   const heading = `<h2 class="sec-h">${esc(menu.name)}</h2>${goal}${sum}`
   return menu.meals.length ? menu.meals.map((meal, i) => mealHTML(meal, i ? '' : heading, noSum)).join('') : `<div class="keep">${heading}</div>`
 }

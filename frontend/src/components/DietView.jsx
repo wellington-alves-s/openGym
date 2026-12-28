@@ -55,7 +55,7 @@ export default function DietView({ plan, publishedAt }) {
     </div>
     <div className="card">
       {hasGoal(menu) && <div><strong>{t('Goal: {0}', goalLine(menu.goal))}</strong></div>}
-      {!noSum && <strong>{dayLine(total)}</strong>}
+      {!noSum && (hasGoal(menu) ? <div className="small dim">{t('Plan: {0}', dayLine(total))}</div> : <strong>{dayLine(total)}</strong>)}
       <Partial totals={total} />
     </div>
     {menu.meals.map(meal => {

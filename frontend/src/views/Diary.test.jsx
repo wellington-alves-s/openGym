@@ -610,6 +610,20 @@ describe('the day panel', () => {
     expect(host.textContent).not.toContain('adjusted by you')
   })
 
+  it('says which field was adjusted, on Home too', async () => {
+    await show()
+    await tap('Adjust goal')
+    await type('Protein goal (g)', '150')
+    await type('Water goal (ml)', '3000')
+    await tap('Save', sheet())
+    const marked = () => [...host.querySelectorAll('.small')].filter(el => /adjusted by you/.test(el.textContent) && !el.querySelector('.small')).map(el => el.textContent)
+    expect(host.textContent).toContain('0 of 2,000 kcalAdjust goalProtein · adjusted by you0 of 150 g')
+    expect(water().textContent).toContain('Water · adjusted by you 0 of 3 L')
+    expect(marked()).toHaveLength(2)
+    await render(<Home />)
+    expect(marked()).toHaveLength(2)
+  })
+
   it('an adjustment of another menu comes with it', async () => {
     const goal = { kcal: 900 }
     myDiary.mockImplementation(async () => bank({ b: { at: AT + 5, name: 'Rest day', goal, base: { kcal: 150, p: 30, c: 60, f: 15 } } }))

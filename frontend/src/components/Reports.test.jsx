@@ -221,6 +221,15 @@ describe('Reports', () => {
     expect(text()).not.toContain('Water')
   })
 
+  it('a month numbers every fifth day under its bars, a week each one', async () => {
+    const bars = Array.from({ length: 31 }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, '0')}`, kcal: 100 }))
+    const numbers = () => host.querySelector('svg[role="img"]').nextElementSibling.textContent
+    await show({ bars })
+    expect(numbers()).toBe('161116212631')
+    await show({ bars: bars.slice(0, 7) })
+    expect(numbers()).toBe('1234567')
+  })
+
   it('draws no chart when no day has kcal nor a goal', async () => {
     await show({ bars: [{ date: '2026-12-15', kcal: 0 }, { date: '2026-12-16', kcal: null }] })
     expect(text()).not.toContain('Calories per day')

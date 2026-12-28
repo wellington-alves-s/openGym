@@ -174,14 +174,14 @@ export default function DietEditor({ plan, onChange }) {
           onRemove={plan.menus.length > 1 ? removeMenu : null} />
       </div>
     </div>
+    <div className="card">
+      <strong>{t('Goal')}</strong>
+      <GoalFields key={menu.id} style={inCard} value={menu.goal} suggest={prescribedGoal({ ...menu, goal: undefined })} onChange={setGoal} />
+    </div>
     {/* stays in view while the meals scroll */}
     <div className="card" data-day-total="" style={{ position: 'sticky', top: 'var(--sat, 0px)', zIndex: 3 }}>
       <strong className="small">{dayLine(day)}</strong>
       {day.partial && <div className="small dim">{t('Does not include items without values.')}</div>}
-    </div>
-    <div className="card">
-      <strong>{t('Goal')}</strong>
-      <GoalFields key={menu.id} style={inCard} value={menu.goal} suggest={prescribedGoal({ ...menu, goal: undefined })} onChange={setGoal} />
     </div>
     {menu.meals.map((meal, i) => {
       const tot = mealTotals(meal)

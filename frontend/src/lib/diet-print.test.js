@@ -54,7 +54,8 @@ describe('dietPrintHTML', () => {
     both.menus[0].goal = { p: 150 }
     const full = dietPrintHTML({ ...rec, plan: both })
     expect(full).toContain('Goal: Protein 150 g')
-    expect(full).toContain('100 kcal · Protein 10 g')
+    expect(full).toContain('Plan: 100 kcal · Protein 10 g')
+    expect(full).not.toContain('Plan: 500 kcal')   // the menu with no goal
   })
 
   it('escapes whatever people typed', () => {
