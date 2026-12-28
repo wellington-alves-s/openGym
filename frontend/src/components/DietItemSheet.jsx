@@ -52,16 +52,22 @@ export function DraftInput({ value, parse, onValid, error, label, note, ...rest 
 }
 
 // What a typed number was understood as ("1.500" is 1.5), shown when the two read differently.
-export function Understood({ text, unit = '' }) {
-  const n = parseDecimal(text)
+export function Understood({ text, unit = '', read = parseDecimal }) {
+  const n = read(text)
   return Number.isFinite(n) && String(n) !== text.trim() ? <div className="small dim" style={{ marginTop: 4 }}>{`= ${n} ${unit}`.trim()}</div> : null
 }
 
-export const NumberInput = ({ value, label, parse, unit, ...rest }) => <label style={{ display: 'block', marginTop: 10 }}>
-  <span className="small dim">{label}</span>
-  <DraftInput {...rest} label={label} parse={parse} value={value === undefined ? '' : String(Number(value.toPrecision(12)))}   // 3 × 4.2 g is 12.6
-    inputMode="decimal" onFocus={e => e.target.select()} note={text => <Understood text={text} unit={unit} />} />
-</label>
+// `read` turns the text into a number (parseGrouped where thousands are typed); `parse` gets it to check with.
+export function NumberInput({ value, label, parse, unit, read = parseDecimal, ...rest }) {
+  const shown = value === undefined ? '' : String(Number(value.toPrecision(12)))   // 3 × 4.2 g is 12.6
+  // the field's own text has a decimal point, never thousands
+  const readText = text => (text === shown ? parseDecimal(text) : read(text))
+  return <label style={{ display: 'block', marginTop: 10 }}>
+    <span className="small dim">{label}</span>
+    <DraftInput {...rest} label={label} parse={text => parse(text, readText)} value={shown}
+      inputMode="decimal" onFocus={e => e.target.select()} note={text => <Understood text={text} unit={unit} read={readText} />} />
+  </label>
+}
 
 /* ---------- the food bank ---------- */
 const account = () => useStore.getState().user?.id

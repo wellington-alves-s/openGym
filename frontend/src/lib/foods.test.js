@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { TACO } from './taco-data.js'
-import { FOODS_LIMITS, parseDecimal, per100FromLabel, searchFoods, withFood, withoutFood, withMeasures } from './foods.js'
+import { FOODS_LIMITS, parseDecimal, parseGrouped, per100FromLabel, searchFoods, withFood, withoutFood, withMeasures } from './foods.js'
 
 const byId = id => TACO.find(f => f.id === id)
 const per100 = { kcal: 100, p: 1, c: 2, f: 3, fib: 0 }
@@ -47,6 +47,15 @@ describe('searchFoods', () => {
     expect(searchFoods('arroz', own, TACO)[0].id).toBe('own:1')
     expect(searchFoods('', own, TACO)).toHaveLength(50)
     expect(searchFoods('arroz', own, TACO, 2)).toHaveLength(2)
+  })
+})
+
+describe('parseGrouped', () => {
+  it('reads groups of three as thousands, and anything else as parseDecimal does', () => {
+    for (const [text, n] of [['2.000', 2000], ['1,500', 1500], [' 25.000 ', 25000], ['1.234.567', 1234567], ['2000', 2000], ['12,5', 12.5], ['1.50', 1.5], ['1.2345', 1.2345], ['1234.567', 1234.567]]) {
+      expect(parseGrouped(text)).toBe(n)
+    }
+    for (const bad of ['', 'x', '1.500,', '1.2.3']) expect(parseGrouped(bad)).toBeNaN()
   })
 })
 

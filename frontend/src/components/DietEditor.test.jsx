@@ -203,6 +203,33 @@ describe('the goal of a menu', () => {
     expect('goal' in plan.menus[0]).toBe(false)
   })
 
+  it('reads a point between groups of three as thousands, but not in %, and shows what it understood', async () => {
+    await mount(empty())
+    const kcal = get('Calorie goal (kcal)')
+    type(kcal, '2.000')
+    expect(goal()).toEqual({ kcal: 2000 })
+    expect(host.textContent).toContain('= 2000 kcal')
+    type(kcal, '25.000')
+    expect(kcal.getAttribute('aria-invalid')).toBe('true')
+    type(kcal, '2.000')
+    blur(kcal)
+    type(get('Protein goal (g)'), '1,500')
+    expect(goal().p).toBe(1500)
+    expect(host.textContent).toContain('= 1500 g')
+    type(get('Water goal (ml)'), '2.500')
+    expect(goal().water).toBe(2500)
+    await click('%')
+    type(get('Protein goal (%)'), '30.000')
+    expect(goal().p).toBe(150)
+    expect(host.textContent).toContain('= 30 %')
+  })
+
+  it('gives back a stored goal with three decimals as it was, not as thousands', async () => {
+    await mount(planOf({ ...menu('m1', 'A'), goal: { p: 82.375 } }))
+    type(get('Protein goal (g)'), 'x')
+    expect(goal()).toEqual({ p: 82.375 })
+  })
+
   it('suggests the rounded sums of the menu, and nothing for water', async () => {
     await mount(planOf(menu('m1', 'A', [meal('a', 'Lunch', [food('Bread', { amount: 125 })])])))
     expect(get('Protein goal (g)').placeholder).toBe('13')

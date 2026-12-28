@@ -737,6 +737,24 @@ describe('the day panel', () => {
     expect(sheet()).toBeUndefined()
   })
 
+  it('reads a point between groups of three as thousands in the goal and the water, over the limit too', async () => {
+    await show()
+    await adjust('1.800')
+    expect(state().queue['g|a'].goal).toEqual({ kcal: 1800 })
+    await tap('Adjust goal')
+    await type('Calorie goal (kcal)', '25.000')
+    await tap('Save', sheet())
+    expect(sheet().querySelector('[aria-invalid="true"]')).toBeTruthy()
+    await type('Calorie goal (kcal)', '2.100')
+    expect(sheet().textContent).toContain('= 2100 kcal')
+    await act(async () => useUI.setState({ sheets: [] }))
+    await tap('Edit water')
+    await type('Water (ml)', '1.500')
+    expect(sheet().textContent).toContain('= 1500 ml')
+    await tap('Save', sheet())
+    expect(state().queue[`w|${TODAY}`].ml).toBe(1500)
+  })
+
   it('keeps the water sheet open, writing nothing, while the total is invalid', async () => {
     await show()
     await tap('+200')

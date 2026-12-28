@@ -15,6 +15,13 @@ export function parseDecimal(str) {
   return Number.isFinite(n) ? n : NaN
 }
 
+/** As parseDecimal, but a point or comma before groups of three is thousands ("2.000" is 2000): for what is
+ *  counted in thousands and never to three decimals, such as kcal and ml. */
+export function parseGrouped(str) {
+  const s = String(str ?? '').trim()
+  return parseDecimal(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s)
+}
+
 /** Label values for one portion, converted to 100 g or ml; null when they cannot be. */
 export function per100FromLabel({ portion, kcal, p, c, f, fib }) {
   const size = parseDecimal(portion)

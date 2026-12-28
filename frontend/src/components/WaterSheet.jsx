@@ -1,13 +1,13 @@
 // The day's total of water, typed. An empty field is none.
 import { useState } from 'react'
 import { GOAL_LIMITS } from '../lib/diet.js'
-import { parseDecimal } from '../lib/foods.js'
+import { parseGrouped } from '../lib/foods.js'
 import { t } from '../lib/i18n.js'
 import { NumberInput, unitLabel, useCloseOnAccountChange, useKeyboardLift } from './DietItemSheet.jsx'
 import { Button } from './ui.jsx'
 
-const parse = text => {
-  const n = text.trim() ? parseDecimal(text) : 0
+const parse = (text, read) => {
+  const n = text.trim() ? read(text) : 0
   return n >= 0 && n <= GOAL_LIMITS.water ? n : undefined
 }
 
@@ -24,7 +24,7 @@ export default function WaterSheet({ ml, onSave, close }) {
   }
   return <div {...lift}>
     <h3>{t('Water')}</h3>
-    <NumberInput label={unitLabel(t('Water'), 'ml')} unit="ml" value={value} parse={parse}
+    <NumberInput label={unitLabel(t('Water'), 'ml')} unit="ml" read={parseGrouped} value={value} parse={parse}
       error={t('Enter a number, or leave it empty.')} onValid={setValue} />
     <div style={{ height: 14 }} />
     {/* preventDefault: the tap must not blur that field, which would hide its error first */}
