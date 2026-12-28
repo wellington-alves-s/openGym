@@ -199,6 +199,23 @@ describe('goals and water of a day', () => {
     expect(view(TODAY, logged, plan1, { goals: newer })).toMatchObject({ adjusted: { kcal: 1800 }, dropped: false })
   })
 
+  it('a device with an older plan never writes it over a day of a newer one', () => {
+    const plan2 = rec(2, 9, goalMenu('a', 'Training', 2200, lunch), plan1.plan.menus[1])
+    const adjusted = adjust({ kcal: 1800 }, {}, plan2)
+    const month = apply(emptyMonth(), eat(emptyMonth(), TODAY, plan2, adjusted))
+    // not read, made on the newer plan, and one from before it that this device would call current or dropped
+    for (const goals of [undefined, {}, adjusted, mine, { a: { ...mine.a, at: 3, base: { kcal: 1 } } }]) {
+      expect(view(TODAY, month, plan1, { goals })).toMatchObject({
+        ref: '2:9:a', canSwitch: false, menus: [{ id: 'a' }], prescribed: { kcal: 2200 }, adjusted: { kcal: 1800 }, dropped: false })
+      const ate = eat(month, TODAY, plan1, goals), drank = drink(month, TODAY, plan1, goals, 200)
+      expect(ate.map(c => c.kind)).toEqual(['meal'])
+      expect(drank.map(c => c.kind)).toEqual(['water'])
+      for (const changes of [ate, drank]) expect(dayOf(apply(month, changes), TODAY).plan).toEqual(dayOf(month, TODAY).plan)
+      expect(refresh(month, TODAY, plan1, goals)).toEqual([])
+    }
+    expect(view(TODAY, month, plan2, { goals: adjusted }).canSwitch).toBe(true)
+  })
+
   it('a new prescription drops the adjustment, today only', () => {
     expect(view(TODAY, logged, newGoal, { goals: mine })).toMatchObject({ adjusted: null, dropped: true, goal: { kcal: 2200 } })
     expect(view(YESTERDAY, logged, newGoal, { goals: mine })).toMatchObject({ adjusted: { kcal: 1800 }, dropped: false })

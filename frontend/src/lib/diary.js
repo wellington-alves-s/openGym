@@ -76,13 +76,16 @@ function keptGoal(day, copy, ref, menu, menus) {
   return copy && adjustmentOf({ [copy.id]: { at: day.plan.at, name: copy.name, goal, base: goalBase(copy) } }, menu, menus).goal
 }
 
-/** One day as the screen shows it. A past day with a record keeps its own copy of the menu and the goal. */
+/** One day as the screen shows it. A past day with a record keeps its own copy of the
+ *  menu and the goal, and so does any day written with a newer plan than this device has. */
 export function dayView({ date, today, month, planRec, lastMenu, mealNames, goals }) {
   const day = own(month?.days, date)
   const dayRef = day?.plan?.ref ?? null
   const copy = menuOf(month, day)
   const current = planRec?.plan.menus
-  const live = date >= today || !hasRecord(day)
+  // written with a plan published after the one here (a ref is version:publishedAt:menuId): the day knows better
+  const ahead = !!copy && +dayRef.split(':')[1] > planRec?.at
+  const live = !ahead && (date >= today || !hasRecord(day))
   let menu = null, ref = null
   if (current && live) {
     // the very menu of the day first: two of them may share a name
