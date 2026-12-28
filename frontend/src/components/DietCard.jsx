@@ -1,5 +1,5 @@
 // The Meal plan card on a student's page, beside the Training one: the published version, whether the
-// draft has changes since, and the way into the editor, where everything else is done.
+// draft has changes since, the way into the editor, where everything else is done, and into the food diary.
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { studentDietDrafts } from '../lib/diet-draft.js'
@@ -34,6 +34,9 @@ export default function DietCard({ student, paused }) {
     <div className="small muted" style={{ marginTop: 4 }}>{current ? t('Version {0}, published {1}', current.v, dateOf(current.at)) : t('Nothing published yet')}</div>
     {diet.draft.updated > (current?.at || 0) && <div className="small" style={{ marginTop: 4 }}>{t('Draft has changes')}</div>}
     {paused && <div className="small" style={{ marginTop: 4, color: 'var(--red)' }}>{t('New training and meal plans are paused for this student.')}</div>}
-    <div style={{ marginTop: 12 }}><Button size="sm" variant="primary" onClick={() => nav('/students/' + sid + '/diet')}>{t('Edit meal plan')}</Button></div>
+    <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
+      <Button size="sm" variant="primary" onClick={() => nav('/students/' + sid + '/diet')}>{t('Edit meal plan')}</Button>
+      <Button size="sm" onClick={() => nav('/students/' + sid + '/diary')}>{t('Food diary')}</Button>
+    </div>
   </div>
 }

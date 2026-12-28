@@ -88,7 +88,7 @@ describe('the Meal plan card', () => {
     expect(host.textContent).toMatch(/Version 2, published .*2026/)
     expect(host.textContent).toContain('Draft has changes')
     expect(host.textContent).not.toContain('are paused')
-    expect([...host.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Edit meal plan'])
+    expect([...host.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Edit meal plan', 'Food diary'])
     await click('Edit meal plan')   // the same route, so the card is drawn again
     expect(api.publishDiet).not.toHaveBeenCalled()
   })

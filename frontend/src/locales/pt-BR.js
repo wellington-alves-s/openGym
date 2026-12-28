@@ -2496,6 +2496,12 @@ export const PT_BR_OVERRIDES = {
   'It leaves your food bank. Meals already logged keep their copy.': 'Sai do seu banco de alimentos. As refeições já registradas mantêm a cópia.',
   'Carbohydrate (g)': 'Carboidrato (g)',
   'Could not export the diary. Check your connection and try again.': 'Não foi possível exportar o diário. Verifique sua conexão e tente de novo.',
+  'The student does not share the diet.': 'O aluno não compartilha a dieta.',
+  'Recorded {0} of {1} days': 'Dias com registro: {0} de {1}',
+  'Skipped: {0}': 'Puladas: {0}',
+  'Not recorded: {0}': 'Sem registro: {0}',
+  'Extra meals: {0}': 'Refeições extras: {0}',
+  'Not recorded': 'Sem registro',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

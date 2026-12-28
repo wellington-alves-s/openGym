@@ -3542,4 +3542,13 @@ export default {
   'extra': 'extra',
   'Export diary (CSV)': 'Export diary (CSV)',
   'Could not export the diary. Check your connection and try again.': 'Could not export the diary. Check your connection and try again.',
+  'The student does not share the diet.': 'The student does not share the diet.',
+  'Recorded {0} of {1} days': 'Recorded {0} of {1} days',
+  'Plan meals done: {0} of {1} ({2}%)': 'Plan meals done: {0} of {1} ({2}%)',
+  'As planned: {0}': 'As planned: {0}',
+  'With changes: {0}': 'With changes: {0}',
+  'Skipped: {0}': 'Skipped: {0}',
+  'Not recorded: {0}': 'Not recorded: {0}',
+  'Extra meals: {0}': 'Extra meals: {0}',
+  'Not recorded': 'Not recorded',
 }
