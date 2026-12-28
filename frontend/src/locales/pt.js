@@ -3505,4 +3505,6 @@ export default {
   'Not recorded: {0}': 'Sem registo: {0}',
   'Extra meals: {0}': 'Refeições extra: {0}',
   'Not recorded': 'Sem registo',
+  'Water': 'Água',
+  'Student\'s goal': 'Meta do aluno',
 }

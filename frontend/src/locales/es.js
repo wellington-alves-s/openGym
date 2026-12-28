@@ -3505,4 +3505,6 @@ export default {
   'Not recorded: {0}': 'Not recorded: {0}',
   'Extra meals: {0}': 'Extra meals: {0}',
   'Not recorded': 'Not recorded',
+  'Water': 'Water',
+  'Student\'s goal': 'Student\'s goal',
 }

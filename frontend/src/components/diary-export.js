@@ -13,6 +13,7 @@ export async function exportDiary(uid) {
       headers: [t('Date'), t('Meal'), t('Status'), t('Food'), t('Amount'), t('Unit'), 'kcal',
         t('Protein (g)'), t('Carbohydrate (g)'), t('Fat (g)'), t('Fibre (g)'), t('Note')],
       asPlanned: t('as planned'), changed: t('with changes'), extra: t('extra'), skipped: t('Skipped'),
+      water: t('Water'), goal: t("Student's goal"),
     })
     // the BOM is for Excel, which would otherwise garble the accents
     await saveFile(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), `opengym-diary-${todayISO()}.csv`)

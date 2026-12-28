@@ -1,14 +1,18 @@
 // The student's food diary: the day on screen, the changes it makes and the numbers read back from it.
-//   month { days: { 'YYYY-MM-DD': { plan?: { at, ref }, meals: { [slot]: entry } } }, plans: { [ref]: menu } }
+//   month { days: { 'YYYY-MM-DD': { plan?: { at, ref, goal? }, water?: { at, ml }, meals: { [slot]: entry } } }, plans: { [ref]: menu } }
+//   goals { [menuId or '*']: { at, gone: true } | { at, name, goal, base } }, undefined while not read
 //   months { 'YYYY-MM': month }     planRec is the diet cache, { v, at, note, plan }, or null
 // api/diary.js checks every change built here. Keys come from data: only Object.hasOwn reads them.
 // No React and no i18n; `today` is always a parameter.
 
-import { itemTotals, mealTotals, menuTotals } from './diet.js'
+import { GOAL_LIMITS, itemTotals, mealTotals, menuTotals } from './diet.js'
 import { csvField } from './export-csv.js'
+import { GOAL_KEYS, GENERAL, adjustmentOf, goalBase, leftBehind, prescribedGoal, sameGoal } from './goals.js'
 
 const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : undefined)
 const liveMeals = day => Object.values(day?.meals ?? {}).filter(e => !e.gone)
+// What keeps the menu and the goal of a day. Only a meal makes it a recorded one.
+const hasRecord = day => liveMeals(day).length > 0 || day?.water?.ml > 0
 const menuOf = (month, day) => own(month?.plans, day?.plan?.ref) ?? null
 
 /** Stamp of a new edit: after what is known, even on a clock that lags. */
@@ -47,8 +51,9 @@ const sameItem = (a, b) => SAME.every(k => a[k] === b[k])
 export const asPlanned = (items, meal) => !!meal && items.length === meal.items.length
   && items.every((item, i) => [meal.items[i], ...(meal.items[i].subs || [])].some(option => sameItem(item, option)))
 
-// The menu's meals (without one, the default names), then what was logged outside them.
-function rowsOf(menu, meals = {}, mealNames = []) {
+// The menu's meals (without any, the default names), then what was logged outside them.
+function rowsOf(dayMenu, meals = {}, mealNames = []) {
+  const menu = dayMenu?.meals.length ? dayMenu : null
   const slots = menuSlots(menu || { meals: mealNames.map(name => ({ name, time: null, items: [] })) })
   const rows = slots.map(({ slot, meal }) => {
     const found = own(meals, slot)
@@ -58,21 +63,31 @@ function rowsOf(menu, meals = {}, mealNames = []) {
   })
   const used = new Set(slots.map(s => s.slot))
   for (const [slot, entry] of Object.entries(meals)) {
-    if (!entry.gone && !used.has(slot)) rows.push({ slot, name: entry.name, time: entry.time, planned: null, entry, extra: true })
+    if (!entry.gone && !used.has(slot)) rows.push({ slot, name: entry.name, time: entry.time, planned: null, entry, extra: !!menu })
   }
   return rows
 }
 
-/** One day as the screen shows it. A past day with a record keeps its own copy of the menu. */
-export function dayView({ date, today, month, planRec, lastMenu, mealNames }) {
+// The adjustment the day keeps, for a device that does not know the current one: good for the very menu
+// it was written with, and for that menu published again with the same numbers.
+function keptGoal(day, copy, ref, menu, menus) {
+  const goal = day?.plan?.goal
+  if (!goal || ref === day.plan.ref) return goal ?? null
+  return copy && adjustmentOf({ [copy.id]: { at: day.plan.at, name: copy.name, goal, base: goalBase(copy) } }, menu, menus).goal
+}
+
+/** One day as the screen shows it. A past day with a record keeps its own copy of the menu and the goal. */
+export function dayView({ date, today, month, planRec, lastMenu, mealNames, goals }) {
   const day = own(month?.days, date)
   const dayRef = day?.plan?.ref ?? null
   const copy = menuOf(month, day)
   const current = planRec?.plan.menus
+  const live = date >= today || !hasRecord(day)
   let menu = null, ref = null
-  if (current && (date >= today || !liveMeals(day).length)) {
+  if (current && live) {
     // the very menu of the day first: two of them may share a name
     menu = current.find(m => planRef(planRec, m.id) === dayRef)
+      || current.find(m => m.id === copy?.id)
       || current.find(m => m.name === copy?.name)
       || current.find(m => m.name === lastMenu)
       || current[0]
@@ -83,6 +98,9 @@ export function dayView({ date, today, month, planRec, lastMenu, mealNames }) {
   }
   const canSwitch = !!ref && !!planRec && ref.startsWith(planRef(planRec, ''))
   const rows = rowsOf(menu, day?.meals, mealNames)
+  const adjustment = adjustmentOf(live ? goals : undefined, menu, current, planRec?.at)
+  const adjusted = adjustment.known ? adjustment.goal : keptGoal(day, copy, ref, menu, current)
+  const prescribed = prescribedGoal(menu)
   return {
     menu,
     menus: canSwitch ? current : menu ? [menu] : [],
@@ -91,29 +109,66 @@ export function dayView({ date, today, month, planRec, lastMenu, mealNames }) {
     rows,
     eaten: mealTotals({ items: rows.flatMap(r => (r.entry && !r.entry.skipped ? r.entry.items : [])) }),
     target: menu ? menuTotals(menu) : null,
+    water: day?.water?.ml ?? 0,
+    prescribed,
+    adjusted,
+    goal: { ...prescribed, ...adjusted },
+    dropped: adjustment.dropped,
+    adjustId: adjustment.id,
   }
 }
 
-const dayChange = (date, day, ref, menu, now) => ({ kind: 'day', date, at: nextAt(day?.plan?.at, now), ref, menu: snapshotMenu(menu) })
+const dayChange = (date, day, { ref, menu, adjusted }, now) => ({
+  kind: 'day', date, at: nextAt(day?.plan?.at, now), ref, ...(ref !== null && { menu: snapshotMenu(menu) }), ...(adjusted && { goal: adjusted }),
+})
+// The day's menu and goal as on screen, when its copy has others.
+const dayChanges = (date, day, view, now) =>
+  ((view.ref !== null && view.ref !== day?.plan?.ref) || !sameGoal(view.adjusted ?? {}, day?.plan?.goal ?? {}) ? [dayChange(date, day, view, now)] : [])
 // the known `at` includes a removed meal's, which no row carries
 const mealChange = (date, slot, day, entry, now) => ({ kind: 'meal', date, slot, at: nextAt(own(day?.meals, slot)?.at, now), entry })
 const entryOf = ({ name, time, skipped, asPlanned: planned, items, note }) => ({ name, time: time ?? null, skipped, asPlanned: planned, items: plannedItems({ items }), note })
 
-/** The changes that log a row, or remove it (`fields: null`), the day's menu first when it is new. */
+/** The changes that log a row, or remove it (`fields: null`), the day's menu and goal first when they are new. */
 export function logMeal({ date, view, day, row, fields, now }) {
-  const changes = []
-  if (view.ref && view.ref !== day?.plan?.ref) changes.push(dayChange(date, day, view.ref, view.menu, now))
   const entry = fields ? entryOf({ ...fields, name: row.name, time: row.time }) : { gone: true }
-  changes.push(mealChange(date, row.slot, day, entry, now))
-  return changes
+  return [...dayChanges(date, day, view, now), mealChange(date, row.slot, day, entry, now)]
 }
 
-/** What was logged stays; it takes the meal of the same name, and `asPlanned` is judged again. */
-export function switchMenu({ date, view, day, menu, planRec, now }) {
+/** The day's total of water, in ml. */
+export const logWater = ({ date, view, day, ml, now }) => [
+  ...dayChanges(date, day, view, now),
+  { kind: 'water', date, at: nextAt(day?.water?.at, now), ml: Math.min(Math.max(Math.round(ml), 0), GOAL_LIMITS.water) },
+]
+
+/** After the adjustment changed: the copy a day with a record keeps follows it. */
+export const dayRefresh = ({ date, view, day, now }) => (hasRecord(day) ? dayChanges(date, day, view, now) : [])
+
+/**
+ * The adjusted goal of a menu (null: of no plan) from the fields typed; only what differs from the
+ * prescribed is kept. With no difference it is removed, and the mark is written even with nothing to
+ * remove: it is what tells every device that there is no adjustment. Removals go first, to make room.
+ */
+export function adjustChanges({ menu, menus, publishedAt, goals, values, now }) {
+  const id = menu?.id ?? GENERAL
+  const prescribed = prescribedGoal(menu)
+  const goal = Object.fromEntries(GOAL_KEYS.filter(k => Number.isFinite(values[k]) && Math.round(values[k]) !== Math.round(prescribed[k]))
+    .map(k => [k, Math.min(Math.max(values[k], 0), GOAL_LIMITS[k])]))
+  const others = leftBehind(goals, menu, menus)
+  // one stamp for all, past every one known and the plan it was made on, which would else seem to drop it
+  const at = nextAt(Math.max(publishedAt ?? 0, own(goals, id)?.at ?? 0, ...others.map(([, e]) => e.at)), now)
+  return [
+    ...others.map(([other]) => ({ kind: 'goal', id: other, at, goal: null })),
+    Object.keys(goal).length ? { kind: 'goal', id, at, name: menu?.name.trim() ?? '', goal, base: goalBase(menu) } : { kind: 'goal', id, at, goal: null },
+  ]
+}
+
+/** `goals` as in dayView. What was logged stays; it takes the meal of the same name, and `asPlanned` is judged again. */
+export function switchMenu({ date, view, day, menu, planRec, goals, now }) {
   const ref = planRef(planRec, menu.id)
-  if (ref === view.ref) return []
+  if (ref === view.ref) return dayRefresh({ date, view, day, now })
   const meals = new Map(menuSlots(menu).map(s => [s.slot, s.meal]))
-  const changes = [dayChange(date, day, ref, menu, now)]
+  const adjusted = adjustmentOf(goals, menu, planRec.plan.menus, planRec.at).goal
+  const changes = [dayChange(date, day, { ref, menu, adjusted }, now)]
   for (const { slot, entry } of view.rows) {
     if (!entry) continue
     const meal = meals.get(slot)
@@ -141,7 +196,7 @@ export function monthSummary(month, monthKey, { today, from }) {
     if (date < start || date > end || !liveMeals(day).length) continue
     sum.recorded++
     const menu = menuOf(month, day)
-    if (date >= today || !menu) continue
+    if (date >= today || !menu?.meals.length) continue
     for (const { planned, entry, extra } of rowsOf(menu, day.meals)) {
       if (extra) sum.extra++
       if (!planned) continue
@@ -179,19 +234,23 @@ function itemCells(item) {
 }
 
 /**
- * One row per item (a skipped meal has one), the note on the meal's first. A day with no menu has no
- * situation but skipped: nothing is inside or outside a plan there. `labels` = { headers (12),
- * asPlanned, changed, extra, skipped }. No BOM: whoever saves the file adds it.
+ * One row per item (a skipped meal has one), the note on the meal's first; then the day's water and the
+ * goal the student set, if any. A day with no menu, or one without meals, has no situation but skipped:
+ * nothing is inside or outside a plan there. `labels` = { headers (12), asPlanned, changed, extra,
+ * skipped, water, goal }. No BOM: whoever saves the file adds it.
  */
 export function diaryCsv(months, labels) {
   const rows = [labels.headers]
   for (const { date, day, menu } of daysOf(months)) {
     for (const { name, entry, extra } of rowsOf(menu, day.meals)) {
       if (!entry) continue
-      const status = entry.skipped ? labels.skipped : !menu ? '' : labels[extra ? 'extra' : entry.asPlanned ? 'asPlanned' : 'changed']
+      const status = entry.skipped ? labels.skipped : !menu?.meals.length ? '' : labels[extra ? 'extra' : entry.asPlanned ? 'asPlanned' : 'changed']
       const items = entry.items.length ? entry.items : [null]
       items.forEach((item, i) => rows.push([date, name, status, ...itemCells(item), i ? '' : entry.note]))
     }
+    const ml = day.water?.ml, goal = day.plan?.goal
+    if (ml > 0) rows.push([date, labels.water, '', '', ml, 'ml', '', '', '', '', '', ''])
+    if (goal) rows.push([date, labels.goal, '', '', num(goal.water), goal.water === undefined ? '' : 'ml', ...['kcal', 'p', 'c', 'f'].map(k => num(goal[k])), '', ''])
   }
   return rows.map(cells => cells.map(csvField).join(',')).join('\r\n') + '\r\n'
 }

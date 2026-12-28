@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
-  asPlanned, dayView, diaryCsv, lastMenuName, logMeal, menuSlots, monthSummary, nextAt, planRef,
+  adjustChanges, asPlanned, dayRefresh, dayView, diaryCsv, lastMenuName, logMeal, logWater, menuSlots, monthSummary, nextAt, planRef,
   plannedItems, recentItems, slotOf, snapshotMenu, switchMenu,
 } from './diary.js'
 // the server's own rules: every change built here has to pass them
-import { applyToMonth, checkChange, emptyMonth } from '../../../api/diary.js'
+import { applyToFoods, applyToMonth, checkChange, emptyDiaryFoods, emptyMonth } from '../../../api/diary.js'
 
 const TODAY = '2026-12-27', YESTERDAY = '2026-12-26'
 const NOW = Date.parse(TODAY + 'T12:00:00Z')
@@ -32,6 +32,12 @@ const log = (month, date, planRec, slot, fields, now = NOW) => {
   const row = v.rows.find(r => r.slot === slot) ?? { slot, name: slot, time: null }
   return apply(month, logMeal({ date, view: v, day: month.days[date], row, fields, now }))
 }
+
+/** The adjusted goals after the server takes each change. */
+const applyGoals = (goals, changes) => changes.reduce((doc, change) => {
+  expect(checkChange(change, NOW)).toBeNull()
+  return applyToFoods(doc, change, NOW).doc
+}, { ...emptyDiaryFoods(), goals }).goals
 
 describe('slots', () => {
   it('gives two meals of one name their own slot', () => {
@@ -127,6 +133,180 @@ describe('dayView', () => {
     const v = view(TODAY, month, plan1)
     expect(v.eaten.kcal).toBe(100)
     expect(v.target.kcal).toBe(200)
+  })
+})
+
+describe('goals and water of a day', () => {
+  const goalMenu = (id, name, kcal = 2000, ...meals) => ({ ...menu(id, name, ...meals), goal: { kcal, water: 2500 } })
+  const lunch = meal('Lunch', egg)
+  const plan1 = rec(1, 5, goalMenu('a', 'Training', 2000, lunch), goalMenu('b', 'Rest', 1700, lunch))
+  const textFix = rec(2, 9, goalMenu('a', 'Training', 2000, meal('Lunch', egg), meal('New')), plan1.plan.menus[1])
+  const newGoal = rec(2, NOW + 10, goalMenu('a', 'Training', 2200, lunch))
+  const adjust = (values, goals = {}, planRec = plan1, at = NOW, i = 0) => applyGoals(goals, adjustChanges({
+    menu: planRec?.plan.menus[i] ?? null, menus: planRec?.plan.menus, publishedAt: planRec?.at, goals, values, now: at }))
+  const mine = adjust({ kcal: 1800, water: 2500 })
+  const dayOf = (month, date) => month.days[date]
+  const eat = (month, date, planRec, goals, extra = {}) => {
+    const v = view(date, month, planRec, { goals, mealNames: ['Lunch'], ...extra })
+    return logMeal({ date, view: v, day: dayOf(month, date), row: v.rows[0], fields: eaten([egg]), now: NOW })
+  }
+  const drink = (month, date, planRec, goals, ml = 400) =>
+    logWater({ date, view: view(date, month, planRec, { goals }), day: dayOf(month, date), ml, now: NOW })
+  const refresh = (month, date, planRec, goals) => dayRefresh({ date, view: view(date, month, planRec, { goals }), day: dayOf(month, date), now: NOW })
+  // both days logged with the adjustment in force
+  const logged = apply(apply(emptyMonth(), eat(emptyMonth(), YESTERDAY, plan1, mine, { today: YESTERDAY })), eat(emptyMonth(), TODAY, plan1, mine))
+
+  it('the goal in force is the prescribed one with the adjusted fields on top', () => {
+    const v = view(TODAY, emptyMonth(), plan1, { goals: mine })
+    expect(v).toMatchObject({ water: 0, adjusted: { kcal: 1800 }, dropped: false, adjustId: 'a' })
+    expect(v.prescribed).toMatchObject({ kcal: 2000, p: 5, water: 2500 })
+    expect(v.goal).toEqual({ ...v.prescribed, kcal: 1800 })
+    expect(view(TODAY, emptyMonth(), plan1, { goals: {} })).toMatchObject({ adjusted: null, goal: { kcal: 2000 } })
+  })
+
+  it('a past day with a record keeps its adjustment; a blank one follows the current', () => {
+    const later = adjust({ kcal: 1500 }, mine)
+    expect(dayOf(logged, YESTERDAY).plan.goal).toEqual({ kcal: 1800 })
+    expect(view(YESTERDAY, logged, plan1, { goals: later }).adjusted).toEqual({ kcal: 1800 })
+    expect(view(TODAY, logged, plan1, { goals: later }).adjusted).toEqual({ kcal: 1500 })
+    expect(view('2026-12-20', logged, plan1, { goals: later }).adjusted).toEqual({ kcal: 1500 })
+    expect(eat(logged, YESTERDAY, plan1, later).map(c => c.kind)).toEqual(['meal'])
+  })
+
+  it('a day with only water keeps its menu after another plan, and is no recorded day', () => {
+    const month = apply(emptyMonth(), drink(emptyMonth(), YESTERDAY, plan1, mine))
+    expect(view(YESTERDAY, month, newGoal, { goals: mine })).toMatchObject({ ref: '1:5:a', water: 400, dropped: false, goal: { kcal: 1800 } })
+    expect(monthSummary(month, '2026-12', { today: TODAY })).toMatchObject({ recorded: 0, planned: 0 })
+    const emptied = apply(month, drink(month, YESTERDAY, plan1, mine, 0))
+    expect(view(YESTERDAY, emptied, newGoal, { goals: {} }).ref).toBe(`2:${NOW + 10}:a`)
+  })
+
+  it('a device that does not know the adjustment never takes it off the day', () => {
+    for (const goals of [undefined, {}]) {
+      // the plan of the day, one republished with the same numbers, and no plan at all
+      for (const planRec of [plan1, textFix, null]) {
+        expect(view(TODAY, logged, planRec, { goals }).adjusted).toEqual({ kcal: 1800 })
+        expect(dayOf(apply(logged, eat(logged, TODAY, planRec, goals)), TODAY).plan.goal).toEqual({ kcal: 1800 })
+        expect(dayOf(apply(logged, drink(logged, TODAY, planRec, goals)), TODAY).plan.goal).toEqual({ kcal: 1800 })
+      }
+      // other numbers prescribed: it was an adjustment of the old ones
+      expect(view(TODAY, logged, newGoal, { goals }).adjusted).toBeNull()
+    }
+  })
+
+  it('an adjustment made on a newer plan than this device has leaves the copy alone', () => {
+    const newer = adjust({ kcal: 1900 }, mine, rec(2, 9, goalMenu('a', 'Training', 2200, lunch)))
+    expect(view(TODAY, logged, plan1, { goals: newer })).toMatchObject({ adjusted: { kcal: 1800 }, dropped: false })
+  })
+
+  it('a new prescription drops the adjustment, today only', () => {
+    expect(view(TODAY, logged, newGoal, { goals: mine })).toMatchObject({ adjusted: null, dropped: true, goal: { kcal: 2200 } })
+    expect(view(YESTERDAY, logged, newGoal, { goals: mine })).toMatchObject({ adjusted: { kcal: 1800 }, dropped: false })
+    expect('goal' in dayOf(apply(logged, refresh(logged, TODAY, newGoal, mine)), TODAY).plan).toBe(false)
+  })
+
+  it('a republished plan keeps the day on its own menu, of two with one name', () => {
+    const twins = (v, at) => rec(v, at, goalMenu('a', 'T', 2000, lunch), goalMenu('b', 'T', 2000, lunch))
+    const before = twins(1, 5), goals = adjust({ kcal: 1500 }, {}, before)
+    const v = view(TODAY, emptyMonth(), before, { goals })
+    const month = apply(emptyMonth(), switchMenu({ date: TODAY, view: v, day: undefined, menu: v.menus[1], planRec: before, goals, now: NOW }))
+    expect(view(TODAY, month, twins(2, 9), { goals })).toMatchObject({ ref: '2:9:b', adjusted: null })
+  })
+
+  it('logMeal writes the day again when only the adjustment changed', () => {
+    const later = adjust({ kcal: 1500 }, mine)
+    expect(eat(logged, TODAY, plan1, later).map(c => c.kind)).toEqual(['day', 'meal'])
+    expect(eat(logged, TODAY, plan1, mine).map(c => c.kind)).toEqual(['meal'])
+  })
+
+  it('switchMenu takes the adjustment of the menu it goes to', () => {
+    const both = adjust({ kcal: 1600 }, mine, plan1, NOW, 1)
+    const go = goals => switchMenu({ date: TODAY, view: view(TODAY, logged, plan1, { goals }), day: dayOf(logged, TODAY), menu: plan1.plan.menus[1], planRec: plan1, goals, now: NOW })
+    expect(dayOf(apply(logged, go(both)), TODAY).plan).toMatchObject({ ref: '1:5:b', goal: { kcal: 1600 } })
+    expect('goal' in dayOf(apply(logged, go(mine)), TODAY).plan).toBe(false)
+  })
+
+  it('with no plan the general goal is kept with the day, and cleared from it', () => {
+    const general = adjust({ kcal: 1900, p: 0 }, {}, null)
+    expect(general['*']).toMatchObject({ name: '', goal: { kcal: 1900, p: 0 }, base: {} })
+    const changes = eat(emptyMonth(), TODAY, null, general)
+    expect(changes[0]).toEqual({ kind: 'day', date: TODAY, at: NOW, ref: null, goal: { kcal: 1900, p: 0 } })
+    const month = apply(emptyMonth(), changes)
+    const cleared = refresh(month, TODAY, null, adjust({}, general, null))
+    expect(cleared).toEqual([{ kind: 'day', date: TODAY, at: NOW + 1, ref: null }])
+    expect(apply(month, cleared).days[TODAY].plan).toEqual({ at: NOW + 1, ref: null })
+    expect(eat(emptyMonth(), TODAY, null, {}).map(c => c.kind)).toEqual(['meal'])
+  })
+
+  it('logWater holds the total to whole ml within the limit, after the menu of the day', () => {
+    const changes = drink(emptyMonth(), TODAY, plan1, {}, 200.4)
+    expect(changes.map(c => c.kind)).toEqual(['day', 'water'])
+    expect(changes[1]).toEqual({ kind: 'water', date: TODAY, at: NOW, ml: 200 })
+    const month = apply(emptyMonth(), changes)
+    expect(drink(month, TODAY, plan1, {}, 99999)).toEqual([{ kind: 'water', date: TODAY, at: NOW + 1, ml: 20000 }])
+    expect(drink(month, TODAY, plan1, {}, -5)[0].ml).toBe(0)
+  })
+
+  it('dayRefresh leaves a day with no record alone', () => {
+    expect(refresh(emptyMonth(), TODAY, plan1, mine)).toEqual([])
+    expect(refresh(logged, TODAY, plan1, mine)).toEqual([])
+    expect(refresh(logged, TODAY, plan1, adjust({ kcal: 1500 }, mine))).toHaveLength(1)
+  })
+
+  it('a menu with a goal and no meals lists the default ones, and nothing is extra to it', () => {
+    const plan = rec(1, 5, goalMenu('a', 'Free'))
+    const v = view(TODAY, emptyMonth(), plan, { mealNames: ['Breakfast', 'Lunch'] })
+    expect(v.rows.map(r => [r.slot, r.planned, r.extra])).toEqual([['breakfast', null, false], ['lunch', null, false]])
+    const month = apply(emptyMonth(), logMeal({ date: YESTERDAY, view: v, day: undefined, row: v.rows[1], fields: { ...eaten([egg]), asPlanned: false }, now: NOW }))
+    expect(view(YESTERDAY, month, null).rows).toMatchObject([{ slot: 'lunch', extra: false }])
+    expect(monthSummary(month, '2026-12', { today: TODAY })).toMatchObject({ recorded: 1, planned: 0, extra: 0, adherence: null })
+    expect(diaryCsv({ '2026-12': month }, { headers: ['Date'], extra: 'extra', changed: 'changed' })).toContain('2026-12-26,Lunch,,Egg')
+  })
+})
+
+describe('adjustChanges', () => {
+  const goalMenu = (id, name = 'Training') => ({ ...menu(id, name, meal('Lunch', food('odd', 'Odd', 33.3))), goal: { kcal: 2000 } })
+  const a = goalMenu('a')
+  const change = (args, now = NOW) => adjustChanges({ menu: a, menus: [a], publishedAt: 5, goals: {}, now, ...args })
+  const old = at => ({ at, name: 'Training', goal: { kcal: 1500 }, base: { kcal: 2000 } })
+
+  it('keeps only the fields that differ, rounded, from the prescribed', () => {
+    // carbohydrate prescribed 6.66, shown as 7
+    const [c] = change({ values: { kcal: 1800, c: 7, water: 0 } })
+    expect(c).toMatchObject({ kind: 'goal', id: 'a', at: NOW, name: 'Training', goal: { kcal: 1800, water: 0 } })
+    expect(Object.keys(c.base)).toEqual(['kcal', 'p', 'c', 'f'])
+    expect(checkChange(c, NOW)).toBeNull()
+  })
+
+  it('the prescribed values take the adjustment back, for good', () => {
+    const goals = { a: old(NOW + 50), gone1: old(3), gone2: old(4) }
+    const changes = change({ goals, values: { kcal: 2000 } })
+    expect(changes.every(c => c.goal === null)).toBe(true)
+    expect(changes.map(c => c.id).sort()).toEqual(['a', 'gone1', 'gone2'])
+    const after = applyGoals(goals, changes)
+    expect(view(TODAY, emptyMonth(), rec(1, 5, a), { goals: after })).toMatchObject({ adjusted: null, dropped: false })
+    // even one of the same name that another device sends later
+    expect(view(TODAY, emptyMonth(), rec(1, 5, a), { goals: { ...after, gone3: old(6) } }).adjusted).toBeNull()
+  })
+
+  it('leaves the mark even with nothing to take back, so the day can be cleared', () => {
+    expect(change({ values: {} })).toEqual([{ kind: 'goal', id: 'a', at: NOW, goal: null }])
+  })
+
+  it('removes the others of the name first, never a menu of the plan or the general one', () => {
+    const b = goalMenu('b'), goals = { b: old(3), left: old(4), '*': { ...old(4), name: 'Training' } }
+    const changes = change({ menus: [a, b], goals, values: { kcal: 1800 } })
+    expect(changes.map(c => [c.id, c.goal])).toEqual([['left', null], ['a', { kcal: 1800 }]])
+  })
+
+  it('sends a name with spaces around as the server takes it, and finds it again', () => {
+    const spaced = goalMenu('a', `  ${'n'.repeat(40)} `), renewed = { ...spaced, id: 'a2' }
+    const goals = applyGoals({}, change({ menu: spaced, menus: [spaced], values: { kcal: 1800 } }))
+    expect(view(TODAY, emptyMonth(), rec(2, 9, renewed), { goals }).adjusted).toEqual({ kcal: 1800 })
+  })
+
+  it('is stamped after the plan it was made on, whatever the clock says', () => {
+    expect(change({ publishedAt: NOW + 9, values: { kcal: 1800 } })[0].at).toBe(NOW + 10)
   })
 })
 
@@ -281,6 +461,18 @@ describe('across months', () => {
   it('diaryCsv has the note of a skipped meal', () => {
     const days = { '2026-12-27': { meals: { lunch: { at: 1, name: 'Lunch', time: null, ...skip, note: 'travelling' } } } }
     expect(diaryCsv({ '2026-12': { days, plans: {} } }, labels)).toContain('\r\n2026-12-27,Lunch,skipped,,,,,,,,,travelling\r\n')
+  })
+
+  it('diaryCsv adds the water and the goal of the student to the days that have them', () => {
+    const days = {
+      '2026-12-26': { plan: { at: 1, ref: null, goal: { kcal: 1800, p: 0, water: 2500 } }, water: { at: 1, ml: 1200 }, meals: {} },
+      '2026-12-27': { plan: { at: 1, ref: null, goal: { f: 50 } }, water: { at: 1, ml: 0 }, meals: {} },
+    }
+    expect(diaryCsv({ '2026-12': { days, plans: {} } }, { ...labels, water: 'Water', goal: "Student's goal" }).split('\r\n').slice(1, -1)).toEqual([
+      '2026-12-26,Water,,,1200,ml,,,,,,',
+      "2026-12-26,Student's goal,,,2500,ml,1800,0,,,,",
+      "2026-12-27,Student's goal,,,,,,,,50,,",
+    ])
   })
 
   it('diaryCsv leaves the situation empty on a day with no menu, and still says skipped', () => {
