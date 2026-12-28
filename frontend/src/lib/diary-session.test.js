@@ -710,3 +710,42 @@ describe('the whole diary, for the export', () => {
     await expect(session(mem(), { api, isCurrent: () => mine }).collect()).rejects.toThrow()
   })
 })
+
+describe('the months the server answered for', () => {
+  it('a month read once stays read in a new session without a network', async () => {
+    const db = mem(), api = server()
+    const s = session(db, { api })
+    await s.loadMonth('2026-12')
+    expect(s.getState().monthsRead).toEqual(['2026-12'])
+    await s.write([lunch])   // what is sent afterwards keeps the mark
+    await s.flush()
+    const again = session(db)
+    await again.load()
+    expect(again.getState().monthsRead).toEqual(['2026-12'])
+    await again.forget()
+    expect(again.getState().monthsRead).toEqual([])
+  })
+
+  it('an editable month the server does not list is read; a listed one with only what was sent is not', async () => {
+    const api = server()
+    api.myDiary.mockResolvedValue({ months: ['2026-12'], foods: emptyFoods() })
+    api.myDiaryMonth.mockRejectedValue(fail(500))
+    const db = mem(), s = session(db, { api })
+    await s.load()
+    await s.write([lunch])
+    await s.flush()
+    expect(s.pending()).toBe(0)
+    expect(s.getState().monthsRead).toEqual(['2026-11'])
+    const again = session(db)
+    await again.load()
+    expect(again.getState().monthsRead).toEqual(['2026-11'])
+  })
+
+  it('an answer that is no diary marks nothing', async () => {
+    const api = server()
+    api.myDiary.mockResolvedValue({})
+    const s = session(mem(), { api })
+    await s.load()
+    expect(s.getState().monthsRead).toEqual([])
+  })
+})

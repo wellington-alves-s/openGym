@@ -24,16 +24,16 @@ const MEALS_A_DAY = 20   // DIARY_LIMITS.mealsPerDay in api/diary.js
 const wrap = { minWidth: 0, overflowWrap: 'anywhere' }
 
 // The adjusted goals, unknown until the server's bank was read.
-const goalsOf = state => (state.foodsRead ? state.foods.goals ?? {} : undefined)
+export const goalsOf = state => (state.foodsRead ? state.foods.goals ?? {} : undefined)
+export const mealNames = () => [t('Breakfast'), t('Morning snack'), t('Lunch'), t('Afternoon snack'), t('Dinner')]
 
 /** The day as dayView reads it, from what the diary and the plan cache hold now. */
 export function viewOf(state, date, planRec) {
   const month = state.months[date.slice(0, 7)]
-  const mealNames = [t('Breakfast'), t('Morning snack'), t('Lunch'), t('Afternoon snack'), t('Dinner')]
   return {
     month,
     day: month && Object.hasOwn(month.days, date) ? month.days[date] : undefined,
-    view: dayView({ date, today: todayISO(), month, planRec, lastMenu: lastMenuName(state.months, date), mealNames, goals: goalsOf(state) }),
+    view: dayView({ date, today: todayISO(), month, planRec, lastMenu: lastMenuName(state.months, date), mealNames: mealNames(), goals: goalsOf(state) }),
   }
 }
 

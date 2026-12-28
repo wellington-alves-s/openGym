@@ -2509,6 +2509,9 @@ export const PT_BR_OVERRIDES = {
   'adjusted by you (prescribed {0})': 'ajustada por você (prescrita {0})',
   'The trainer changed the goal and your adjustment is gone': 'O personal mudou a meta e seu ajuste saiu',
   'Could not load your goal. Check your connection and try again.': 'Não foi possível carregar sua meta. Verifique sua conexão e tente de novo.',
+  'Average of {0} recorded day': 'Média de {0} dia registrado',
+  'Average of {0} recorded days': 'Média de {0} dias registrados',
+  'Nothing recorded in this period': 'Nada registrado neste período',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -5,7 +5,7 @@ import { whole } from './DiaryMealSheet.jsx'
 import { Button } from './ui.jsx'
 
 const MACROS = [['p', () => t('Protein')], ['c', () => t('Carbohydrate')], ['f', () => t('Fat')]]
-const litres = ml => (ml / 1000).toLocaleString(dateLocale(), { maximumFractionDigits: 2 })
+export const litres = ml => (ml / 1000).toLocaleString(dateLocale(), { maximumFractionDigits: 2 })
 
 // A goal of 0 is one too: anything eaten fills it.
 function Bar({ label, eaten, goal }) {
