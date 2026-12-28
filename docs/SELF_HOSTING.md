@@ -514,13 +514,14 @@ TRAINER_MODE=1             # personal trainers and their students
   to keep those records is the trainer's decision.
 - **Privacy.** A linked trainer reads the student's data but cannot change it. Workouts (earlier ones
   included), routines, body weight and its goal, and the exercises the student created are always
-  shared, and so are the messages to the trainer, on workouts from the day of the link on. The student
+  shared, and so are the messages to the trainer, on workouts from the day of the link on (the server
+  allows 12 hours for time zones, so the day before may be included). The student
   can also share body measurements (with sex, birth date and height) and
   progress photos (with the photos and videos of workouts and own exercises), and change that at any
   time under **Settings → My trainer**. A student who joined before the app named what is in brackets
   confirms it there first; until then it stays private, and so does the figure picked for the muscle map,
   which goes along with those three. The diet switch shares the food diary from the day of the link
-  on: each meal the student logs or skips, with its foods and amounts, and the menu of that day, but
+  on, with the same 12 hour allowance: each meal the student logs or skips, with its foods and amounts, and the menu of that day, but
   never the note on a meal. It opens only once the student has accepted the current consent text
   (version 3 or later; a student who joined before confirms it under **Settings → My trainer**), and
   turning the switch off closes it at once. The

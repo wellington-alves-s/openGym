@@ -2309,7 +2309,7 @@ export const PT_BR_OVERRIDES = {
   'Includes photos and videos of workouts and exercises.': 'Inclui fotos e vídeos de treinos e exercícios.',
   'What you log in the diary: meals, foods and amounts. Your notes do not go.': 'O que você registra no diário: refeições, alimentos e quantidades. As anotações não vão.',
   'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary only go once you confirm.': 'O que você compartilha mudou. Sexo, data de nascimento, altura, as fotos de treinos e exercícios e, com a Dieta ligada, seu diário alimentar só são enviados depois que você confirmar.',
-  'What you share has changed. With Diet on, your food diary only goes once you confirm.': 'O que você compartilha mudou. Com Dieta ligada, o seu diário alimentar só vai depois que você confirmar.',
+  'What you share has changed. With Diet on, your food diary only goes once you confirm.': 'O que você compartilha mudou. Com a Dieta ligada, o seu diário alimentar só vai depois que você confirmar.',
   'WhatsApp for students': 'WhatsApp para alunos',
   'Newcomer': 'Novo',
   'This number cannot open WhatsApp. Include the country code.': 'Este número não abre o WhatsApp. Inclua o código do país.',

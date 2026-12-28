@@ -215,7 +215,8 @@ On the client the data lives in memory only (`lib/student-session.js`, one stude
 their sheets as a `view` prop (`lib/student-view.js`). With a `view` a screen writes nothing and shows nothing of the
 trainer's: read the state with `useViewS(view)`, pass `view` on to every sheet opened, and leave a new write control
 out (not disabled). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
-the session note, and goes only for workouts from the day of the link on. Engagement levels are worked out on the
+the session note, and goes only for workouts from the day of the link on (`linkedDayOf` allows 12 hours for time zones, so the day
+before may be included). Engagement levels are worked out on the
 client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
 (`trainers/<trainerId>/notes/`, with their own `_rev`) are returned by no student or admin route, stay readable after an unlink (the student's page is then the money
 and the notes) and are refused once the account is deleted (`gone` in the list answer; the page then shows the money only), and `inactive` on the
@@ -273,7 +274,7 @@ account drops both. The trainer
 reads a month (`/students/:sid/diary`, kept in memory only, audited as `student.diary` with none of its content) only
 while the student's `diet` share is on and the accepted consent text is 3 or later (`sharesOf`; each share has its own
 minimum version), else the answer is `{ shared: false }`. `projectDiary` builds it field by field from the day of the
-link on: **a new field that screen reads must be added there**. The student's notes and their food and measure lists
+link on (the same `linkedDayOf`): **a new field that screen reads must be added there**. The student's notes and their food and measure lists
 never leave.
 
 ### Sync
