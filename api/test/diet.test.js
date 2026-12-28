@@ -1,7 +1,7 @@
 /* The diet plan document: a draft plus numbered published versions, and the own foods. Pure, no I/O. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIET_LIMITS, FOODS_LIMITS, checkPlan, emptyDiet, saveDietDraft, publishDiet, restoreDiet, dietVersionOf, currentDiet, dietView, checkFoods } from '../diet.js';
+import { DIET_LIMITS, FOODS_LIMITS, GOAL_LIMITS, checkPlan, isGoal, emptyDiet, saveDietDraft, publishDiet, restoreDiet, dietVersionOf, currentDiet, dietView, checkFoods } from '../diet.js';
 
 const per100 = (over = {}) => ({ kcal: 100, p: 1, c: 2, f: 3, fib: 4, ...over });
 const food = (over = {}) => ({ food: 'taco:1', name: 'Arroz', unit: 'g', per100: per100(), amount: 100, ...over });
@@ -148,6 +148,31 @@ describe('checkPlan', () => {
     const loop = plan();
     loop.self = loop;
     assert.equal(checkPlan(loop), 'bad-plan');
+  });
+});
+
+describe('goal of a menu', () => {
+  const planWith = goal => inMenu({ goal });
+
+  it('takes the five fields up to their limits, 0 and {} included', () => {
+    assert.deepEqual(GOAL_LIMITS, { kcal: 20000, p: 2000, c: 2000, f: 2000, water: 20000 });
+    assert.equal(checkPlan(planWith({ kcal: 2000, p: 140, c: 180, f: 55, water: 2500 })), null);
+    for (const ok of [{ kcal: 0 }, {}, GOAL_LIMITS]) assert.equal(checkPlan(planWith(ok)), null, JSON.stringify(ok));
+  });
+
+  it('refuses anything else with bad-goal', () => {
+    const bad = [{ kcal: 20001 }, { p: 2001 }, { p: -1 }, { x: 1 }, { fib: 1 }, { kcal: '2000' }, { kcal: NaN }, null, [], 5, JSON.parse('{"__proto__":1}')];
+    for (const goal of bad) {
+      assert.equal(checkPlan(planWith(goal)), 'bad-goal', JSON.stringify(goal));
+      assert.equal(isGoal(goal), false, JSON.stringify(goal));
+    }
+  });
+
+  it('is enough to publish without a single food, an empty one is not', () => {
+    const only = goal => saveDietDraft(emptyDiet(), inMenu({ meals: [], goal }), 1);
+    assert.equal(publishDiet(only({ kcal: 2000 }), '', 2).current, 1);
+    assert.equal(code(() => publishDiet(only({}), '', 2)), 'empty-draft');
+    assert.equal(code(() => publishDiet(only(undefined), '', 2)), 'empty-draft');
   });
 });
 

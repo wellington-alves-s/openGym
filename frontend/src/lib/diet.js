@@ -1,11 +1,12 @@
 // The diet plan on the client: its shape, items as copies, and the totals.
-// { until, note, menus: [{ id, name, meals: [{ id, name, time, note, items }] }] }. An item is a food
+// { until, note, menus: [{ id, name, goal?, meals: [{ id, name, time, note, items }] }] }. An item is a food
 // ({ food, name, unit, per100, amount, measure? }) or a free text ({ text, kcal?, p?, c?, f? }); it has
 // `subs` only once the editor adds one, so read item.subs || []. api/diet.js checks the same shape.
 // No i18n here: node imports this file.
 
 export const FOOD_SOURCE = 'TACO, 4ª edição, NEPA/UNICAMP'
 export const DIET_LIMITS = { menus: 7, meals: 12, items: 30, subs: 5, name: 40, text: 120, mealNote: 500, planNote: 2000, amount: 5000, bytes: 262144 }
+export const GOAL_LIMITS = { kcal: 20000, p: 2000, c: 2000, f: 2000, water: 20000 }
 
 const MACROS = ['kcal', 'p', 'c', 'f']
 const NUTRIENTS = [...MACROS, 'fib']
@@ -53,9 +54,11 @@ export const mealTotals = meal => sum(meal.items)
 export const menuTotals = menu => sum(menu.meals.flatMap(m => m.items))
 
 export const planHasItems = plan => !!plan?.menus.some(menu => menu.meals.some(meal => meal.items.length > 0))
+export const hasGoal = menu => Object.keys(menu?.goal || {}).length > 0
+export const planPublishable = plan => planHasItems(plan) || !!plan?.menus.some(hasGoal)
 
 /** Something to lose if the draft is replaced: an untouched one is a single menu with no meal. */
-export const planHasContent = plan => !!plan && (!!plan.note.trim() || plan.menus.length > 1 || plan.menus.some(menu => menu.meals.length > 0))
+export const planHasContent = plan => !!plan && (!!plan.note.trim() || plan.menus.length > 1 || plan.menus.some(menu => menu.meals.length > 0 || hasGoal(menu)))
 
 /** The plan with a copy of one menu at the end, under new ids. */
 export function duplicateMenu(plan, menuId, name) {

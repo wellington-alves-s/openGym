@@ -2,7 +2,7 @@
  *
  *   { _rev, draft: { plan, updated }, versions: [ { v, at, note, plan } ], current: v | null }
  *
- * `plan` is { until, note, menus: [ { id, name, meals: [ { id, name, time, note, items } ] } ] }; an item is
+ * `plan` is { until, note, menus: [ { id, name, goal?, meals: [ { id, name, time, note, items } ] } ] }; an item is
  * a food copy or a free text, with `subs` of the same two shapes (frontend/src/lib/diet.js builds them).
  * The draft starts as `plan: null`: the first menu's name is the client's language. Also checks the
  * trainer's own foods document. Only the fields checked here matter; in a plan an unknown key is bounded by
@@ -12,6 +12,7 @@ import { isDate } from './rx.js';
 
 export const DIET_LIMITS = { menus: 7, meals: 12, items: 30, subs: 5, name: 40, text: 120, mealNote: 500, planNote: 2000, amount: 5000, bytes: 262144, versions: 50 };
 export const FOODS_LIMITS = { foods: 1000, measures: 10, name: 80, measureName: 40 };   // as in lib/foods.js
+export const GOAL_LIMITS = { kcal: 20000, p: 2000, c: 2000, f: 2000, water: 20000 };   // as in lib/diet.js
 
 export const emptyDiet = () => ({ _rev: 0, draft: { plan: null, updated: 0 }, versions: [], current: null });
 
@@ -27,6 +28,8 @@ const from0 = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
 const above0 = (n, max) => Number.isFinite(n) && n > 0 && n <= max;
 const isPer100 = v => isObj(v) && [...MACROS, 'fib'].every(k => from0(v[k], 10000));
 const isMeasure = v => isObj(v) && isName(v.name, FOODS_LIMITS.measureName) && above0(v.grams, 5000);
+// Also what the diary takes as the student's adjusted goal.
+export const isGoal = v => isObj(v) && Object.entries(v).every(([k, n]) => Object.hasOwn(GOAL_LIMITS, k) && from0(n, GOAL_LIMITS[k]));
 
 // A main item or a substitution, without looking at `subs`.
 function isItem(it) {
@@ -55,6 +58,7 @@ export function checkPlan(plan) {
   for (const menu of plan.menus) {
     if (!isObj(menu) || !newIn(menuIds, menu.id) || !Array.isArray(menu.meals)) return 'bad-plan';
     if (!isTitle(menu.name)) return 'bad-name';
+    if (menu.goal !== undefined && !isGoal(menu.goal)) return 'bad-goal';
     if (menu.meals.length > DIET_LIMITS.meals) return 'too-many-meals';
     for (const meal of menu.meals) {
       if (!isObj(meal) || !newIn(mealIds, meal.id) || !Array.isArray(meal.items) || !isNote(meal.note, DIET_LIMITS.mealNote)) return 'bad-plan';
@@ -88,7 +92,7 @@ export function publishDiet(doc, note, now, keep) {
   if (plan === null) throw fail('empty-draft');
   const bad = checkPlan(plan);
   if (bad) throw fail(bad);
-  if (!plan.menus.some(menu => menu.meals.some(meal => meal.items.length))) throw fail('empty-draft');
+  if (!plan.menus.some(menu => Object.keys(menu.goal || {}).length || menu.meals.some(meal => meal.items.length))) throw fail('empty-draft');
   const next = clone(doc);
   const v = (next.versions.at(-1)?.v || 0) + 1;
   next.versions.push({ v, at: now, note: typeof note === 'string' ? note.trim().slice(0, 200) : '', plan: clone(plan) });

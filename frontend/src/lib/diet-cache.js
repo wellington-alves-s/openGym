@@ -16,7 +16,8 @@ const okItem = it => isObj(it) && (it.food === undefined
     && (it.measure === undefined || (isText(it.measure?.name) && Number.isFinite(it.measure.count))))
 const okMeal = m => isObj(m) && isText(m.name) && isTextOrNull(m.time) && isText(m.note) && Array.isArray(m.items)
   && m.items.every(it => okItem(it) && Array.isArray(it.subs) && it.subs.every(okItem))
-const okMenu = m => isObj(m) && isText(m.id) && isText(m.name) && Array.isArray(m.meals) && m.meals.every(okMeal)
+const okGoal = g => isObj(g) && Object.values(g).every(Number.isFinite)
+const okMenu = m => isObj(m) && isText(m.id) && isText(m.name) && (m.goal === undefined || okGoal(m.goal)) && Array.isArray(m.meals) && m.meals.every(okMeal)
 const okPlan = p => isObj(p) && isTextOrNull(p.until) && isText(p.note) && Array.isArray(p.menus) && p.menus.length > 0 && p.menus.every(okMenu)
 const okRecord = r => Number.isFinite(r?.v) && okPlan(r.plan)
 

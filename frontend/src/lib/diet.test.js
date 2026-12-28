@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   FOOD_SOURCE, DIET_LIMITS, emptyPlan, foodItem, textItem, itemTotals, mealTotals, menuTotals,
-  planHasItems, planHasContent, duplicateMenu, describeAmount,
+  planHasItems, planHasContent, duplicateMenu, describeAmount, GOAL_LIMITS, hasGoal, planPublishable,
 } from './diet.js'
 import { FOODS_LIMITS, withFood, withMeasures } from './foods.js'
 import * as server from '../../../api/diet.js'
@@ -153,5 +153,26 @@ describe('parity with api/diet.js', () => {
   it('a foods document built here passes the server check', () => {
     const doc = withMeasures(withFood({ _rev: 0, foods: [], measures: {} }, milk()), 'taco:53', [{ name: 'unidade', grams: 50 }])
     expect(server.checkFoods(doc)).toBe(null)
+  })
+})
+
+describe('goal of a menu', () => {
+  const only = goal => ({ until: null, note: '', menus: [{ id: 'm', name: 'A', meals: [], ...(goal && { goal }) }] })
+
+  it('has the same limits as the server', () => {
+    expect(GOAL_LIMITS).toEqual(server.GOAL_LIMITS)
+  })
+
+  it('is there with any key, 0 included', () => {
+    expect([undefined, null, { meals: [] }, { goal: {} }].map(hasGoal)).toEqual([false, false, false, false])
+    expect(hasGoal({ goal: { kcal: 0 } })).toBe(true)
+  })
+
+  it('alone is content, and enough to publish', () => {
+    expect(planHasContent(only({ kcal: 1 }))).toBe(true)
+    expect(planPublishable(only({ kcal: 1 }))).toBe(true)
+    expect(planPublishable(planOf(textItem('café')))).toBe(true)
+    expect([null, only(), only({}), planOf()].map(planPublishable)).toEqual([false, false, false, false])
+    expect(planHasContent(only({}))).toBe(false)
   })
 })

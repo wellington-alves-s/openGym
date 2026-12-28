@@ -97,6 +97,14 @@ describe('diet cache', () => {
     }
   })
 
+  it('keeps the goal of a menu, and writes none that is not numbers', () => {
+    const withGoal = goal => { const p = plan(); p.menus[0].goal = goal; return rec({ plan: p }) }
+    writeDietCache('u1', withGoal({ kcal: 2000, water: 0 }))
+    expect(readDietCache('u1').plan.menus[0].goal).toEqual({ kcal: 2000, water: 0 })
+    for (const bad of [{ kcal: 'x' }, null, 5]) writeDietCache('u1', { ...withGoal(bad), v: 3 })
+    expect(readDietCache('u1').v).toBe(2)
+  })
+
   it('never writes what it could not read back, so a good copy stays', () => {
     writeDietCache('u1', rec())
     writeDietCache('u1', { v: 3, plan: { menus: 'from a later app' } })
