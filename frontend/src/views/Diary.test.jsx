@@ -353,11 +353,27 @@ describe('the meal editor', () => {
     await tap(sheet().querySelector('[data-food="taco:1"]'))
     await tap('Add', sheet())
     await act(async () => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))
-    expect(find(sheet(), 'Copy from another day')).toBeUndefined()
     await tap('Save', sheet())
     const change = queued().find(c => c.kind === 'meal')
     expect(change.slot).toMatch(/^x-[0-9a-f]{16}$/)
     expect(change.entry).toMatchObject({ name: 'Supper', time: null, asPlanned: false })
+  })
+})
+
+describe('copying an extra meal', () => {
+  it('finds the one of the same name, whatever its slot, and not a removed one', async () => {
+    const slot = c => 'x-' + c.repeat(16)
+    myDiary.mockImplementation(async () => ({ months: ['2026-12'] }))
+    myDiaryMonth.mockImplementation(async () => monthDoc('2026-12-26', { [slot('a')]: { at: 9, gone: true }, [slot('b')]: logged('Céia', [tapioca]), [slot('c')]: logged('Snack', [bread]) }))
+    await open()
+    await tap('Another meal')
+    await type('Meal name', 'ceia')
+    await tap('Add', sheet())
+    await tap('Copy from another day', sheet())
+    await tap('Save', sheet())
+    const change = queued().find(c => c.kind === 'meal')
+    expect(change.entry).toMatchObject({ name: 'ceia', asPlanned: false })
+    expect(change.entry.items.map(i => i.name)).toEqual(['Tapioca'])
   })
 })
 

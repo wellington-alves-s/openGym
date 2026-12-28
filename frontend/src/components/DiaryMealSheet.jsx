@@ -2,7 +2,7 @@
 // another day to copy from. `onSave(fields)`: null removes the meal; `asPlanned: null` asks the
 // caller to judge it against the menu of the moment.
 import { useRef, useState } from 'react'
-import { plannedItems, recentItems } from '../lib/diary.js'
+import { plannedItems, recentItems, slotOf } from '../lib/diary.js'
 import { diarySession } from '../lib/diary-session.js'
 import { DIET_LIMITS, describeAmount, itemTotals, mealTotals } from '../lib/diet.js'
 import { isoOf, todayISO } from '../lib/format.js'
@@ -84,8 +84,10 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
     if (!month) return useUI.getState().toast(t('This month needs a connection.'))
     // meal names are keys: "constructor" is one
     const meals = Object.hasOwn(month.days, from) ? month.days[from].meals : {}
-    const found = Object.hasOwn(meals, slot) ? meals[slot] : null
-    if (!found || found.gone || found.skipped || !found.items.length) return useUI.getState().toast(t('Nothing logged in this meal that day.'))
+    const own = Object.hasOwn(meals, slot) ? meals[slot] : null
+    // an extra meal has a slot of its own each day: there its name says which it is
+    const found = own && !own.gone ? own : Object.values(meals).find(e => !e.gone && slotOf(e.name) === slotOf(row.name))
+    if (!found || found.skipped || !found.items.length) return useUI.getState().toast(t('Nothing logged in this meal that day.'))
     copied.current = true
     change(rowsFrom(found.items, planned, nextKey))
   }
@@ -126,11 +128,10 @@ export default function DiaryMealSheet({ uid, date, row, planRec, onSave, close 
     {total.partial && <div className="small dim">{t('Does not include items without values.')}</div>}
     <textarea className="input" style={{ marginTop: 12 }} maxLength={NOTE} aria-label={t('Only you see this note')} placeholder={t('Only you see this note')}
       value={note} onChange={e => setNote(e.target.value)} />
-    {/* an extra meal's slot is its own: no other day has it */}
-    {!/^x-[0-9a-f]{16}$/.test(slot) && <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
       <input type="date" className="timef" aria-label={t('Day to copy from')} value={from} min={range.min} max={range.max} onChange={e => setFrom(e.target.value)} />
       <Button size="sm" icon="copy" disabled={copying} onClick={copy}>{t('Copy from another day')}</Button>
-    </div>}
+    </div>
     <div style={{ height: 14 }} />
     {needsItem && <div className="small dim" role="status" style={{ marginBottom: 8 }}>{t('Add at least one item first')}</div>}
     <Button variant="primary" disabled={copying || needsItem} onClick={save}>{t('Save')}</Button>
