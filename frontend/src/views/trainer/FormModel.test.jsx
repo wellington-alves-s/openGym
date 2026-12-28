@@ -320,7 +320,7 @@ describe('a saved questionnaire', () => {
     expect(unloadBlocked()).toBe(false)
   })
 
-  it.each([['typed on before coming back', null], ['typed on after coming back', 'Later']])(
+  it.each([['nothing more typed', null], ['typed on after coming back', 'Later']])(
     'left and reopened while it saves, then %s, the next save goes with the new revision', async (_, later) => {
       let release
       mocks.saveFormModel.mockImplementationOnce((id, body) => new Promise(r => { release = () => r(stored(body, 4)) }))
@@ -362,6 +362,19 @@ describe('a saved questionnaire', () => {
     await act(async () => go('/form-models/f1')); await settle()
     await act(async () => fail()); await settle()
     expect(texts()[0].value).toBe('Any pain?')
+    expect(button('Save').disabled).toBe(false)
+  })
+
+  it('reopened while a save that meets a 409 is out, with nothing typed, it shows the saved model', async () => {
+    let fail
+    mocks.saveFormModel.mockImplementation(() => new Promise((_, rej) => { fail = () => rej(conflict(saved(4, 'Theirs').model)) }))
+    await mount('/form-models/f1')
+    await press('Save')
+    await act(async () => go('/models'))
+    await act(async () => go('/form-models/f1')); await settle()
+    await act(async () => fail()); await settle()
+    expect(host.textContent).not.toContain('Loading')
+    expect(fields('Questionnaire name')[0].value).toBe('Theirs')
     expect(button('Save').disabled).toBe(false)
   })
 

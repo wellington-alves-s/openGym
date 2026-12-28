@@ -50,7 +50,8 @@ function Editor({ draft, mid, start }) {
   const [failed, setFailed] = useState(false)
   const [err, setErr] = useState(null)
   const [theirs, setTheirs] = useState(null)   // the saved model, after a 409
-  const [saving, setSaving] = useState(() => formSaves.has(draft))
+  const [pending] = useState(() => formSaves.get(draft))   // read once: it may settle before the effect runs
+  const [saving, setSaving] = useState(!!pending)
   const shown = useRef(false)
   const latest = useRef(doc)
   latest.current = doc
@@ -64,19 +65,20 @@ function Editor({ draft, mid, start }) {
   // The editor on screen takes a save's result, whether or not it is the one that asked.
   const follow = save => save.then(({ model, typed }) => {
     if (!shown.current) return
+    // The first save changes the address, and the screen for it reads the model again. Save stays off until it goes.
+    if (isNew) return nav('/form-models/' + model.id, { replace: true })
     setSaving(false)
-    // The first save changes the address, and the screen for it reads the model again.
-    if (isNew) nav('/form-models/' + model.id, { replace: true })
-    else show(typed || docOf(model))
+    show(typed || docOf(model))
   }, e => {
     if (!shown.current) return
     setSaving(false)
-    if (e?.status === 409 && e.data?.model) setTheirs(e.data.model)
-    else if (!latest.current) load()
+    if (e?.status === 409 && e.data?.model) {
+      if (latest.current) setTheirs(e.data.model)
+      else show(docOf(e.data.model))   // nothing on screen to lose
+    } else if (!latest.current) load()
   })
   useEffect(() => {
-    const save = formSaves.get(draft)
-    if (save) follow(save)
+    if (pending) follow(pending)
     else if (!latest.current) load()
   }, [])
   useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
