@@ -28,6 +28,7 @@ export default function StudentForms({ student }) {
   // null while loading, 'failed', else the server's list, newest first.
   const [forms, setForms] = useState(null)
   const asking = useRef(false)
+  const [busy, setBusy] = useState(false)
   const heading = useRef(null)
   const load = useCallback(async () => {
     if (!joined) return
@@ -37,7 +38,8 @@ export default function StudentForms({ student }) {
 
   if (!joined || forms === null) return null
   if (forms === 'failed') return <div className="card" role="alert">
-    <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load')}</div>
+    <strong>{t('Assessments')}</strong>
+    <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
     <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
   </div>
 
@@ -48,11 +50,12 @@ export default function StudentForms({ student }) {
   }
   const ask = async modelId => {
     if (asking.current) return
-    asking.current = true
+    asking.current = true; setBusy(true)
     await run(() => askForm(sid, modelId), t('Questionnaire sent'))
-    asking.current = false
+    asking.current = false; setBusy(false)
   }
-  const send = () => useUI.getState().openSheet(close => <ModelPickerSheet close={close} onPick={ask}
+  // Not while one is going up: a second pick would be dropped without a word.
+  const send = () => asking.current || useUI.getState().openSheet(close => <ModelPickerSheet close={close} onPick={ask}
     list={listFormModels} get={async id => ({ model: { id } })} read={model => model.id}
     title={t('Send questionnaire')} counts={m => tn('{0} question', '{0} questions', m.questions)}
     empty={<>
@@ -87,7 +90,7 @@ export default function StudentForms({ student }) {
       })}
     </ul>}
     <div style={{ marginTop: 12 }}>
-      <Button size="sm" variant="primary" onClick={send}>{t('Send questionnaire')}</Button>
+      <Button size="sm" variant="primary" aria-disabled={busy} onClick={send}>{t('Send questionnaire')}</Button>
     </div>
   </div>
 }

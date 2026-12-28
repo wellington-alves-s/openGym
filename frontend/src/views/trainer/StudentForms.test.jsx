@@ -85,7 +85,7 @@ describe('the Assessments card', () => {
   it('says when the list could not be read and tries again', async () => {
     api.listStudentForms.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([rec('p')])
     await mount()
-    expect(host.querySelector('[role="alert"]')).not.toBeNull()
+    expect(host.querySelector('[role="alert"]').textContent).toContain('Assessments')
     await press('Try again')
     expect(host.textContent).toContain('Form p')
   })
@@ -101,6 +101,22 @@ describe('the Assessments card', () => {
     expect(api.askForm.mock.calls).toEqual([['b', 'm1']])
     expect(sheet()).toBeUndefined()
     expect(host.textContent).toContain('Form n')
+  })
+
+  it('sends nothing more while a request is still going up', async () => {
+    let done
+    api.askForm.mockReturnValue(new Promise(r => { done = r }))
+    await mount()
+    await press('Send questionnaire')
+    await act(async () => sheet().querySelector('li [role="button"]').click())
+    await settle()
+    await press('Send questionnaire')
+    expect(sheet()).toBeUndefined()   // picking another now would be dropped without a word
+    expect(button('Send questionnaire').getAttribute('aria-disabled')).toBe('true')
+    await act(async () => done({ form: rec('n') }))
+    await settle()
+    await press('Send questionnaire')
+    expect(sheet()).toBeDefined()
   })
 
   it('says why a request was refused, in the app language, and reads the list again', async () => {

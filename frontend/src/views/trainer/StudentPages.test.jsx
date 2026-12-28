@@ -122,7 +122,7 @@ afterEach(async () => {
 describe('the summary', () => {
   it('has the header, the week, the figures, the messages, the notes, the plan, the money and the options, in that order', async () => {
     await start('/students/b')
-    await until(() => card('Training') && notes())
+    await until(() => card('Training') && card('Assessments') && notes())
     expect(page().querySelector('h2').textContent).toBe('Bia')
     expect(text()).toContain('At risk')
     expect(page().querySelector('[data-back]').getAttribute('data-back')).toBe('/students')
@@ -132,7 +132,7 @@ describe('the summary', () => {
     expect(text()).toContain('1.8 per week on average')
     expect([...card('Recent messages').querySelectorAll('.tt')].map(e => e.textContent)).toEqual(['written last', 'note 6', 'note 5', 'note 4', 'note 3'])
     expect(notes().value).toBe('bad knee')
-    const order = ['Week', 'Recent messages', 'Private notes', 'Training', 'Finance', 'Options'].map(s => text().indexOf(s))
+    const order = ['Week', 'Recent messages', 'Private notes', 'Training', 'Assessments', 'Finance', 'Options'].map(s => text().indexOf(s))
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(order.every(i => i >= 0)).toBe(true)
     expect(text()).not.toContain(SENTINEL)
