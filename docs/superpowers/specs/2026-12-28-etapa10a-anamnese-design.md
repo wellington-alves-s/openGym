@@ -65,13 +65,13 @@ Texto próprio, não copiado de formulário existente. (ob.) = obrigatória.
 1. Qual é o seu principal objetivo com o treino? Texto (ob.)
 2. Que atividade física você pratica hoje, e com que frequência? Texto
 3. Quantos dias por semana você consegue treinar? Número
-4. Algum médico já disse que você tem problema no coração ou pressão alta? Sim ou não (ob.)
-5. Ao se esforçar, você sente dor no peito, tontura ou falta de ar fora do comum? Sim ou não (ob.)
+4. Você tem ou já teve algum problema de coração, circulação ou pressão? Sim ou não (ob.)
+5. Você já passou mal fazendo esforço (dor no peito, tontura, desmaio, muita falta de ar)? Sim ou não (ob.)
 6. Você tem diabetes, asma, problema de tireoide ou outra condição de saúde? Sim ou não (ob.)
 7. Você toma algum remédio com frequência? Sim ou não (ob.)
 8. Você já fez alguma cirurgia? Sim ou não (ob.)
 9. Você tem lesão ou dor em articulação, músculo ou coluna? Sim ou não (ob.)
-10. Algum profissional de saúde pediu que você evitasse algum exercício? Sim ou não (ob.)
+10. Tem algum exercício ou movimento que você precisa evitar? Sim ou não (ob.)
 11. Gestação ou parto nos últimos 12 meses? Escolha única: Não; Em gestação; Tive parto; Não se aplica
 12. Você fuma? Sim ou não
 13. Com que frequência você bebe álcool? Escolha única: Não bebo; De vez em quando; Toda semana; Quase todo dia
@@ -98,7 +98,11 @@ perguntas, o `trainerId`, a data do pedido e, depois, o rascunho ou as respostas
 - Depois de enviado, para mudar uma resposta o aluno retira, edita e envia de novo (nova data de envio).
 - Pedir outra vez cria outro registro, e o histórico fica por data.
 - Limites: 5 pedidos pendentes e 50 registros por aluno para um mesmo personal. Cancelados não contam em
-  nenhum dos dois (senão o limite revelaria que o aluno tinha escrito algo); retirados contam como pendentes.
+  nenhum dos dois (senão o limite revelaria que o aluno tinha escrito algo); retirados contam como pendentes, mas
+  retirar sempre funciona, mesmo que passe de 5.
+- Corridas: um rascunho que chega depois do envio é recusado e não muda o que foi enviado; enviar um pedido
+  cancelado é recusado; se o personal cancela com o questionário aberto, o aluno é avisado e o texto continua na
+  tela.
 
 ### Rascunho
 
@@ -119,8 +123,8 @@ personal; dela e de 10c se espera reaproveitar o lugar onde os dados ficam e a r
 
 ## Acesso, vínculo e exclusão
 
-- As respostas ficam em `DATA_DIR/forms/<studentId>`, nunca na pasta do personal. Só um arquivo ausente se lê
-  como vazio. Isso troca o que a seção 4.2 da spec mestre previa (avaliações no documento do personal), como já
+- As respostas ficam numa pasta por aluno, `DATA_DIR/forms/<studentId>/`, com um arquivo por pedido (salvar um
+  rascunho não reescreve o resto), nunca na pasta do personal. Só um arquivo ausente se lê como vazio. Isso troca o que a seção 4.2 da spec mestre previa (avaliações no documento do personal), como já
   fizeram 9a e 9c.
 - O personal só alcança registros com o seu `trainerId` de um aluno com vínculo ativo. O resto responde 404,
   como aluno desconhecido.
@@ -128,7 +132,7 @@ personal; dela e de 10c se espera reaproveitar o lugar onde os dados ficam e a r
   ser enviados. Um novo personal não vê os anteriores. O acesso se decide pelo `trainerId` do registro mais o
   vínculo ativo, como nos arquivos; hoje não há como refazer um vínculo, e esta etapa não cria esse fluxo.
 - **Conta do personal apagada ou desativada:** vale como desvincular.
-- **Conta do aluno apagada:** o arquivo é apagado, com o modo personal ligado ou não.
+- **Conta do aluno apagada:** a pasta é apagada, com o modo personal ligado ou não.
 - **`TRAINER_MODE` desligado:** as rotas não existem; o que está no disco fica.
 - Bloqueio por cobrança e aluno marcado como inativo não mudam nada aqui.
 
@@ -151,8 +155,10 @@ ler pelo personal) com quem e sobre quem.
 **Aluno**
 
 - Início: aviso enquanto houver pedido pendente que ainda possa ser enviado, que abre o questionário.
-- **Avaliações** (`/forms`): pendentes e enviados, a partir de "Meu personal" e, como os arquivos, também quando
-  não há mais personal. 10b e 10c acrescentam a esta tela.
+- **Avaliações** (`/forms`): todos os registros do aluno, a partir de "Meu personal" e, como os arquivos, também
+  quando não há mais personal. Cancelados e os que não podem mais ser enviados aparecem marcados, sem o botão
+  Enviar, e podem ser vistos e apagados. "Retirar o envio" só aparece com o vínculo ativo com quem recebeu.
+  10b e 10c acrescentam a esta tela.
 - Preencher: uma página com as perguntas em ordem e Enviar no fim. Faltando obrigatória, o app leva até ela.
 
 **Notificações:** ao pedir, o aluno recebe "Seu personal pediu que você responda um questionário"; ao enviar, o
