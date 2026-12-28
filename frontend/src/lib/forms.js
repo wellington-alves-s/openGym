@@ -1,7 +1,7 @@
 // Questionnaires on the app side: the rules of api/forms.js, what the fields of a form hold, and the starter
 // anamnesis. An answer leaves the device in exactly the shape the server's cleanAnswers takes.
 import { t } from './i18n-core.js'
-import { parseDecimal } from './foods.js'
+import { parseGrouped } from './foods.js'
 import { csvField } from './export-csv.js'
 import { fmtDate, fmtPlate, isoOf } from './format.js'
 
@@ -73,7 +73,7 @@ export function answersFrom(questions, values) {
     }
     if (isBlank(v)) continue
     if (q.type === 'number') {
-      const n = parseDecimal(v)
+      const n = parseGrouped(v)
       if (n <= FORM_LIMITS.number) answers[q.id] = n   // NaN is not
       else invalid.push(q.id)
     } else if (q.type === 'date' && !isDate(v)) invalid.push(q.id)
@@ -82,13 +82,16 @@ export function answersFrom(questions, values) {
   return { answers, invalid }
 }
 
+// parseGrouped reads "1.125" as 1125, so a number with three decimals gets a zero behind it.
+const numberField = n => String(n).replace(/^(\d{1,3}\.\d{3})$/, '$10')
+
 /** Saved answers into the values of the fields, every question with one. */
 export function valuesFrom(questions, answers) {
   return Object.fromEntries(questions.map(q => {
     const a = own(answers, q.id)
     if (q.type === 'yesno') return [q.id, { yes: a?.yes ?? null, detail: a?.detail ?? '' }]
     if (q.type === 'multi') return [q.id, a ? [...a] : []]
-    return [q.id, a == null ? '' : String(a)]
+    return [q.id, a == null ? '' : q.type === 'number' ? numberField(a) : String(a)]
   }))
 }
 

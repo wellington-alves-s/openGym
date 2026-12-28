@@ -79,6 +79,19 @@ describe('field values and answers', () => {
     expect(answersFrom(questions, { d: '2026-02-30' })).toEqual({ answers: {}, invalid: ['d'] })
   })
 
+  it('reads a point or comma before groups of three as thousands', () => {
+    for (const [typed, n] of [['1.500', 1500], ['10.000', 10000], ['7,5', 7.5]]) {
+      expect(answersFrom(questions, { n: typed }).answers).toEqual({ n })
+    }
+  })
+
+  it('gives a stored number back as a field that reads as the same number', () => {
+    for (const n of [1.125, 0.125, 12.5, 1500, 1.1234]) {
+      expect(answersFrom(questions, valuesFrom(questions, { n })).answers).toEqual({ n })
+    }
+    expect(valuesFrom(questions, { t: '1.125' }).t).toBe('1.125')
+  })
+
   it('does not take an inherited property for an answer', () => {
     const odd = [q('constructor', 'text', { required: true })]
     expect(answersFrom(odd, {})).toEqual({ answers: {}, invalid: [] })
