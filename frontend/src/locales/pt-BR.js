@@ -2477,6 +2477,8 @@ export const PT_BR_OVERRIDES = {
   'Could not load the meal plan. Check your connection and try again.': 'Não foi possível carregar o plano alimentar. Verifique sua conexão e tente de novo.',
   'Your student gets this meal plan the next time they open the app.': 'Seu aluno recebe este plano alimentar na próxima vez que abrir o app.',
   'Add at least one item first': 'Adicione primeiro pelo menos um item',
+  'Carbohydrate goal': 'Meta de carboidrato',
+  'Add at least one item or goal first': 'Adicione primeiro pelo menos um item ou uma meta',
   'What is in the draft now is lost.': 'O que está no rascunho agora será perdido.',
   'Preview': 'Visualizar',
   'No models yet. Make one here, or save a meal plan as a model.': 'Ainda não há modelos. Crie um aqui ou salve um plano alimentar como modelo.',

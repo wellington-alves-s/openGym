@@ -5,7 +5,7 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { studentDietDrafts } from '../../lib/diet-draft.js'
-import { planHasContent, planHasItems } from '../../lib/diet.js'
+import { planHasContent, planPublishable } from '../../lib/diet.js'
 import { dietPrintHTML } from '../../lib/diet-print.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { t } from '../../lib/i18n.js'
@@ -45,7 +45,7 @@ export default function StudentDiet() {
   if (student && student.status !== 'active') return under ? null : <Navigate to={base} replace />
 
   const open = render => useUI.getState().openSheet(render)
-  const publish = () => open(close => <DietPublishSheet sid={sid} empty={!planHasItems(plan)} paused={paused} onPublished={adoptDiet} onDone={loadDiet} close={close} />)
+  const publish = () => open(close => <DietPublishSheet sid={sid} empty={!planPublishable(plan)} paused={paused} onPublished={adoptDiet} onDone={loadDiet} close={close} />)
   const versions = () => open(close => <DietVersionsSheet sid={sid} versions={diet.versions} onDone={loadDiet} close={close} />)
   const preview = () => open(() => <><h3 style={{ marginBottom: 12 }}>{t('Preview')}</h3><DietView plan={plan} /></>)
   const pdf = async () => {

@@ -44,6 +44,19 @@ describe('dietPrintHTML', () => {
     expect(out).toContain('text-transform: none')
   })
 
+  it('shows the goal of a menu, and no sum for a menu that only has a goal', () => {
+    const plan = { until: null, note: '', menus: [{ id: 'a', name: 'Cut', goal: { kcal: 1850, f: 0, water: 2000 }, meals: [{ id: 'm', name: 'Lunch', time: null, note: '', items: [] }] }] }
+    const out = dietPrintHTML({ ...rec, plan })
+    expect(out).toContain('Goal: 1,850 kcal · Fat 0 g · Water 2,000 ml')
+    expect(out).not.toContain('Protein 0 g')
+    expect(out).not.toMatch(/>0 kcal/)
+    const both = structuredClone(rec.plan)
+    both.menus[0].goal = { p: 150 }
+    const full = dietPrintHTML({ ...rec, plan: both })
+    expect(full).toContain('Goal: Protein 150 g')
+    expect(full).toContain('100 kcal · Protein 10 g')
+  })
+
   it('escapes whatever people typed', () => {
     expect(html).toContain('&lt;b&gt;Bread&lt;/b&gt;')
     expect(html).toContain('&lt;i&gt;unit')

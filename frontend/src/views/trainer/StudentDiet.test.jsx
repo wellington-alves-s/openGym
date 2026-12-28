@@ -173,8 +173,28 @@ describe('the screen', () => {
     await screen()
     await click('Publish')
     await click('Publish', sheet())
-    expect(sheet().querySelector('[role="alert"]').textContent).toBe('Add at least one item first')
+    expect(sheet().querySelector('[role="alert"]').textContent).toBe('Add at least one item or goal first')
     expect(api.publishDiet).not.toHaveBeenCalled()
+  })
+
+  const goalOnly = () => ({ until: null, note: '', menus: [{ id: 'm1', name: 'Training', goal: { kcal: 1850 }, meals: [{ id: 'a', name: 'Breakfast', time: null, note: '', items: [] }] }] })
+
+  it('a plan with only a goal is published', async () => {
+    api.getDiet.mockResolvedValue({ diet: dietOf({ plan: goalOnly() }) })
+    api.publishDiet.mockImplementation(async (id, note, rev) => ({ diet: dietOf({ rev: rev + 1 }), v: 3 }))
+    await screen()
+    await click('Publish')
+    await click('Publish', sheet())
+    expect(api.publishDiet).toHaveBeenCalled()
+  })
+
+  it('the preview of a menu with only a goal shows it, and no sum', async () => {
+    api.getDiet.mockResolvedValue({ diet: dietOf({ plan: goalOnly() }) })
+    await screen()
+    await click('Preview')
+    expect(sheet().textContent).toContain('Goal: 1,850 kcal')
+    expect(sheet().textContent).not.toContain('Protein 0 g')
+    expect(sheet().textContent).not.toContain('Breakfast0 kcal')
   })
 
   it('a paused student is told at publishing', async () => {

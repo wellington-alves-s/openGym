@@ -2,14 +2,16 @@
 // out through onChange as a new plan the server accepts, so nothing on screen waits to be refused.
 // The sheets keep what they were opened with, so each edit is applied to the plan as it is then.
 import { useRef, useState } from 'react'
-import { DIET_LIMITS, describeAmount, duplicateMenu, mealTotals, menuTotals } from '../lib/diet.js'
+import { DIET_LIMITS, describeAmount, duplicateMenu, hasGoal, mealTotals, menuTotals } from '../lib/diet.js'
 import { dayLine } from '../lib/diet-print.js'
 import { uid } from '../lib/format.js'
+import { prescribedGoal } from '../lib/goals.js'
 import { dateLocale, t } from '../lib/i18n.js'
 import { confirmSheet } from '../sheets.jsx'
 import { useUI } from '../store/useUI.js'
 import DietItemSheet, { DraftInput } from './DietItemSheet.jsx'
 import FoodPickerSheet from './FoodPickerSheet.jsx'
+import GoalFields from './GoalFields.jsx'
 import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 
@@ -94,6 +96,9 @@ export default function DietEditor({ plan, onChange }) {
   const setMeal = (id, fn) => apply(p => ({ ...p, menus: p.menus.map(m => ({ ...m, meals: m.meals.map(x => (x.id === id ? fn(x) : x)) })) }))
   const setItems = (id, fn) => setMeal(id, m => ({ ...m, items: fn(m.items) }))
 
+  // a menu with no goal field has no `goal` key
+  const setGoal = goal => setMenu(menu.id, ({ goal: _, ...m }) => (Object.keys(goal).length ? { ...m, goal } : m))
+
   // The plan can be swapped under an open sheet (a restore): what was to change may be gone, and
   // the sheet must hear that nothing happened.
   const findMeal = id => latest.current.menus.flatMap(m => m.meals).find(x => x.id === id)
@@ -147,7 +152,7 @@ export default function DietEditor({ plan, onChange }) {
     if (apply(p => duplicateMenu(p, menu.id, name))) setPicked(latest.current.menus.at(-1).id)
   }
   // Checked again on confirm: the plan may have been swapped since the question, and one menu stays.
-  const removeMenu = () => ask(menu.name, menu.meals.length > 0, () => apply(p => (p.menus.length > 1 ? { ...p, menus: p.menus.filter(m => m.id !== menu.id) } : p)))
+  const removeMenu = () => ask(menu.name, menu.meals.length > 0 || hasGoal(menu), () => apply(p => (p.menus.length > 1 ? { ...p, menus: p.menus.filter(m => m.id !== menu.id) } : p)))
   const addMeal = () => setMenu(menu.id, m => ({ ...m, meals: [...m.meals, { id: uid(), name: t('Meal {0}', m.meals.length + 1), time: null, note: '', items: [] }] }))
 
   const at = plan.menus.indexOf(menu)
@@ -173,6 +178,10 @@ export default function DietEditor({ plan, onChange }) {
     <div className="card" data-day-total="" style={{ position: 'sticky', top: 'var(--sat, 0px)', zIndex: 3 }}>
       <strong className="small">{dayLine(day)}</strong>
       {day.partial && <div className="small dim">{t('Does not include items without values.')}</div>}
+    </div>
+    <div className="card">
+      <strong>{t('Goal')}</strong>
+      <GoalFields key={menu.id} style={inCard} value={menu.goal} suggest={prescribedGoal({ ...menu, goal: undefined })} onChange={setGoal} />
     </div>
     {menu.meals.map((meal, i) => {
       const tot = mealTotals(meal)

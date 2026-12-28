@@ -1,5 +1,5 @@
 // The student's diet plan on paper: every menu, with the substitutions and the totals.
-import { FOOD_SOURCE, describeAmount, mealTotals, menuTotals } from './diet.js'
+import { FOOD_SOURCE, describeAmount, hasGoal, mealTotals, menuTotals } from './diet.js'
 import { esc, paperDate, printShell } from './print-doc.js'
 import { isoOf, todayISO } from './format.js'
 import { dateLocale, t } from './i18n-core.js'
@@ -15,16 +15,32 @@ export const dayLine = tot => [
   t('Fibre {0} g', whole(tot.fib)),
 ].join(' · ')
 
+const GOAL_PARTS = {
+  kcal: n => `${n} kcal`,
+  p: n => t('Protein {0} g', n),
+  c: n => t('Carbohydrate {0} g', n),
+  f: n => t('Fat {0} g', n),
+  water: n => t('Water {0} ml', n),
+}
+/** A goal in one line, the fields it has only, shared with the screen. */
+export const goalLine = goal => Object.entries(GOAL_PARTS)
+  .filter(([k]) => goal[k] !== undefined)
+  .map(([k, part]) => part(whole(goal[k])))
+  .join(' · ')
+
+/** A menu with a goal and no item has no sum to show: it would read as a goal of 0. */
+export const goalOnly = menu => hasGoal(menu) && !menu.meals.some(meal => meal.items.length)
+
 const partial = tot => tot.partial ? `<div class="small muted">${esc(t('Does not include items without values.'))}</div>` : ''
 const row = (item, sub) => {
   const name = item.food === undefined ? item.text : item.name
   return `<tr${sub ? ' class="muted"' : ''}><td>${esc(sub ? t('or {0}', name) : name)}</td><td class="num">${esc(describeAmount(item))}</td></tr>`
 }
 
-function mealHTML(meal, heading) {
+function mealHTML(meal, heading, noSum) {
   const tot = mealTotals(meal)
   return `<div class="keep">${heading}
-    <table><thead><tr><th>${esc(meal.name)}${meal.time ? ' · ' + esc(meal.time) : ''}</th><th class="num">${whole(tot.kcal)} kcal</th></tr></thead>
+    <table><thead><tr><th>${esc(meal.name)}${meal.time ? ' · ' + esc(meal.time) : ''}</th><th class="num">${noSum ? '' : `${whole(tot.kcal)} kcal`}</th></tr></thead>
     <tbody>${meal.items.map(it => row(it) + (it.subs || []).map(s => row(s, true)).join('')).join('')}</tbody></table>
     ${meal.note ? `<div class="small muted diet-note">${esc(t('Note'))}: ${esc(meal.note)}</div>` : ''}${partial(tot)}
   </div>`
@@ -32,8 +48,11 @@ function mealHTML(meal, heading) {
 
 function menuHTML(menu) {
   const tot = menuTotals(menu)
-  const heading = `<h2 class="sec-h">${esc(menu.name)}</h2><div class="diet-day">${esc(dayLine(tot))}</div>${partial(tot)}`
-  return menu.meals.length ? menu.meals.map((meal, i) => mealHTML(meal, i ? '' : heading)).join('') : `<div class="keep">${heading}</div>`
+  const noSum = goalOnly(menu)
+  const goal = hasGoal(menu) ? `<div class="diet-day">${esc(t('Goal: {0}', goalLine(menu.goal)))}</div>` : ''
+  const sum = noSum ? '' : `<div class="diet-day">${esc(dayLine(tot))}</div>${partial(tot)}`
+  const heading = `<h2 class="sec-h">${esc(menu.name)}</h2>${goal}${sum}`
+  return menu.meals.length ? menu.meals.map((meal, i) => mealHTML(meal, i ? '' : heading, noSum)).join('') : `<div class="keep">${heading}</div>`
 }
 
 /** One printable page for a kept plan ({ at, plan }). */

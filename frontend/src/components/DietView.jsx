@@ -1,7 +1,7 @@
 // A diet plan, read only: the student's screen, and the trainer's preview (no publishedAt there).
 import { useState } from 'react'
-import { describeAmount, mealTotals, menuTotals } from '../lib/diet.js'
-import { dayLine } from '../lib/diet-print.js'
+import { describeAmount, hasGoal, mealTotals, menuTotals } from '../lib/diet.js'
+import { dayLine, goalLine, goalOnly } from '../lib/diet-print.js'
 import { fmtDate, isoOf, todayISO } from '../lib/format.js'
 import { dateLocale, t } from '../lib/i18n.js'
 
@@ -44,6 +44,7 @@ export default function DietView({ plan, publishedAt }) {
     plan.until && !expired && t('Valid until {0}', day(plan.until)),
   ].filter(Boolean)
   const total = menuTotals(menu)
+  const noSum = goalOnly(menu)
 
   return <>
     {facts.length > 0 && <div className="small dim" style={{ marginBottom: 10 }}>{facts.join(' · ')}</div>}
@@ -53,7 +54,8 @@ export default function DietView({ plan, publishedAt }) {
       {plan.menus.map(m => <button key={m.id} className={'chip nocap' + (m === menu ? ' on' : '')} aria-pressed={m === menu} onClick={() => pick(m.id)}>{m.name}</button>)}
     </div>
     <div className="card">
-      <strong>{dayLine(total)}</strong>
+      {hasGoal(menu) && <div><strong>{t('Goal: {0}', goalLine(menu.goal))}</strong></div>}
+      {!noSum && <strong>{dayLine(total)}</strong>}
       <Partial totals={total} />
     </div>
     {menu.meals.map(meal => {
@@ -61,7 +63,7 @@ export default function DietView({ plan, publishedAt }) {
       return <div className="card" key={meal.id}>
         <div className="row between" style={{ alignItems: 'flex-start' }}>
           <strong style={wrap}>{meal.name}{meal.time && <span className="dim"> · {meal.time}</span>}</strong>
-          <span className="small dim" style={{ flex: 'none' }}>{Math.round(tot.kcal).toLocaleString(dateLocale())} kcal</span>
+          {!noSum && <span className="small dim" style={{ flex: 'none' }}>{Math.round(tot.kcal).toLocaleString(dateLocale())} kcal</span>}
         </div>
         {meal.items.map((item, i) => <div key={i}>
           <Item item={item} />

@@ -185,6 +185,66 @@ describe('menus and meals', () => {
   })
 })
 
+describe('the goal of a menu', () => {
+  const goal = (n = 0) => plan.menus[n].goal
+  const empty = () => planOf(menu('m1', 'A'), menu('m2', 'B'))
+
+  it('keeps what is typed, 0 included, and drops the key with the last field', async () => {
+    await mount()
+    type(get('Calorie goal (kcal)'), '2000')
+    expect(goal().kcal).toBe(2000)
+    type(get('Water goal (ml)'), '0')
+    expect(goal()).toEqual({ kcal: 2000, water: 0 })
+    type(get('Water goal (ml)'), '')
+    type(get('Calorie goal (kcal)'), '20001')
+    expect(goal()).toEqual({ kcal: 2000 })
+    blur(get('Calorie goal (kcal)'))
+    type(get('Calorie goal (kcal)'), '')
+    expect('goal' in plan.menus[0]).toBe(false)
+  })
+
+  it('suggests the rounded sums of the menu, and nothing for water', async () => {
+    await mount(planOf(menu('m1', 'A', [meal('a', 'Lunch', [food('Bread', { amount: 125 })])])))
+    expect(get('Protein goal (g)').placeholder).toBe('13')
+    expect(get('Calorie goal (kcal)').placeholder).toBe('125')
+    expect(get('Water goal (ml)').placeholder).toBe('')
+  })
+
+  it('takes a macro as % of the calories, kept in grams, and only when there are calories', async () => {
+    await mount(empty())
+    expect(get('%').disabled).toBe(true)
+    type(get('Calorie goal (kcal)'), '2000')
+    await click('%')
+    type(get('Protein goal (%)'), '30')
+    expect(goal().p).toBe(150)
+    type(get('Fat goal (%)'), '30')
+    expect(goal().f).toBe(67)
+    type(get('Calorie goal (kcal)'), '')
+    expect(get('Protein goal (g)').value).toBe('150')
+    expect(get('%').disabled).toBe(true)
+  })
+
+  it('never carries a half typed value to another menu or into %', async () => {
+    await mount(empty())
+    type(get('Calorie goal (kcal)'), '2000')
+    type(get('Protein goal (g)'), '100')
+    await click('%')
+    expect(get('Protein goal (%)').value).toBe('20')
+    await click('B')
+    expect(get('Calorie goal (kcal)').value).toBe('')
+    expect(goal(1)).toBeUndefined()
+  })
+
+  it('asks before deleting a menu that only holds a goal', async () => {
+    await mount(planOf(menu('m1', 'A'), { ...menu('m2', 'B'), goal: { kcal: 1800 } }))
+    await click('B')
+    await click('Delete B')
+    expect(names()).toEqual(['A', 'B'])
+    await click('Delete', sheet())
+    expect(names()).toEqual(['A'])
+  })
+})
+
 describe('items', () => {
   it('adds two foods from one open picker, then free text, with live totals', async () => {
     await mount(planOf(menu('m1', 'A', [meal('a', 'Lunch')])))
