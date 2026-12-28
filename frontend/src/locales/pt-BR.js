@@ -2536,6 +2536,12 @@ export const PT_BR_OVERRIDES = {
   'How is your stress level?': 'Como está o seu nível de estresse?',
   'What is your work or study routine like?': 'Como é a sua rotina de trabalho ou estudo?',
   'Standing or walking': 'Em pé ou andando',
+  'No questionnaires yet. Make one here, blank or from the anamnesis.': 'Ainda não há questionários. Crie um aqui, em branco ou a partir da anamnese.',
+  'Add at least one question.': 'Adicione pelo menos uma pergunta.',
+  'A questionnaire takes up to {0} questions.': 'Um questionário aceita até {0} perguntas.',
+  'Write the question text.': 'Escreva o texto da pergunta.',
+  'You can keep up to {0} questionnaires. Delete one to make room.': 'Você pode guardar até {0} questionários. Exclua um para abrir espaço.',
+  'What you typed and did not save will be lost.': 'O que você digitou e não salvou será perdido.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

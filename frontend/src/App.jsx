@@ -94,6 +94,7 @@ const Files = lazyView(() => import('./views/Files.jsx'))
 const Diet = lazyView(() => import('./views/Diet.jsx'))
 const StudentDiet = lazyView(() => import('./views/trainer/StudentDiet.jsx'))
 const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
+const FormModel = lazyView(() => import('./views/trainer/FormModel.jsx'))
 const StudentDiary = lazyView(() => import('./views/trainer/StudentDiary.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
@@ -378,6 +379,7 @@ function Shell() {
       <Route path="/models" element={<Models />} />
       <Route path="/finance" element={<Finance />} />
       <Route path="/diet-models/:mid" element={<DietModel />} />
+      <Route path="/form-models/:mid" element={<FormModel />} />
       <Route path="/models/:mid/plan" element={<ModelWorkspace />}>
         <Route index element={<PrescriptionPlan />} />
         <Route path=":id" element={<RoutineEdit />} />

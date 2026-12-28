@@ -1,12 +1,16 @@
 // The trainer's models: reusable training plans, each opened in the routine editor (ModelWorkspace),
 // and reusable diet plans, opened in the diet editor (DietModel). Made, renamed and deleted here; a
-// month of a program or a student's meal plan can be saved as one too.
+// month of a program or a student's meal plan can be saved as one too. Questionnaire templates are
+// listed and deleted here, and made and renamed in their own editor (FormModel).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import { t } from '../../lib/i18n.js'
 import { exCount, routineCount } from '../../lib/format.js'
+import { tn } from '../../lib/i18n.js'
+import { deleteFormModel, listFormModels } from '../../lib/forms-api.js'
+import { draftKey, formDrafts } from '../../lib/form-drafts.js'
 import { createDietModel, createModel, deleteDietModel, deleteModel, getDietModel, getModel, listDietModels, listModels, saveDietModel, saveModel } from '../../lib/trainer-api.js'
 import { dietModelDrafts } from '../../lib/diet-draft.js'
 import { emptyPlan } from '../../lib/diet.js'
@@ -18,7 +22,7 @@ import { dateOf } from '../../components/VersionsSheet.jsx'
 import { dietCounts } from '../../components/ModelPickerSheet.jsx'
 import { dropSession, sessionOf, watchSessions, whenSaved } from './ModelWorkspace.jsx'
 
-// What differs between the two kinds. Arrows, so a call is looked up only when it is made.
+// What differs between the kinds. A kind without `save` is not renamed here; without `create`, a new one starts in its editor. Arrows, so a call is looked up only when it is made.
 const KINDS = {
   training: {
     list: () => listModels(), get: id => getModel(id), save: (id, body) => saveModel(id, body), remove: id => deleteModel(id),
@@ -35,6 +39,13 @@ const KINDS = {
     counts: dietCounts,
     none: () => t('No models yet. Make one here, or save a meal plan as a model.'),
     open: dietModelDrafts.has, watch: dietModelDrafts.watch, whenSaved: dietModelDrafts.whenSaved, drop: dietModelDrafts.drop,
+  },
+  forms: {
+    list: () => listFormModels(), remove: id => deleteFormModel(id),
+    path: id => '/form-models/' + id,
+    counts: m => tn('{0} question', '{0} questions', m.questions),
+    none: () => t('No questionnaires yet. Make one here, blank or from the anamnesis.'),
+    open: () => false, watch: () => () => {}, whenSaved: async () => {}, drop: id => formDrafts.delete(draftKey(id)),
   },
 }
 
@@ -66,11 +77,11 @@ function NameForm({ initial = '', onSubmit, onCancel }) {
 
 export default function Models() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'diet' ? 'diet' : 'training'
+  const tab = Object.hasOwn(KINDS, params.get('tab')) ? params.get('tab') : 'training'
   return <div className="narrow">
     <div style={{ marginTop: 8 }}>
-      <Segmented value={tab} onChange={v => setParams(v === 'diet' ? { tab: v } : {}, { replace: true })}
-        options={[{ value: 'training', label: t('Training') }, { value: 'diet', label: t('Nutrition') }]} />
+      <Segmented value={tab} onChange={v => setParams(v === 'training' ? {} : { tab: v }, { replace: true })}
+        options={[{ value: 'training', label: t('Training') }, { value: 'diet', label: t('Nutrition') }, { value: 'forms', label: t('Questionnaires') }]} />
     </div>
     <ModelList key={tab} kind={KINDS[tab]} />
   </div>
@@ -122,7 +133,12 @@ function ModelList({ kind }) {
       <Button variant="primary" size="sm" icon="plus" onClick={() => setEditing('new')}>{t('New model')}</Button>
     </div>
     {editing === 'new' && <div className="card" style={{ marginBottom: 12 }}>
-      <NameForm onSubmit={create} onCancel={() => setEditing(null)} />
+      {kind.create ? <NameForm onSubmit={create} onCancel={() => setEditing(null)} />
+        : <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" variant="primary" onClick={() => nav(kind.path('new?start=blank'))}>{t('Blank')}</Button>
+          <Button size="sm" variant="primary" onClick={() => nav(kind.path('new?start=anamnesis'))}>{t('Anamnesis')}</Button>
+          <Button size="sm" onClick={() => setEditing(null)}>{t('Cancel')}</Button>
+        </div>}
     </div>}
     {list === null ? <div className="muted small">{t('Loading…')}</div>
       : list === 'failed' ? <div className="card" role="alert">
@@ -138,7 +154,7 @@ function ModelList({ kind }) {
                 <div className="tt">{m.name}</div>
                 <div className="small dim">{kind.counts(m)} · {dateOf(m.updated)}</div>
               </div>
-              <button className="iconbtn" aria-label={t('Rename {0}', m.name)} onClick={() => setEditing(m.id)}><Icon name="pencil" /></button>
+              {kind.save && <button className="iconbtn" aria-label={t('Rename {0}', m.name)} onClick={() => setEditing(m.id)}><Icon name="pencil" /></button>}
               <button className="iconbtn" aria-label={t('Delete {0}', m.name)} onClick={() => remove(m)}><Icon name="trash" /></button>
             </div>}
         </li>)}

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Models from './Models.jsx'
 import ModelWorkspace, { dropSession } from './ModelWorkspace.jsx'
 import { useWorkspaceStore } from '../../lib/workspace.js'
 import { DEF, useStore } from '../../store/useStore.js'
+import { draftKey, formDrafts } from '../../lib/form-drafts.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -19,6 +20,8 @@ vi.mock('../../lib/trainer-api.js', () => ({
   listDietModels: (...a) => mocks.listDietModels(...a), getDietModel: (...a) => mocks.getDietModel(...a), createDietModel: (...a) => mocks.createDietModel(...a),
   saveDietModel: (...a) => mocks.saveDietModel(...a), deleteDietModel: (...a) => mocks.deleteDietModel(...a),
 }))
+const forms = vi.hoisted(() => ({ listFormModels: vi.fn(), deleteFormModel: vi.fn() }))
+vi.mock('../../lib/forms-api.js', () => forms)
 vi.mock('../../sheets.jsx', () => ({ confirmSheet: (...a) => mocks.confirmSheet(...a) }))
 
 const two = [
@@ -27,7 +30,7 @@ const two = [
 ]
 const conflict = () => Object.assign(new Error('the model changed elsewhere'), { status: 409, data: { code: 'conflict' } })
 
-function Editor() { return <p>editor {useParams().mid}</p> }
+function Editor() { return <p>editor {useParams().mid}{useLocation().search}</p> }
 let host, root
 async function mount() {
   host = document.createElement('div')
@@ -37,6 +40,7 @@ async function mount() {
     <Route path="/models" element={<Models />} />
     <Route path="/models/:mid/plan" element={<Editor />} />
     <Route path="/diet-models/:mid" element={<Editor />} />
+    <Route path="/form-models/:mid" element={<Editor />} />
   </Routes></MemoryRouter>))
   await settle()
 }
@@ -53,7 +57,7 @@ const row = name => [...host.querySelectorAll('li')].find(li => li.querySelector
 const nameField = () => host.querySelector('input[aria-label="Model name"]')
 
 beforeEach(() => {
-  for (const m of Object.values(mocks)) m.mockReset()
+  for (const m of [...Object.values(mocks), ...Object.values(forms)]) m.mockReset()
   useStore.setState({ S: { ...structuredClone(DEF), unit: 'lb' } })
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
@@ -277,5 +281,48 @@ describe('Diet models', () => {
     mocks.listDietModels.mockResolvedValue([])
     await toDiet()
     expect(host.textContent).toContain('No models yet. Make one here, or save a meal plan as a model.')
+  })
+})
+
+/* The third tab: the questionnaire templates. Renamed and made in their own editor (FormModel), not here. */
+describe('Questionnaire models', () => {
+  const list = [{ id: 'f1', name: 'Intake', updated: Date.UTC(2026, 9, 5, 12), questions: 17 }, { id: 'f2', name: 'Sleep', updated: Date.UTC(2026, 9, 6, 12), questions: 1 }]
+  const toForms = async () => { await mount(); await press(host, 'Questionnaires') }
+  beforeEach(() => { mocks.listModels.mockResolvedValue([]); forms.listFormModels.mockResolvedValue(list) })
+  afterEach(() => formDrafts.clear())
+
+  it('lists them with their question count and no rename, and a tap opens one', async () => {
+    await toForms()
+    expect(row('Intake').textContent).toContain('17 questions')
+    expect(row('Sleep').textContent).toContain('1 question ·')
+    expect(host.querySelector('[aria-label="Rename Intake"]')).toBeNull()
+    await act(async () => row('Sleep').querySelector('[role="button"]').click())
+    expect(host.textContent).toContain('editor f2')
+  })
+
+  it.each([['Blank', 'blank'], ['Anamnesis', 'anamnesis']])('New model offers %s, which opens the editor without saving', async (label, start) => {
+    await toForms()
+    await press(host, 'New model')
+    expect(nameField()).toBeNull()
+    await press(host, label)
+    expect(host.textContent).toContain('editor new?start=' + start)
+  })
+
+  it('deletes once confirmed, and the unsaved draft of that model goes with it', async () => {
+    useStore.setState({ user: { id: 't1' } })
+    formDrafts.set(draftKey('f1'), { name: 'x', questions: [] })
+    forms.deleteFormModel.mockResolvedValue({ ok: true })
+    await toForms()
+    await press(row('Intake'), 'Delete Intake')
+    expect(forms.deleteFormModel).not.toHaveBeenCalled()
+    await act(async () => mocks.confirmSheet.mock.calls[0][0].onConfirm()); await settle()
+    expect(forms.deleteFormModel).toHaveBeenCalledWith('f1')
+    expect(formDrafts.size).toBe(0)
+  })
+
+  it('with none says how to make one', async () => {
+    forms.listFormModels.mockResolvedValue([])
+    await toForms()
+    expect(host.textContent).toContain('No questionnaires yet. Make one here, blank or from the anamnesis.')
   })
 })
