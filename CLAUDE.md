@@ -208,7 +208,7 @@ Following a student is read only. `student-projection.js` builds what leaves the
 allowlists, under the consent of that very call: **a new field one of these screens reads must be added there**, or
 the trainer never gets it (`lib/student-projection-parity.test.js` compares the numbers of the projection with the
 original). Notes and heart rate never leave; sex, birth date, height, the muscle map figure (`body`) and the media of
-workouts and own exercises also need consent to the current text (`CONSENT_TEXT`). The routes are `GET .../students/{id}/data`, `.../media/{hash}` (only
+workouts and own exercises also need consent to text version 2 or later (`sharesOf`). The routes are `GET .../students/{id}/data`, `.../media/{hash}` (only
 a file the projection names) and `/api/trainer/engagement` (days, plan calendars, the week's messages), all `no-store`.
 On the client the data lives in memory only (`lib/student-session.js`, one student at a time), never in `useStore`,
 `localStorage` or the media store. `views/trainer/StudentPages.jsx` hands it to Stats, History, Body, ProgressPhotos and
@@ -255,6 +255,26 @@ account outside the synced state (`lib/diet-cache.js`, `lib/diet-sync.js`, `comp
 The trainer's editor is `components/DietEditor.jsx` (`/students/:sid/diet`, which reads no training data, and
 `/diet-models/:mid`), saved by `lib/diet-draft.js`; its models sit under a toggle on the Models page.
 
+The student's food diary (what they ate) stays out of the synced document: `api/diary.js` (shape, limits, merge and
+what a trainer gets, pure), `diary-store.js` and `diary-routes.js`, one folder per student under
+`DATA_DIR/diary/<studentId>/` (`<YYYY-MM>.json` per month, `foods.json` for their own foods; only a missing file
+reads as empty), never under the trainer. The routes exist only with `TRAINER_MODE` on and serve any account with the
+student role, linked or not; deleting the account removes the folder either way. The unit of writing is one meal of a
+day, one day's menu, one food or one food's measures: the newest `at` of each wins (an equal one applies), so there is
+no revision and no 409, and a removed meal or food leaves a `gone` mark. A device stamps past the `at` it knows, and
+the server caps `at` at 5 minutes ahead and answers with the one it kept. A past day with a record keeps its own copy
+of the menu, so publishing a new plan leaves it as it was. On the device the months that can be edited offline (last,
+this, and tomorrow's), the foods and the send queue are in their own IndexedDB (`lib/diary-db.js`, memory only
+without it), never in `localStorage` or `useStore`, so the diary cannot stop a workout from being saved; the phones
+also keep the queue in a file. `lib/diary.js` (the day, adherence, CSV) and `lib/diary-queue.js` are pure,
+`lib/diary-session.js` caches and sends; a change leaves the queue only once accepted, a refused one stays marked,
+signing out drops the cache and keeps the queue for that account, and deleting the account drops both. The trainer
+reads a month (`/students/:sid/diary`, kept in memory only, audited as `student.diary` with none of its content) only
+while the student's `diet` share is on and the accepted consent text is 3 or later (`sharesOf`; each share has its own
+minimum version), else the answer is `{ shared: false }`. `projectDiary` builds it field by field from the day of the
+link on: **a new field that screen reads must be added there**. The student's notes and their food and measure lists
+never leave.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;
@@ -271,8 +291,12 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/queue.js` (mirrored test cases only, nothing compares the code), `isOverdue` in `lib/billing.js` and
 `api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
 `api/cashbook.js` (nor these), `CONSENT_TEXT` in
-`components/ShareChoices.jsx` and `api/student-projection.js`, and the measurement keys of
-`lib/measurements.js` in `api/student-projection.js`. The other way round,
+`components/ShareChoices.jsx` and `api/student-projection.js` (and the version-2 line of `views/MyTrainer.jsx`
+follows `sharesOf`), the measurement keys of `lib/measurements.js` in `api/student-projection.js`, and the food
+diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares
+them), and with nothing comparing them 20 meals a day in `components/DiaryDay.jsx`, the dates of
+`components/DiaryMealSheet.jsx` (the server takes a day more at each end) and the send lots of `lib/diary-queue.js`
+(100 changes, under the 1 MB body). The other way round,
 `lib/coach-local.js` imports `api/coach/core/` directly so the phones run the same coach pipeline.
 
 ### MCP server (`mcp/src`)

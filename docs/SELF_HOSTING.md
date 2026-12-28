@@ -576,7 +576,8 @@ TRAINER_MODE=1             # personal trainers and their students
   than one month: an older app only understands a one-month plan.
 - **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans),
   `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json`,
-  `trainers/<id>/billing/` (the invoices) and `trainers/<id>/cashbook.json` (the cash book) with the
+  `trainers/<id>/billing/` (the invoices), `trainers/<id>/cashbook.json` (the cash book) and
+  `diary/<student id>/` (the students' food diaries, kept apart from any trainer) with the
   rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
@@ -891,7 +892,8 @@ on, `audit.log` with everyone's sign-in times. With [trainer mode](#trainer-mode
 holds financial records: trainers' Pix keys, every invoice and the trainers' cash books. And
 `data/files/` holds the PDFs and photos students and trainers exchanged, medical exams included,
 unencrypted: whoever can read the folder or the archive can read them. No device keeps a copy to
-upload again, so never leave that folder out. Worth knowing before you ship the
+upload again, so never leave that folder out. `data/diary/` holds the students' food diaries, health
+data and unencrypted too; a device keeps only the latest months of one. Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 
