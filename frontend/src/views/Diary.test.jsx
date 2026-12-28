@@ -680,6 +680,38 @@ describe('the day panel', () => {
     expect(state().queue[`w|${TODAY}`].ml).toBe(700)
   })
 
+  // Save must not take the focus, which would hide the field's error before the tap lands.
+  const keepsFocus = () => !find(sheet(), 'Save').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+
+  it('keeps the goal sheet open, saving nothing, while a field is invalid', async () => {
+    await show()
+    await tap('Adjust goal')
+    await type('Calorie goal (kcal)', '25000')
+    expect(keepsFocus()).toBe(true)
+    await tap('Save', sheet())
+    expect(queued()).toEqual([])
+    expect(sheet().textContent).toContain('Enter a number, or leave it empty.')
+    await type('Calorie goal (kcal)', '1800')
+    await tap('Save', sheet())
+    expect(state().queue['g|a'].goal).toEqual({ kcal: 1800 })
+    expect(sheet()).toBeUndefined()
+  })
+
+  it('keeps the water sheet open, writing nothing, while the total is invalid', async () => {
+    await show()
+    await tap('+200')
+    await tap('Edit water')
+    await type('Water (ml)', '25000')
+    expect(keepsFocus()).toBe(true)
+    await tap('Save', sheet())
+    expect(state().queue[`w|${TODAY}`].ml).toBe(200)
+    expect(sheet().textContent).toContain('Enter a number, or leave it empty.')
+    await type('Water (ml)', '700')
+    await tap('Save', sheet())
+    expect(state().queue[`w|${TODAY}`].ml).toBe(700)
+    expect(sheet()).toBeUndefined()
+  })
+
   it('does not open the adjustment while the goals cannot be read', async () => {
     myDiary.mockRejectedValue(new TypeError('network'))
     await show()

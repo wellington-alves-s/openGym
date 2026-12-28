@@ -19,7 +19,9 @@ export default function GoalAdjustSheet({ goal, prescribed, canReset, onSave, cl
     <h3>{t('Adjust goal')}</h3>
     <GoalFields value={value} suggest={prescribed} onChange={setValue} />
     <div style={{ height: 14 }} />
-    <Button variant="primary" onClick={() => save(rounded(value))}>{t('Save')}</Button>
+    {/* as the diet sheets: not while a field shows an error, and the tap must not blur it first */}
+    <Button variant="primary" onMouseDown={e => e.preventDefault()}
+      onClick={e => { if (!e.currentTarget.closest('.sheet').querySelector('[aria-invalid="true"]')) save(rounded(value)) }}>{t('Save')}</Button>
     {canReset && <Button variant="ghost" onClick={() => save({})}>{t('Back to prescribed')}</Button>}
   </div>
 }
