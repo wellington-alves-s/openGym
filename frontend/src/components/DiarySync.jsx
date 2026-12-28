@@ -2,11 +2,11 @@ import { useEffect } from 'react'
 import { useStore } from '../store/useStore.js'
 import { diaryPending, diarySession, flushDiary } from '../lib/diary-session.js'
 
+const warn = e => console.warn('diary sync', e)
+
 // No interface: sends what the food diary still owes and reads it back when the app opens, comes
 // back to the foreground or the network returns. What still waits is also sent each time the workouts
 // are found in sync ("Try again", "Sync now", a server that is back). The session checks the account itself.
-const warn = e => console.warn('diary sync', e)
-
 export default function DiarySync() {
   const uid = useStore(s => s.user?.id)
   const lastSynced = useStore(s => s.sync?.lastSynced)

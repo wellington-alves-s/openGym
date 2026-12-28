@@ -11,6 +11,7 @@ import { diarySession } from '../lib/diary-session.js'
 import { myDiary, myDiaryMonth, putDiary } from '../lib/trainer-api.js'
 import Modals from '../components/Modals.jsx'
 import DiaryCard from '../components/DiaryCard.jsx'
+import DiarySync from '../components/DiarySync.jsx'
 import { DeleteAccountRow } from '../components/DeleteAccount.jsx'
 import Diet from './Diet.jsx'
 import Home from './Home.jsx'
@@ -138,6 +139,19 @@ describe('logging the plan', () => {
     await tap('Ate as planned', meal('breakfast'))
     expect(entry('breakfast', '2026-12-27')).toBeTruthy()
     expect(queued().every(c => c.date === '2026-12-27')).toBe(true)
+  })
+
+  it('resumed the next morning, stays on the date and no longer calls it today', async () => {
+    keep()
+    await render(<><DiarySync /><Diet /></>)   // as in the app
+    expect(host.textContent).toContain('Today · ')
+    const label = host.querySelector('.iconbtn + strong').textContent.replace('Today · ', '')
+    vi.setSystemTime(new Date(2026, 11, 28, 8))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await settle()
+    expect(host.querySelector('.iconbtn + strong').textContent).toBe(label)
+    await tap('Next day')
+    expect(host.textContent).toContain('Today · ')
   })
 
   it('walks days up to tomorrow', async () => {
