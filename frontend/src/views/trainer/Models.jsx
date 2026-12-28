@@ -6,9 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { t } from '../../lib/i18n.js'
+import { t, tn } from '../../lib/i18n.js'
 import { exCount, routineCount } from '../../lib/format.js'
-import { tn } from '../../lib/i18n.js'
 import { deleteFormModel, listFormModels } from '../../lib/forms-api.js'
 import { draftKey, formDrafts } from '../../lib/form-drafts.js'
 import { createDietModel, createModel, deleteDietModel, deleteModel, getDietModel, getModel, listDietModels, listModels, saveDietModel, saveModel } from '../../lib/trainer-api.js'
@@ -22,7 +21,8 @@ import { dateOf } from '../../components/VersionsSheet.jsx'
 import { dietCounts } from '../../components/ModelPickerSheet.jsx'
 import { dropSession, sessionOf, watchSessions, whenSaved } from './ModelWorkspace.jsx'
 
-// What differs between the kinds. A kind without `save` is not renamed here; without `create`, a new one starts in its editor. Arrows, so a call is looked up only when it is made.
+// What differs between the kinds. A kind without `save` is not renamed here; without `create`, a new one starts in its editor.
+// Arrows, so a call is looked up only when it is made.
 const KINDS = {
   training: {
     list: () => listModels(), get: id => getModel(id), save: (id, body) => saveModel(id, body), remove: id => deleteModel(id),
