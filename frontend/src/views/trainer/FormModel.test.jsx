@@ -217,6 +217,28 @@ describe('a new questionnaire', () => {
     expect(at).toBe('/models')
   })
 
+  it('a save that fails after leaving is still said, and what was typed is kept', async () => {
+    let fail
+    mocks.createFormModel.mockImplementation(() => new Promise((_, rej) => { fail = () => rej(Object.assign(new Error('offline'), { status: 0 })) }))
+    useUI.setState({ toastMsg: '' })
+    await mount()
+    type(fields('Questionnaire name')[0], 'Mine')
+    await press('Save')
+    await act(async () => go('/models'))
+    await act(async () => fail()); await settle()
+    expect(useUI.getState().toastMsg).toBe('Could not save. Try again.')
+    expect([...formDrafts.values()][0].name).toBe('Mine')
+  })
+
+  it('a type picked on a sheet that outlived its editor writes no draft', async () => {
+    await mount()
+    await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent.startsWith('Answer type')).click()); await settle()
+    await act(async () => go('/models'))
+    const option = [...document.querySelectorAll('#modal-root button')].find(b => b.textContent === 'Number')
+    if (option) { await act(async () => option.click()); await settle() }
+    expect(formDrafts.size).toBe(0)
+  })
+
   it('a refused save says why in the app\'s words and keeps the text', async () => {
     mocks.createFormModel.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 400, data: { error: 'too many models', code: 'too-many-models' } }))
       .mockRejectedValue(Object.assign(new Error('Failed to fetch'), { status: 0 }))

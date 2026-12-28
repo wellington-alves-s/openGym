@@ -65,6 +65,7 @@ function Editor({ draft, mid, start }) {
   useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
 
   const change = fn => {
+    if (!shown.current) return   // a sheet opened here can outlive the editor
     const next = fn(latest.current)
     formDrafts.set(draft, next)
     show(next)
@@ -100,7 +101,9 @@ function Editor({ draft, mid, start }) {
       if (isNew) nav('/form-models/' + model.id, { replace: true })
       else show(typed || docOf(model))
     } catch (e) {
-      if (e?.status === 409 && e.data?.model) setTheirs(e.data.model)
+      // Gone from the screen: said in a toast, or nobody would know it did not save.
+      if (!shown.current) useUI.getState().toast(e?.status === 409 ? t('The model changed somewhere else') : t('Could not save. Try again.'))
+      else if (e?.status === 409 && e.data?.model) setTheirs(e.data.model)
       else setErr(e?.data?.code === 'too-many-models' ? t('You can keep up to {0} questionnaires. Delete one to make room.', L.models) : t('Could not save. Try again.'))
     } finally { busy.current = false }
   }
