@@ -261,10 +261,14 @@ what a trainer gets, pure), `diary-store.js` and `diary-routes.js`, one folder p
 `DATA_DIR/diary/<studentId>/` (`<YYYY-MM>.json` per month, `foods.json` for their own foods; only a missing file
 reads as empty), never under the trainer. The routes exist only with `TRAINER_MODE` on and serve any account with the
 student role, linked or not; deleting the account removes the folder either way. The unit of writing is one meal of a
-day, one day's menu, one food or one food's measures: the newest `at` of each wins (an equal one applies), so there is
-no revision and no 409, and a removed meal or food leaves a `gone` mark. A device stamps past the `at` it knows, and
-the server caps `at` at 5 minutes ahead and answers with the one it kept. A past day with a record keeps its own copy
-of the menu, so publishing a new plan leaves it as it was. On the device the months that can be edited offline (last,
+day, one day's menu, one day's water, one food, one food's measures or one adjusted goal: the newest `at` of each wins
+(an equal one applies), so there is no revision and no 409, and a removed meal, food or goal leaves a `gone` mark. A
+device stamps past the `at` it knows, and the server caps `at` at 5 minutes ahead and answers with the one it kept.
+The trainer prescribes a goal per menu (`menu.goal`: kcal, `p`, `c`, `f`, `water`), the student may adjust it (the
+current adjustments are in `foods.json`, keyed by menu; one lapses when the prescribed numbers change) and logs water
+as one total per day; `lib/goals.js` and the reports of `lib/diet-report.js` are pure too. A past day with a record
+keeps its own copy of the menu and of the adjustment, so publishing a new plan leaves it as it was. On the
+device the months that can be edited offline (last,
 this, and tomorrow's), the foods and the send queue are in their own IndexedDB (`lib/diary-db.js`, memory only
 without it), never in `localStorage` or `useStore`, so the diary cannot stop a workout from being saved; the phones
 also keep the queue in a file. `lib/diary.js` (the day, adherence, CSV) and `lib/diary-queue.js` are pure,
@@ -273,7 +277,9 @@ one, a refused one stays marked, signing out drops the cache and keeps the queue
 account drops both. The trainer
 reads a month (`/students/:sid/diary`, kept in memory only, audited as `student.diary` with none of its content) only
 while the student's `diet` share is on and the accepted consent text is 3 or later (`sharesOf`; each share has its own
-minimum version), else the answer is `{ shared: false }`. `projectDiary` builds it field by field from the day of the
+minimum version), else the answer is `{ shared: false }`. Water and the student's adjustments need text 4 (`tracking`,
+in that answer and in the `shares` of `/data`); without it a day with water and no meal does not leave.
+`projectDiary` builds it field by field from the day of the
 link on (the same `linkedDayOf`): **a new field that screen reads must be added there**. The student's notes and their food and measure lists
 never leave.
 
@@ -293,8 +299,9 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/queue.js` (mirrored test cases only, nothing compares the code), `isOverdue` in `lib/billing.js` and
 `api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
 `api/cashbook.js` (nor these), `CONSENT_TEXT` in
-`components/ShareChoices.jsx` and `api/student-projection.js` (and the version-2 line of `views/MyTrainer.jsx`
-follows `sharesOf`), the measurement keys of `lib/measurements.js` in `api/student-projection.js`, the food
+`components/ShareChoices.jsx` and `api/student-projection.js` (and what `views/MyTrainer.jsx` says still waits for
+each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
+the measurement keys of `lib/measurements.js` in `api/student-projection.js`, the food
 diary's merge rule (`applyToMonth` and `applyToFoods` in `api/diary.js`, `mergeMonth` and `mergeFoods` in
 `lib/diary-queue.js`; nothing compares them), and the food
 diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares

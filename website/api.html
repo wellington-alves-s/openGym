@@ -4787,7 +4787,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>not-linked</code>, <code>bad-rev</code>, or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
+    <span class="p-desc"><code>not-linked</code>, <code>bad-rev</code>, or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-goal</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -4817,7 +4817,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: publish the diet draft as a new version</span>
   </summary>
   <div class="ep-body">
-<p>Copies the draft into the next numbered version and makes it the current one. At most 50 versions are kept; the oldest goes first, never the current one nor the one a billing block is serving the student. A draft with no item is refused.</p>
+<p>Copies the draft into the next numbered version and makes it the current one. At most 50 versions are kept; the oldest goes first, never the current one nor the one a billing block is serving the student. A draft with no item and no menu goal is refused.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -4846,7 +4846,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>not-linked</code>, <code>bad-rev</code>, <code>empty-draft</code>, or a draft that no longer passes the checks: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
+    <span class="p-desc"><code>not-linked</code>, <code>bad-rev</code>, <code>empty-draft</code>, or a draft that no longer passes the checks: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-goal</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -4984,7 +4984,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: read one month of a student's food diary</span>
   </summary>
   <div class="ep-body">
-<p>Only with the student's consent (<code>diet</code> on, and version 3 or later of the text), and only the days from the day the link began (with 12 hours allowed for time zones, so the day before may be included). Built field by field: the student's notes never leave. Without consent the answer is <code>{ shared: false }</code>. Only for a student who has joined; another trainer's student, an unknown id and a malformed one all answer the same 404. Every read that serves the diary is audited (<code>student.diary</code>), with nothing of its content.</p>
+<p>Only with the student's consent (<code>diet</code> on, and version 3 or later of the text), and only the days from the day the link began (with 12 hours allowed for time zones, so the day before may be included). Built field by field: the student's notes never leave. The goal prescribed with a menu goes with it. The student's water and goal adjustments go only from version 4 of the text (<code>tracking</code>); without it a day that has water and no logged meal is left out. Without consent the answer is <code>{ shared: false }</code>. Only for a student who has joined; another trainer's student, an unknown id and a malformed one all answer the same 404. Every read that serves the diary is audited (<code>student.diary</code>), with nothing of its content.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -5090,7 +5090,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-name</code>, <code>too-many-models</code> (the 101st), or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
+    <span class="p-desc"><code>bad-name</code>, <code>too-many-models</code> (the 101st), or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-goal</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -5190,7 +5190,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-rev</code>, <code>bad-model</code> (neither a name nor a plan), <code>bad-name</code>, or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
+    <span class="p-desc"><code>bad-rev</code>, <code>bad-model</code> (neither a name nor a plan), <code>bad-name</code>, or the plan is refused: <code>bad-plan</code>, <code>bad-name</code>, <code>bad-goal</code>, <code>bad-item</code>, <code>too-big</code>, <code>too-many-menus</code>, <code>too-many-meals</code>, <code>too-many-items</code> or <code>too-many-subs</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -5853,7 +5853,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Student: save changes to my food diary</span>
   </summary>
   <div class="ep-body">
-<p>A list of changes, each writing one meal of a day, one day's menu, one own food or one food's household measures. In each, the newest <code>at</code> wins (an equal one applies again, so resending is harmless), and the server takes <code>at</code> as at most 5 minutes past its own clock. Every change gets its own answer, in the order sent; a refused one does not stop the others. Codes: <code>bad-change</code>, <code>bad-date</code> (from 2 years ago to tomorrow), <code>bad-slot</code>, <code>bad-meal</code>, <code>bad-menu</code>, <code>bad-food</code>, <code>bad-measures</code>, <code>too-many-meals</code> (20 a day), <code>too-many-diary-foods</code> (200 foods), and <code>month-full</code>: the month's file would pass 4 MB, so nothing of that month was written. A file on disk that cannot be read is a server error and nothing of the send is written.</p>
+<p>A list of changes, each writing one meal of a day, one day's menu, one day's water, one own food, one food's household measures or one adjusted goal. In each, the newest <code>at</code> wins (an equal one applies again, so resending is harmless), and the server takes <code>at</code> as at most 5 minutes past its own clock. Every change gets its own answer, in the order sent; a refused one does not stop the others. Codes: <code>bad-change</code>, <code>bad-date</code> (from 2 years ago to tomorrow), <code>bad-slot</code>, <code>bad-meal</code>, <code>bad-menu</code>, <code>bad-water</code>, <code>bad-goal</code>, <code>bad-food</code>, <code>bad-measures</code>, <code>too-many-meals</code> (20 a day), <code>too-many-diary-foods</code> (200 foods), <code>too-many-goals</code> (50 adjusted goals, 200 counting the removed ones), and <code>month-full</code>: the month's file would pass 4 MB, so nothing of that month was written. A file on disk that cannot be read is a server error and nothing of the send is written.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -7901,6 +7901,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">menus[].goal</span>
+    <span class="p-type"><a href="#schema-DietGoal">DietGoal</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
     <span class="p-name">menus[].meals<em class="p-req" title="required">required</em></span>
     <span class="p-type">object[]</span>
     <span class="p-desc"></span>
@@ -7934,6 +7939,44 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep sch" id="schema-DietGoal">
+  <summary>
+    <span class="sch-name"><code>DietGoal</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A daily nutrition goal: energy in kcal, protein, carbohydrate and fat in grams, water in ml.</span>
+  </summary>
+  <div class="ep-body">
+<p>A missing key is no goal for it, 0 is a goal. Any other key is refused.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">kcal</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;20000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">p</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;2000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">c</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;2000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">f</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;2000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">water</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;20000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
 <details class="ep sch" id="schema-DiaryMonth">
   <summary>
     <span class="sch-name"><code>DiaryMonth</code></span>
@@ -7941,7 +7984,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">One month of a student's food diary.</span>
   </summary>
   <div class="ep-body">
-<p><code>days</code> maps <code>YYYY-MM-DD</code> to the menu followed that day (<code>plan</code>: <code>at</code> and <code>ref</code>, <code>version:publishedAt:menuId</code> or null) and its meals by slot; <code>plans</code> maps each <code>ref</code> in use to a copy of that menu. A removed meal stays as <code>{ at, gone: true }</code>; any other has <code>at</code>, <code>name</code>, <code>time</code>, <code>skipped</code>, <code>asPlanned</code>, <code>items</code> (as in DietPlan, without substitutions) and <code>note</code>.</p>
+<p><code>days</code> maps <code>YYYY-MM-DD</code> to the menu followed that day (<code>plan</code>: <code>at</code>, <code>ref</code>, <code>version:publishedAt:menuId</code> or null, and <code>goal</code>, the student's adjustment as a DietGoal, only when there is one), its water (<code>water</code>: <code>at</code> and <code>ml</code>, only once logged) and its meals by slot; <code>plans</code> maps each <code>ref</code> in use to a copy of that menu. A removed meal stays as <code>{ at, gone: true }</code>; any other has <code>at</code>, <code>name</code>, <code>time</code>, <code>skipped</code>, <code>asPlanned</code>, <code>items</code> (as in DietPlan, without substitutions) and <code>note</code>.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">days<em class="p-req" title="required">required</em></span>
@@ -7961,10 +8004,10 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <summary>
     <span class="sch-name"><code>DiaryFoods</code></span>
     <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">A student's own foods and household measures.</span>
+    <span class="ep-sum">A student's own foods, household measures and adjusted goals.</span>
   </summary>
   <div class="ep-body">
-<p><code>foods</code> maps an id to <code>{ at, food }</code> or <code>{ at, gone: true }</code>; <code>measures</code> maps a food id to <code>{ at, list }</code>.</p>
+<p><code>foods</code> maps an id to <code>{ at, food }</code> or <code>{ at, gone: true }</code>; <code>measures</code> maps a food id to <code>{ at, list }</code>; <code>goals</code>, absent until the first adjustment, maps a menu id (<code>*</code> without a plan) to <code>{ at, name, goal, base }</code> or <code>{ at, gone: true }</code>.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">foods<em class="p-req" title="required">required</em></span>
@@ -7973,6 +8016,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow">
     <span class="p-name">measures<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">goals</span>
     <span class="p-type">object</span>
     <span class="p-desc"></span>
   </div>
@@ -7987,11 +8035,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum"><code>meal</code>: <code>date</code>, <code>slot</code> (1 to 64 characters), <code>at</code>, <code>entry</code> (<code>{ gone: true }</code> removes).</span>
   </summary>
   <div class="ep-body">
-<p><code>day</code>: <code>date</code>, <code>at</code>, <code>ref</code> and, when <code>ref</code> is not null, <code>menu</code>. <code>food</code>: <code>id</code>, <code>at</code>, <code>food</code> (null removes). <code>measures</code>: <code>food</code> (the food id), <code>at</code>, <code>list</code> of <code>{ name, grams }</code>.</p>
+<p><code>day</code>: <code>date</code>, <code>at</code>, <code>ref</code>, <code>menu</code> when <code>ref</code> is not null, and <code>goal</code>, the adjustment the day keeps (a DietGoal; left out or empty for none). <code>water</code>: <code>date</code>, <code>at</code>, <code>ml</code> (the day's total, a whole number from 0 to 20000). <code>food</code>: <code>id</code>, <code>at</code>, <code>food</code> (null removes). <code>measures</code>: <code>food</code> (the food id), <code>at</code>, <code>list</code> of <code>{ name, grams }</code>. <code>goal</code>: <code>id</code> (the menu id, or <code>*</code> without a plan), <code>at</code> and either <code>name</code> (the menu's name), <code>goal</code> (the adjusted fields) and <code>base</code> (the prescribed goal it was made on), both a DietGoal, or <code>goal: null</code>, which removes the adjustment.</p>
 <div class="ptab">
   <div class="prow">
     <span class="p-name">kind<em class="p-req" title="required">required</em></span>
-    <span class="p-type">&quot;meal&quot; | &quot;day&quot; | &quot;food&quot; | &quot;measures&quot;</span>
+    <span class="p-type">&quot;meal&quot; | &quot;day&quot; | &quot;water&quot; | &quot;food&quot; | &quot;measures&quot; | &quot;goal&quot;</span>
     <span class="p-desc"></span>
   </div>
   <div class="prow">
@@ -8823,7 +8871,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">text</span>
     <span class="p-type">integer</span>
-    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary.</span>
+    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary; from 4 on, its water and goal adjustments.</span>
   </div>
 </div>
   </div>

@@ -3388,9 +3388,10 @@ paths:
                       photos: { type: boolean }
                       extras: { type: boolean, description: Version 2 or later of the consent text was accepted. }
                       diet: { type: boolean, description: 'Diet is on and version 3 or later of the consent text was accepted.' }
+                      tracking: { type: boolean, description: 'Diet is on and version 4 or later of the consent text was accepted: the diary''s water and the student''s goal adjustments go too.' }
                   linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
                   versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
-              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false }, linkedAt: 1788700000000, versions: [] }
+              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false }, linkedAt: 1788700000000, versions: [] }
         '400':
           description: '`not-linked`: the student has not joined yet, or the link has ended.'
           content:
@@ -5346,7 +5347,7 @@ paths:
             application/json:
               schema: { type: object, required: [diet], properties: { diet: { $ref: '#/components/schemas/DietView' } } }
         '400':
-          description: '`not-linked`, `bad-rev`, or the plan is refused: `bad-plan`, `bad-name`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
+          description: '`not-linked`, `bad-rev`, or the plan is refused: `bad-plan`, `bad-name`, `bad-goal`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5373,7 +5374,7 @@ paths:
       description: |
         Copies the draft into the next numbered version and makes it the current one. At most 50
         versions are kept; the oldest goes first, never the current one nor the one a billing
-        block is serving the student. A draft with no item is refused.
+        block is serving the student. A draft with no item and no menu goal is refused.
       requestBody:
         required: true
         content:
@@ -5391,7 +5392,7 @@ paths:
             application/json:
               schema: { type: object, required: [diet, v], properties: { diet: { $ref: '#/components/schemas/DietView' }, v: { type: integer } } }
         '400':
-          description: '`not-linked`, `bad-rev`, `empty-draft`, or a draft that no longer passes the checks: `bad-plan`, `bad-name`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
+          description: '`not-linked`, `bad-rev`, `empty-draft`, or a draft that no longer passes the checks: `bad-plan`, `bad-name`, `bad-goal`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5508,7 +5509,9 @@ paths:
         Only with the student's consent (`diet` on, and version 3 or later of the text), and only
         the days from the day the link began (with 12 hours allowed for time zones, so the day
         before may be included). Built field by field: the student's notes never
-        leave. Without consent the answer is `{ shared: false }`. Only for a student who has
+        leave. The goal prescribed with a menu goes with it. The student's water and goal
+        adjustments go only from version 4 of the text (`tracking`); without it a day that has
+        water and no logged meal is left out. Without consent the answer is `{ shared: false }`. Only for a student who has
         joined; another trainer's student, an unknown id and a malformed one all answer the same 404.
         Every read that serves the diary is audited (`student.diary`), with nothing of its content.
       responses:
@@ -5523,13 +5526,14 @@ paths:
                     properties:
                       shared: { type: boolean, const: false }
                   - type: object
-                    required: [shared, from, days, plans]
+                    required: [shared, tracking, from, days, plans]
                     properties:
                       shared: { type: boolean, const: true }
+                      tracking: { type: boolean, description: 'Version 4 or later of the consent text was accepted: `water` and `plan.goal` of the days are included.' }
                       from: { type: [string, 'null'], description: 'The first day shared, `YYYY-MM-DD`.' }
                       days: { type: object }
                       plans: { type: object }
-              example: { shared: true, from: "2026-12-01", days: {}, plans: {} }
+              example: { shared: true, tracking: true, from: "2026-12-01", days: {}, plans: {} }
         '400':
           description: '`not-linked`: the student has not joined (or is no longer linked).'
           content:
@@ -5580,7 +5584,7 @@ paths:
             application/json:
               schema: { type: object, required: [model], properties: { model: { $ref: '#/components/schemas/DietModel' } } }
         '400':
-          description: '`bad-name`, `too-many-models` (the 101st), or the plan is refused: `bad-plan`, `bad-name`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
+          description: '`bad-name`, `too-many-models` (the 101st), or the plan is refused: `bad-plan`, `bad-name`, `bad-goal`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5634,7 +5638,7 @@ paths:
             application/json:
               schema: { type: object, required: [model], properties: { model: { $ref: '#/components/schemas/DietModel' } } }
         '400':
-          description: '`bad-rev`, `bad-model` (neither a name nor a plan), `bad-name`, or the plan is refused: `bad-plan`, `bad-name`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
+          description: '`bad-rev`, `bad-model` (neither a name nor a plan), `bad-name`, or the plan is refused: `bad-plan`, `bad-name`, `bad-goal`, `bad-item`, `too-big`, `too-many-menus`, `too-many-meals`, `too-many-items` or `too-many-subs`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -6209,13 +6213,14 @@ paths:
       operationId: studentDiaryPut
       summary: 'Student: save changes to my food diary'
       description: |
-        A list of changes, each writing one meal of a day, one day's menu, one own food or one
-        food's household measures. In each, the newest `at` wins (an equal one applies again, so
+        A list of changes, each writing one meal of a day, one day's menu, one day's water, one own
+        food, one food's household measures or one adjusted goal. In each, the newest `at` wins (an equal one applies again, so
         resending is harmless), and the server takes `at` as at most 5 minutes past its own clock.
         Every change gets its own answer, in the order sent; a refused one does not stop the
         others. Codes: `bad-change`, `bad-date` (from 2 years ago to tomorrow), `bad-slot`,
-        `bad-meal`, `bad-menu`, `bad-food`, `bad-measures`, `too-many-meals` (20 a day),
-        `too-many-diary-foods` (200 foods), and `month-full`: the month's file would pass 4 MB, so
+        `bad-meal`, `bad-menu`, `bad-water`, `bad-goal`, `bad-food`, `bad-measures`,
+        `too-many-meals` (20 a day), `too-many-diary-foods` (200 foods), `too-many-goals` (50
+        adjusted goals, 200 counting the removed ones), and `month-full`: the month's file would pass 4 MB, so
         nothing of that month was written. A file on disk that cannot be read is a server error and
         nothing of the send is written.
       requestBody:
@@ -6825,6 +6830,7 @@ components:
             properties:
               id: { type: string }
               name: { type: string, minLength: 1, maxLength: 40 }
+              goal: { $ref: '#/components/schemas/DietGoal' }
               meals:
                 type: array
                 maxItems: 12
@@ -6838,12 +6844,26 @@ components:
                     note: { type: string, maxLength: 500 }
                     items: { type: array, maxItems: 30, items: { type: object } }
 
+    DietGoal:
+      type: object
+      description: >-
+        A daily nutrition goal: energy in kcal, protein, carbohydrate and fat in grams, water in ml.
+        A missing key is no goal for it, 0 is a goal. Any other key is refused.
+      additionalProperties: false
+      properties:
+        kcal: { type: number, minimum: 0, maximum: 20000 }
+        p: { type: number, minimum: 0, maximum: 2000 }
+        c: { type: number, minimum: 0, maximum: 2000 }
+        f: { type: number, minimum: 0, maximum: 2000 }
+        water: { type: number, minimum: 0, maximum: 20000 }
+
     DiaryMonth:
       type: object
       description: >-
         One month of a student's food diary. `days` maps `YYYY-MM-DD` to the menu followed that day
-        (`plan`: `at` and `ref`, `version:publishedAt:menuId` or null) and its meals by slot;
-        `plans` maps each `ref` in use to a copy of that menu. A removed meal stays as
+        (`plan`: `at`, `ref`, `version:publishedAt:menuId` or null, and `goal`, the student's
+        adjustment as a DietGoal, only when there is one), its water (`water`: `at` and `ml`, only
+        once logged) and its meals by slot; `plans` maps each `ref` in use to a copy of that menu. A removed meal stays as
         `{ at, gone: true }`; any other has `at`, `name`, `time`, `skipped`, `asPlanned`, `items`
         (as in DietPlan, without substitutions) and `note`.
       required: [days, plans]
@@ -6854,22 +6874,30 @@ components:
     DiaryFoods:
       type: object
       description: >-
-        A student's own foods and household measures. `foods` maps an id to `{ at, food }` or
-        `{ at, gone: true }`; `measures` maps a food id to `{ at, list }`.
+        A student's own foods, household measures and adjusted goals. `foods` maps an id to
+        `{ at, food }` or `{ at, gone: true }`; `measures` maps a food id to `{ at, list }`; `goals`,
+        absent until the first adjustment, maps a menu id (`*` without a plan) to
+        `{ at, name, goal, base }` or `{ at, gone: true }`.
       required: [foods, measures]
       properties:
         foods: { type: object }
         measures: { type: object }
+        goals: { type: object }
 
     DiaryChange:
       type: object
       description: >-
         `meal`: `date`, `slot` (1 to 64 characters), `at`, `entry` (`{ gone: true }` removes).
-        `day`: `date`, `at`, `ref` and, when `ref` is not null, `menu`. `food`: `id`, `at`, `food`
-        (null removes). `measures`: `food` (the food id), `at`, `list` of `{ name, grams }`.
+        `day`: `date`, `at`, `ref`, `menu` when `ref` is not null, and `goal`, the adjustment the
+        day keeps (a DietGoal; left out or empty for none). `water`: `date`, `at`, `ml` (the day's
+        total, a whole number from 0 to 20000). `food`: `id`, `at`, `food` (null removes).
+        `measures`: `food` (the food id), `at`, `list` of `{ name, grams }`. `goal`: `id` (the menu
+        id, or `*` without a plan), `at` and either `name` (the menu's name), `goal` (the adjusted
+        fields) and `base` (the prescribed goal it was made on), both a DietGoal, or `goal: null`,
+        which removes the adjustment.
       required: [kind, at]
       properties:
-        kind: { type: string, enum: [meal, day, food, measures] }
+        kind: { type: string, enum: [meal, day, water, food, measures, goal] }
         at: { type: integer, description: 'When the edit was made, ms since epoch.' }
 
     DietView:
@@ -7160,7 +7188,7 @@ components:
         measures: { type: boolean, description: Body measurements. }
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
-        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary.' }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary; from 4 on, its water and goal adjustments.' }
 
     StudentConsent:
       type: object
