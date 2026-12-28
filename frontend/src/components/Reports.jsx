@@ -36,14 +36,13 @@ function Numbers({ kind, report, today }) {
   const single = kind === 'day'
   const eatenMeals = meals.filter(m => m.kcal > 0)
   const unit = by === 'kcal' ? 'kcal' : 'g'
+  // a week or a month leaves today out of its numbers, not out of its bars
+  const todayOut = !single && bars.some(b => b.date === today) && t('today not included')
 
   return <>
     <div className="card">
-      {!days ? <div className="muted">{t('Nothing recorded in this period')}</div> : <>
-        {!single && <strong>{[
-          tn('Average of {0} recorded day', 'Average of {0} recorded days', days),
-          bars.some(b => b.date === today) && t('today not included'),
-        ].filter(Boolean).join(' · ')}</strong>}
+      {!days ? <div className="muted">{[t('Nothing recorded in this period'), todayOut].filter(Boolean).join(' · ')}</div> : <>
+        {!single && <strong>{[tn('Average of {0} recorded day', 'Average of {0} recorded days', days), todayOut].filter(Boolean).join(' · ')}</strong>}
         {VALUES.map(([key, label, u]) => <Line key={key} label={label()} value={against(eaten[key], goal[key], u)} />)}
         {planned > 0 && <Line label={t('Plan meals: {0} of {1} ({2}%)', done, planned, Math.round(100 * done / planned))} />}
       </>}

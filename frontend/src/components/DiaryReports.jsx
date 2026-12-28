@@ -27,7 +27,9 @@ export default function DiaryReports({ uid }) {
   const asked = `${months}|${tries}`
   // Not on state.offline: with one month answering and another failing it would flip on every round.
   useEffect(() => {
-    Promise.all(months.split(',').map(m => session.loadMonth(m).catch(() => false))).then(() => setDone(asked))
+    let live = true   // a period left behind may answer after the one on screen
+    Promise.all(months.split(',').map(m => session.loadMonth(m).catch(() => false))).then(() => { if (live) setDone(asked) })
+    return () => { live = false }
   }, [session, months, asked])
   const status = need.every(m => state.monthsRead.includes(m)) ? 'ready' : done === asked ? 'failed' : 'loading'
 

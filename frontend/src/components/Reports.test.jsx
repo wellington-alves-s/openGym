@@ -158,6 +158,29 @@ describe('the Reports tab', () => {
     expect(text()).toContain('16 Dec 2024')
   })
 
+  it('a week with only today logged says today is not in it', async () => {
+    serve({ '2026-12-16': lunch })
+    await open()
+    expect(text()).toContain('Nothing recorded in this period · today not included')
+  })
+
+  it('keeps Try again when the answer for a period left behind comes late', async () => {
+    let release
+    const slow = new Promise(r => { release = r })
+    myDiaryMonth.mockImplementation(async m => {
+      if (m === '2026-11') throw Object.assign(new Error('down'), { status: 500 })
+      await slow
+      return { days: {}, plans: {} }
+    })
+    await open()
+    await tap('Month')
+    await tap('Previous month')
+    expect(find('Try again')).toBeTruthy()
+    release()
+    await settle()
+    expect(find('Try again')).toBeTruthy()
+  })
+
   it('says when items without values are left out', async () => {
     serve({ '2026-12-15': day({ lunch: ate('Lunch', textItem('Coffee')) }) })
     await open()
