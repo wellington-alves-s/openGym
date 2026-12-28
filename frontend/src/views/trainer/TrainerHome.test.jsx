@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays } from '../../lib/program.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { fmtBRL } from '../../lib/money.js'
+import { dateOf } from '../../components/VersionsSheet.jsx'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import TrainerHome from './TrainerHome.jsx'
@@ -151,12 +152,27 @@ describe('the money', () => {
   })
 })
 
+it('lists the questionnaires answered, newest first, inactive students included, and opens the answers', async () => {
+  const form = (id, name, n) => ({ id, name, sentAt: at(ago(n)) })
+  person('Steady', days(28), { entry: { forms: [form('f1', 'Older', 3)] } })
+  person('Away', [50], { inactive: true, entry: { forms: [form('f2', 'Newer', 1)] } })
+  answer()
+  await mount()
+  expect(rows('Answered questionnaires').map(r => r.querySelector('strong').textContent)).toEqual(['Away', 'Steady'])
+  expect(rows('Answered questionnaires')[0].textContent).toContain('Newer')
+  expect(rows('Answered questionnaires')[0].textContent).toContain(dateOf(at(ago(1))))
+  act(() => rows('Answered questionnaires')[0].click())
+  expect(where()).toBe('/home')
+  expect(useUI.getState().sheets[0].render(() => {}).props).toMatchObject({ sid: 'Away', fid: 'f2', studentName: 'Away' })
+})
+
 it('leaves out the cards that have nothing', async () => {
   person('Steady', days(28)); answer()
   await mount()
   expect(card('Needs attention')).toBeUndefined()
   expect(card('Messages this week')).toBeUndefined()
   expect(card('To confirm')).toBeUndefined()
+  expect(card('Answered questionnaires')).toBeUndefined()
 })
 
 it('invites the trainer to add the first student', async () => {

@@ -1,5 +1,5 @@
 // The first tab of a student's page (spec section 8): the week, the last workout, the messages, the
-// private notes, the plan, the money and the options. An invited student has no `view`: the money, the
+// private notes, the plan, the questionnaires, the money and the options. An invited student has no `view`: the money, the
 // notes and the phone. One who left has the money and the notes, only the money once the account is deleted.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -21,6 +21,7 @@ import Icon from '../../components/Icon.jsx'
 import DietCard from '../../components/DietCard.jsx'
 import StudentDetail from './StudentDetail.jsx'
 import StudentFinance from './StudentFinance.jsx'
+import StudentForms from './StudentForms.jsx'
 import { askUnlink, hasLeft, lastWorkoutText, say } from './Students.jsx'
 import { useBilling } from './use-billing.js'
 
@@ -139,6 +140,7 @@ export default function StudentSummary({ student, view, input, engagement }) {
   const plan = <>
     <StudentDetail student={student} paused={entry?.block?.paused} />
     <DietCard student={student} paused={entry?.block?.paused} />
+    <StudentForms student={student} />
   </>
   // Reactivating a student may issue the invoice that is due.
   const options = <Options student={student} onSaved={billing.load} />

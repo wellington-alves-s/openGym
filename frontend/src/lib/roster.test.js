@@ -35,10 +35,16 @@ describe('roster', () => {
   })
 
   it('has no level for a student who could not be read, was not sent, or when nothing came', () => {
-    const none = { level: null, sinceLast: null, messages: [] }
+    const none = { level: null, sinceLast: null, messages: [], forms: [] }
     expect(one(student('a'), [sent('a', [], { unreadable: true })])).toMatchObject(none)
     expect(one(student('a'), [sent('other', [1])])).toMatchObject(none)
     expect(one(student('a'), null)).toMatchObject(none)
+  })
+
+  it('carries the questionnaires answered, of a student who could not be read too', () => {
+    const forms = [{ id: 'f', name: 'Anamnesis', sentAt: 1 }]
+    expect(one(student('a'), [sent('a', [1], { forms })]).forms).toEqual(forms)
+    expect(one(student('a'), [sent('a', [], { unreadable: true, forms })]).forms).toEqual(forms)
   })
 
   it('carries the messages', () => {

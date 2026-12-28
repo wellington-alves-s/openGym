@@ -2542,6 +2542,11 @@ export const PT_BR_OVERRIDES = {
   'Write the question text.': 'Escreva o texto da pergunta.',
   'You can keep up to {0} questionnaires. Delete one to make room.': 'Você pode guardar até {0} questionários. Exclua um para abrir espaço.',
   'What you typed and did not save will be lost.': 'O que você digitou e não salvou será perdido.',
+  'Your student will no longer be asked to answer it.': 'Seu aluno não terá mais este pedido para responder.',
+  'No questionnaires yet. Make one in Models to send it.': 'Ainda não há questionários. Crie um em Modelos para enviar.',
+  'This student already has {0} questionnaires to answer. Cancel one to send another.': 'Este aluno já tem {0} questionários para responder. Cancele um para enviar outro.',
+  'You can send up to {0} questionnaires to one student.': 'Você pode enviar até {0} questionários para um aluno.',
+  'These answers are no longer available.': 'Estas respostas não estão mais disponíveis.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

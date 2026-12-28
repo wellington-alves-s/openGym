@@ -1,5 +1,5 @@
-// The Home of an approved trainer: how many students are at each level, who needs attention and what
-// they wrote this week, and which payments wait for a yes. Read from the server on every visit and kept nowhere else.
+// The Home of an approved trainer: how many students are at each level, who needs attention, what they
+// wrote and answered this week, and which payments wait for a yes. Read from the server on every visit and kept nowhere else.
 import { useNavigate } from 'react-router-dom'
 import { t } from '../../lib/i18n.js'
 import { fmtDate } from '../../lib/format.js'
@@ -11,6 +11,8 @@ import { tappable } from '../../lib/use-sheet-keyboard.js'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import LevelChip from '../../components/LevelChip.jsx'
+import { formAnswersSheet } from '../../components/FormAnswers.jsx'
+import { dateOf } from '../../components/VersionsSheet.jsx'
 import { BillingTags, LoadFailed, lastWorkoutText, newStudentSheet, useStudents } from './Students.jsx'
 import { useBilling } from './use-billing.js'
 
@@ -28,8 +30,10 @@ export default function TrainerHome() {
   const overdue = [...bills.values()].filter(b => b.invoices?.some(x => isOverdue(x, billing.today)) && !slipping.some(s => s.id === b.id))
   const attention = [...slipping, ...overdue.map(b => students.find(s => s.id === b.id) || b)]
   const messages = students.flatMap(s => s.messages.map(m => ({ ...m, student: s }))).sort((a, b) => b.at - a.at)
+  // From `linked`: being inactive hides no answers.
+  const answered = linked.flatMap(s => s.forms.map(f => ({ ...f, student: s }))).sort((a, b) => b.sentAt - a.sentAt)
   const open = sid => { openedStudentFrom(sid, '/home'); nav('/students/' + sid) }
-  const row = (key, student, children) => <div key={key} className="row" style={{ padding: '8px 0' }} {...tappable(() => open(student.id))}>
+  const row = (key, student, children, onTap = () => open(student.id)) => <div key={key} className="row" style={{ padding: '8px 0' }} {...tappable(onTap)}>
     <div style={{ flex: 1, minWidth: 0 }}>
       <strong style={{ overflowWrap: 'anywhere' }}>{student.name}</strong>
       {children}
@@ -71,6 +75,13 @@ export default function TrainerHome() {
             <div style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.text}</div>
             <div className="small dim">{fmtDate(workoutDay(m), true)}</div>
           </>))}
+        </div>}
+        {!!answered.length && <div className="card">
+          <h2>{t('Answered questionnaires')}</h2>
+          {answered.map(f => row(f.id, f.student, <>
+            <div style={{ overflowWrap: 'anywhere' }}>{f.name}</div>
+            <div className="small dim">{dateOf(f.sentAt)}</div>
+          </>, () => formAnswersSheet(f.student.id, f.id, f.student.name)))}
         </div>}
       </>}
   </div>

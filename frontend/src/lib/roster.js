@@ -17,8 +17,8 @@ export function roster(students, engagement, today) {
   const sent = new Map((engagement || []).map(e => [e.id, e]))
   return students.filter(s => s.status === 'active').map(student => {
     const e = sent.get(student.id)
-    if (!e || e.unreadable) return { ...student, level: null, sinceLast: null, stopped: null, messages: [] }
+    if (!e || e.unreadable) return { ...student, level: null, sinceLast: null, stopped: null, messages: [], forms: e?.forms || [] }
     const { level, sinceLast, stopped } = engagementOf(engagementInput({ ...e, student, today }))
-    return { ...student, level, sinceLast, stopped, messages: e.messages }
+    return { ...student, level, sinceLast, stopped, messages: e.messages, forms: e.forms || [] }
   })
 }
