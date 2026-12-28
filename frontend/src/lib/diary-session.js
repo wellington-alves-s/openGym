@@ -79,11 +79,16 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
   }
 
   // Applies `fn` to the queue in one transaction. When the database refuses, the result stays here.
-  async function commit(fn = q => q) {
+  // `fresh`: what was edited here just now. It is stamped past what another tab queued unseen, unless
+  // a newer edit of this tab took its place meanwhile. The update may run twice, so it only reads.
+  async function commit(fn = q => q, fresh = []) {
     if (wiped) return
     const mine = unsaved
     try {
-      const kept = await db.update(key('queue'), q => fn(newest(q ?? {}, mine)))
+      const kept = await db.update(key('queue'), q => {
+        const last = fresh.filter(c => unsaved[changeKey(c)] === c)
+        return fn(newest(last.reduce((all, c) => enqueue(all, c), q ?? {}), mine))
+      })
       if (wiped) return   // wiped while the write was out: nothing comes back to memory
       stored = kept
       seen = true
@@ -297,10 +302,11 @@ export function createDiarySession({ uid, db = sharedDb(), api = trainerApi, tod
     // Resolves once the changes are on the device; the send goes on by itself.
     async write(changes) {
       await restore()
-      const merged = changes.reduce(enqueue, queue())
-      unsaved = { ...unsaved, ...Object.fromEntries(changes.map(c => [changeKey(c), merged[changeKey(c)]])) }
+      const merged = changes.reduce((all, c) => enqueue(all, c), queue())
+      const fresh = Object.fromEntries(changes.map(c => [changeKey(c), merged[changeKey(c)]]))
+      unsaved = { ...unsaved, ...fresh }
       emit()
-      await commit()
+      await commit(undefined, Object.values(fresh))
       flush().catch(e => console.warn('diary send', e))
     },
     flush,

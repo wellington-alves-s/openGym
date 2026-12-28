@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyToMonth } from '../../../api/diary.js'
 import { openDiaryDb } from './diary-db.js'
 import { createDiarySession, diaryPending, diarySession, flushDiary, forgetDiary, wipeDiary } from './diary-session.js'
 import { emptyFoods, emptyMonth } from './diary-queue.js'
@@ -35,6 +36,37 @@ describe('the device queue', () => {
     await a.load(); await b.load()
     await a.write([lunch]); await b.write([dinner])
     expect(Object.keys(await db.get('u1|queue')).sort()).toEqual(['m|2026-12-27|dinner', 'm|2026-12-27|lunch'])
+  })
+
+  it('the last edit wins over what another tab queued with a later stamp, on the server too', async () => {
+    const typed = (at, note) => ({ ...lunch, at, entry: entry('lunch', note) })
+    const db = mem(), a = session(db), api = offline(), b = session(db, { api })
+    await a.load(); await b.load()
+    await a.write([typed(50, 'first')])   // ahead of this clock, and not read by b
+    await b.write([typed(20, 'second')])
+    const [kept] = Object.values(await db.get('u1|queue'))
+    expect(kept).toMatchObject({ at: 51, entry: { note: 'second' } })
+    expect(b.getState().months['2026-12'].days[TODAY].meals.lunch.note).toBe('second')
+    // the first text may have reached the server already
+    const now = Date.now(), before = applyToMonth(emptyMonth(), typed(50, 'first'), now).month
+    expect(applyToMonth(before, kept, now)).toMatchObject({ stale: false, month: { days: { [TODAY]: { meals: { lunch: { note: 'second' } } } } } })
+  })
+
+  it('an edit whose write is retried late does not overtake the next edit of the same tab', async () => {
+    const real = mem(), held = gate()
+    let first = true
+    const db = { ...real, update: async (k, fn) => {
+      if (first && k === 'u1|queue' && s.pending()) { first = false; await held.wait }
+      return real.update(k, fn)
+    } }
+    const s = session(db)
+    await s.load()
+    const one = s.write([{ ...lunch, entry: entry('lunch', 'old') }])
+    await vi.waitFor(() => expect(first).toBe(false))
+    await s.write([{ ...lunch, entry: entry('lunch', 'new') }])
+    held.open()
+    await one
+    expect((await db.get('u1|queue'))['m|2026-12-27|lunch']).toMatchObject({ at: 11, entry: { note: 'new' } })
   })
 
   it('without IndexedDB says it does not keep, and still works', async () => {
