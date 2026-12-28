@@ -267,8 +267,9 @@ of the menu, so publishing a new plan leaves it as it was. On the device the mon
 this, and tomorrow's), the foods and the send queue are in their own IndexedDB (`lib/diary-db.js`, memory only
 without it), never in `localStorage` or `useStore`, so the diary cannot stop a workout from being saved; the phones
 also keep the queue in a file. `lib/diary.js` (the day, adherence, CSV) and `lib/diary-queue.js` are pure,
-`lib/diary-session.js` caches and sends; a change leaves the queue only once accepted, a refused one stays marked,
-signing out drops the cache and keeps the queue for that account, and deleting the account drops both. The trainer
+`lib/diary-session.js` caches and sends; a change leaves the queue once the server took it or already had a newer
+one, a refused one stays marked, signing out drops the cache and keeps the queue for that account, and deleting the
+account drops both. The trainer
 reads a month (`/students/:sid/diary`, kept in memory only, audited as `student.diary` with none of its content) only
 while the student's `diet` share is on and the accepted consent text is 3 or later (`sharesOf`; each share has its own
 minimum version), else the answer is `{ shared: false }`. `projectDiary` builds it field by field from the day of the
@@ -292,7 +293,9 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
 `api/cashbook.js` (nor these), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js` (and the version-2 line of `views/MyTrainer.jsx`
-follows `sharesOf`), the measurement keys of `lib/measurements.js` in `api/student-projection.js`, and the food
+follows `sharesOf`), the measurement keys of `lib/measurements.js` in `api/student-projection.js`, the food
+diary's merge rule (`applyToMonth` and `applyToFoods` in `api/diary.js`, `mergeMonth` and `mergeFoods` in
+`lib/diary-queue.js`; nothing compares them), and the food
 diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares
 them), and with nothing comparing them 20 meals a day in `components/DiaryDay.jsx`, the dates of
 `components/DiaryMealSheet.jsx` (the server takes a day more at each end) and the send lots of `lib/diary-queue.js`
