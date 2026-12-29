@@ -67,7 +67,8 @@ Tudo é guardado em kg, cm e mm; a tela mostra na unidade de quem olha, menos do
 na 3b. Uma ficha só, com as seções que se abrem, sem escolher protocolo antes: cada resultado aparece quando há o
 que o calcule. **(minha decisão)**
 
-**Uma avaliação por data e por aluno.** Criar outra na mesma data abre a existente. **(minha decisão)**
+**Uma avaliação por data, por aluno e por personal.** Criar outra na mesma data abre a existente; a de um personal
+anterior não conta nem aparece. A data não pode ser futura. **(minha decisão)**
 
 ### Resultados
 
@@ -108,6 +109,8 @@ Os limites e faixas são conferidos no servidor e no app, com um teste que compa
   perde nada do que compartilha.
 - Desligar a chave: o personal deixa de ver e de registrar avaliações; o aluno continua com as dele. A chave é a
   forma de retirar a autorização. **(minha decisão)**
+- Um app desatualizado não conhece a chave nova: chave que não vem no pedido mantém o valor guardado, para ele
+  não desligar a autorização sem querer nem ser recusado.
 - Sem autorização, o cartão do personal diz que o aluno ainda não autorizou e onde ele liga. Nada é criado.
 
 ## Junto com o Corpo
@@ -123,7 +126,8 @@ sincronização) usa sempre e só os dados do próprio aluno.
   avaliação. Os valores entram mesmo que o aluno não tenha ligado aquele campo.
 - Sexo, nascimento e altura da ficha valem só para as contas daquela data; nunca trocam os do perfil.
 - **Mesma data nas duas fontes:** aparece o valor do personal; o do aluno continua guardado e volta se a
-  avaliação for apagada.
+  avaliação for apagada. Com duas avaliações na mesma data (personais diferentes), vale inteira a concluída por
+  último, sem juntar campos das duas.
 - **Avançado:** numa data em que a ficha tem dobras, toda a conta vem da ficha; nas outras, dos dados do aluno.
   Nunca se calcula com dobras das duas fontes.
 - **Gordura pela bioimpedância** tem linha própria no gráfico de gordura do Avançado, e o cartão aparece também
@@ -144,7 +148,8 @@ sincronização) usa sempre e só os dados do próprio aluno.
   responde 404, como aluno desconhecido.
 - **Desvincular:** o personal perde o acesso na hora; o aluno mantém tudo (também nos gráficos). Um novo personal
   não vê as anteriores.
-- **Conta do personal apagada ou desativada:** vale como desvincular.
+- **Conta do personal apagada ou desativada:** para o acesso, vale como desvincular (os rascunhos seguem a regra
+  abaixo).
 - **Rascunhos:** são apagados quando o vínculo termina (desvincular ou conta do personal apagada), porque ninguém
   mais poderia ler, exportar ou apagar. Com a chave desligada ou o personal desativado ficam guardados,
   invisíveis. **(minha decisão)**
@@ -156,8 +161,9 @@ sincronização) usa sempre e só os dados do próprio aluno.
 
 O aluno lê as avaliações e vê os gráficos sem rede: o app guarda uma cópia das concluídas por conta, fora do
 documento sincronizado, como faz com o plano alimentar. A cópia nunca entra no backup nem é enviada de volta, é
-conferida antes de ser lida, atualiza-se ao abrir o app e as telas do Corpo ou de avaliações, e é apagada quando o
-aluno apaga o registro ou a conta. Do lado do personal, tudo fica só na memória.
+conferida antes de ser lida e atualiza-se ao abrir o app e as telas do Corpo ou de avaliações. Um registro apagado
+sai dela na hora; sair da conta, trocar de conta ou apagá-la limpa a cópia, como a do plano alimentar.
+Desvincular **não** a limpa: as avaliações continuam do aluno. Do lado do personal, tudo fica só na memória.
 
 ## Privacidade
 
