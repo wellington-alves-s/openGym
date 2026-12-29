@@ -2566,6 +2566,9 @@ export const PT_BR_OVERRIDES = {
   'This removes it for good, also from what your trainer sees.': 'Ele é excluído de vez, também do que o seu personal vê.',
   'This questionnaire is no longer available.': 'Este questionário não está mais disponível.',
   'Your last changes were not saved.': 'Suas últimas alterações não foram salvas.',
+  'Sum of skinfolds ({0})': 'Soma das dobras ({0})',
+  'Ideal heart rate range': 'Faixa ideal de frequência cardíaca',
+  'Deleted a physical assessment': 'Excluiu uma avaliação física',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

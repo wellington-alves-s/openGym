@@ -27,6 +27,16 @@ function weightKgAt(S, d) {
   return Number.isFinite(kg) && kg > 0 ? kg : null
 }
 
+/** The smallest state assessmentOf reads, from one assessment record's content (kg and cm). */
+export const sheetSource = ({ date, profile = {}, values = {} }) => ({
+  unit: 'kg',
+  sex: profile.sex ?? null,
+  birthDate: profile.birthDate ?? null,
+  heightCm: profile.heightCm ?? null,
+  bodyweight: values.weightKg != null ? [{ d: date, w: values.weightKg }] : [],
+  measurements: [{ ...values, d: date }],
+})
+
 /** { d, age, sex, weightKg, fat: { jp7, jp3 }, simple, advanced, ideal, missing } for date `d`. */
 export function assessmentOf(S, d) {
   const sex = normalizeSex(S?.sex)

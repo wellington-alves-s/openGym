@@ -214,3 +214,11 @@ describe('the questionnaires between trainer and student', () => {
       'Withdrew questionnaire answers', 'Deleted a questionnaire', 'Created a questionnaire template', 'Changed a questionnaire template', 'Deleted a questionnaire template'])
   })
 })
+
+describe('the physical assessments', () => {
+  it('names each assessment event', () => {
+    const evs = ['assessment.create', 'assessment.conclude', 'assessment.update', 'assessment.read', 'assessment.delete']
+    expect(evs.map(auditLabel)).toEqual(['Started a physical assessment', 'Concluded a physical assessment', 'Corrected a physical assessment',
+      'Read physical assessments', 'Deleted a physical assessment'])
+  })
+})

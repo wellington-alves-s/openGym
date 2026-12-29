@@ -89,7 +89,13 @@ const LABELS = {
   'form.delete': () => t('Deleted a questionnaire'),
   'form-model.create': () => t('Created a questionnaire template'),
   'form-model.update': () => t('Changed a questionnaire template'),
-  'form-model.delete': () => t('Deleted a questionnaire template')
+  'form-model.delete': () => t('Deleted a questionnaire template'),
+  // Physical assessments. Never a value or a note; either side may delete one.
+  'assessment.create': () => t('Started a physical assessment'),
+  'assessment.conclude': () => t('Concluded a physical assessment'),
+  'assessment.update': () => t('Corrected a physical assessment'),
+  'assessment.read': () => t('Read physical assessments'),
+  'assessment.delete': () => t('Deleted a physical assessment')
 }
 // An unknown event is shown raw rather than dropped or rendered as "undefined": a dashboard
 // that is one version behind the server should still say *something* truthful.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assessmentOf, assessmentSeries, latestAssessment } from './body-assessment.js'
+import { assessmentOf, assessmentSeries, latestAssessment, sheetSource } from './body-assessment.js'
 
 const D = '2026-11-01'
 const FOLDS = { skChest: 20, skMidaxillary: 15, skTriceps: 10, skSubscapular: 15, skAbdominal: 20, skSuprailiac: 10, skThigh: 10 }
@@ -142,5 +142,29 @@ describe('latestAssessment', () => {
     const a = latestAssessment({ unit: 'kg' }, '2026-11-11')
     expect(a.d).toBe('2026-11-11')
     expect(a.fat).toEqual({ jp7: null, jp3: null })
+  })
+})
+
+describe('sheetSource', () => {
+  const profile = { sex: 'm', birthDate: '1996-03-10', heightCm: 175 }
+
+  it('is the smallest state the assessment reads, in kg', () => {
+    expect(sheetSource({ date: D, profile, values: { weightKg: 80, skChest: 20 } })).toEqual({
+      unit: 'kg', sex: 'm', birthDate: '1996-03-10', heightCm: 175,
+      bodyweight: [{ d: D, w: 80 }], measurements: [{ d: D, weightKg: 80, skChest: 20 }],
+    })
+  })
+
+  it('has no weigh-in without a weight, and nulls for a missing profile', () => {
+    expect(sheetSource({ date: D, profile: {}, values: {} })).toEqual({
+      unit: 'kg', sex: null, birthDate: null, heightCm: null, bodyweight: [], measurements: [{ d: D }],
+    })
+  })
+
+  it('gives the same numbers as the same readings logged by the student', () => {
+    const values = { weightKg: 80, ...FOLDS, bnWrist: 5.6, bnFemur: 9.5 }
+    const a = assessmentOf(sheetSource({ date: D, profile, values }), D)
+    const b = assessmentOf(base(), D)
+    expect(a).toEqual(b)
   })
 })
