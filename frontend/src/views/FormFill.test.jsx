@@ -240,9 +240,11 @@ describe('saving as they type', () => {
   })
 })
 
+// The retry goes over every draft left in the module, so only this test's questionnaire is counted.
+const puts = () => saveFormDraft.mock.calls.filter(c => c[0] === fid)
+const online = () => act(async () => { window.dispatchEvent(new Event('online')) })
+
 describe('a save that failed is tried again by itself', () => {
-  const puts = () => saveFormDraft.mock.calls.filter(c => c[0] === fid)
-  const online = () => act(async () => { window.dispatchEvent(new Event('online')) })
   const visibility = state => act(async () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
     document.dispatchEvent(new Event('visibilitychange'))
@@ -272,6 +274,15 @@ describe('a save that failed is tried again by itself', () => {
     expect(puts()).toHaveLength(2)
     await online()
     expect(puts()).toHaveLength(3)
+  })
+
+  it('not for a draft that was saved, but for a number that is not one', async () => {
+    await open()
+    await type('Hours of sleep?', 'abc')
+    await wait()
+    await online()
+    await visibility('visible')
+    expect(puts()).toHaveLength(1)
   })
 
   it('with one save in the air at most', async () => {
@@ -333,6 +344,38 @@ describe('text that can no longer be saved', () => {
     await leave()
     await open()
     expect(text()).not.toContain(LOST)   // said once: the draft is gone
+  })
+
+  it.each([
+    ['cancelled', refused('cancelled'), 'Your trainer cancelled this request', () => myForm.mockResolvedValue(got({ status: 'cancelled' }))],
+    ['gone', refused('', 404), 'This questionnaire is no longer available.', () => myForm.mockRejectedValue(refused('', 404))],
+  ])('is said on coming back after a retry was refused with nobody on the screen: %s', async (_, error, message, change) => {
+    await failAndLeave()
+    saveFormDraft.mockRejectedValue(error)
+    await online()
+    expect(toast).toHaveBeenCalledWith(message)
+    const before = puts().length
+    await online()
+    change()
+    await open()
+    expect(text()).toContain(LOST)
+    expect(puts()).toHaveLength(before)
+  })
+
+  it('refused with nobody on the screen and writable again, keeps the text, says so and waits for an edit', async () => {
+    await failAndLeave()
+    saveFormDraft.mockRejectedValue(refused('not-linked'))
+    await online()
+    const before = puts().length
+    saveFormDraft.mockResolvedValue({ ok: true })
+    await open()
+    expect(field('Your goal?').value).toBe('Strength')
+    expect(text()).toContain('Could not save. Try again.')
+    expect(puts()).toHaveLength(before)
+    await type('Your goal?', 'Strength again')
+    await wait()
+    expect(puts()).toHaveLength(before + 1)
+    expect(text()).toContain('Saved')
   })
 
   it('is said when the save on leaving is refused while the screen loads again', async () => {

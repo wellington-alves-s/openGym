@@ -69,13 +69,15 @@ function flush(d) {
       if (d.values !== values) { if (!d.timer) flush(d); return }
       // A value that could not go is not confirmed: it stays here.
       if (!invalid.length) drafts.delete(d.key)
+      else d.saved = values
       tell(d.key, invalid.length ? null : 'saved')
     },
     e => {
       d.flight = null
       if (drafts.get(d.key) !== d || d.held || userId() !== d.uid) return
       const stop = stopOf(e)
-      if (stop) { clearTimeout(d.timer); drafts.delete(d.key) }
+      // With nobody on the screen the text is kept, unsent, for the next one to say what became of it.
+      if (stop) { clearTimeout(d.timer); if (screens.has(d.key)) drafts.delete(d.key); else d.refused = d.values }
       else if (e?.data?.code === 'bad-answers') d.refused = values
       tell(d.key, stop || (offline(e) ? 'offline' : 'failed'))
       // A change made while it was out, its timer already spent.
@@ -96,9 +98,10 @@ async function hold(key) {
 }
 const release = d => { if (d) { d.held = false; flush(d) } }
 
-// A save that failed is tried again once the connection or the page is back, as DiarySync does. Not one whose send,
-// withdraw or delete is under way; flush holds back the rest.
-function retry() { for (const d of drafts.values()) if (!pending.has(d.key)) flush(d) }
+// A save that failed is tried again once the connection or the page is back, as DiarySync does. Not one that was
+// saved (a number that is not one keeps its draft), nor one whose send, withdraw or delete is under way; flush holds
+// back the rest. Sent again it could overwrite what was typed since on another device.
+function retry() { for (const d of drafts.values()) if (d.values !== d.saved && !pending.has(d.key)) flush(d) }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', retry)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retry() })
@@ -170,7 +173,11 @@ function Fill({ uid, fid }) {
       if (form.status === 'pending' && trainerName) {
         setValues(v => v ?? valuesFrom(form.questions, form.answers))
         const d = drafts.get(key)
-        if (d) flush(d)
+        if (d) {
+          flush(d)
+          // Refused while nobody was here: it goes again only once it is changed.
+          if (d.values === d.refused) setStatus('failed')
+        }
       } else {   // nothing can be written to it any more
         const d = drafts.get(key)
         if (d && unsent(d, form.answers)) setLost(true)
