@@ -922,8 +922,9 @@ unencrypted: whoever can read the folder or the archive can read them. No device
 upload again, so never leave that folder out. `data/diary/` holds the students' food diaries, health
 data and unencrypted too; a device keeps only the latest months of one. `data/forms/` holds the
 students' questionnaire answers, health data as well, unencrypted, and the app keeps no copy on any device,
-except a CSV the student exports: a phone keeps it in the app's cache until the next export or file
-download there, a sign-out, an account switch or the account's deletion. Worth knowing before you ship the
+except a CSV the student exports: a phone keeps it in the app's cache until the next diary or assessments
+export or file download there, a sign-out, an account switch or the account's deletion from that phone.
+Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 
