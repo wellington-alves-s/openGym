@@ -42,11 +42,14 @@ deixaria os valores editáveis e sujeitos a conflito de sincronização.
 ## A ficha
 
 Uma avaliação tem data, o `trainerId`, situação (rascunho ou concluída), os dados usados nas contas, os valores e
-uma observação para o aluno (até 2000 caracteres). Todo campo é opcional; concluir exige ao menos um valor.
+uma observação para o aluno (até 2000 caracteres). Todo campo é opcional; concluir exige ao menos um valor
+medido (o peso ou qualquer campo dos outros grupos; sexo, nascimento e altura não contam).
 
 **Dados das contas** (cópia guardada na ficha, para o resultado não mudar depois): sexo, data de nascimento,
-altura e peso. O app os preenche com o que o personal já pode ver do aluno e, senão, com a avaliação anterior; o
-personal confere e corrige.
+altura e peso. O app preenche sexo, nascimento e altura com o que o personal já pode ver do aluno e, senão, com
+a avaliação anterior; o personal confere e corrige. O **peso começa vazio**, com o último conhecido como
+sugestão: só o peso digitado entra nas contas e nos gráficos, para um peso antigo não virar medida nova.
+**(minha decisão)**
 
 | Grupo | Campos | Unidade | Faixa aceita |
 |---|---|---|---|
@@ -82,8 +85,11 @@ que o calcule. **(minha decisão)**
 | Rascunho | vê, edita, conclui, apaga | não vê |
 | Concluída | vê, corrige, apaga | vê, exporta, apaga |
 
-- O rascunho salva sozinho. Sem rede, o que foi digitado continua na tela e o app avisa; se o app fechar, perde-se
-  o que não foi salvo. Duas telas abertas na mesma ficha: a segunda gravação recebe 409 e o personal decide.
+- O rascunho salva sozinho. A correção de uma concluída **não**: vale quando o personal toca em **Salvar**, para
+  o aluno não ver um valor pela metade. **(minha decisão)**
+- Sem rede, o que foi digitado continua na tela e o app avisa; se o app fechar, perde-se
+  o que não foi salvo.
+- Duas telas abertas na mesma ficha: a segunda gravação recebe 409 e o personal decide.
 - Corrigir uma concluída muda o que o aluno vê; a ficha mostra a data da última alteração.
 - O personal pode apagar as suas (medida errada, aluno errado). **(minha decisão)**
 - Apagar pelo aluno remove o registro inteiro, também do que o personal vê.
@@ -94,8 +100,9 @@ Os limites e faixas são conferidos no servidor e no app, com um teste que compa
 ## Autorização
 
 - O texto de consentimento passa à **versão 5** e ganha uma chave **Avaliação física**, ao lado de Medidas, Fotos
-  e Dieta, desligada até o aluno ligar: "Seu personal registra medidas, dados do coração e do condicionamento seus.
-  Você pode ler, exportar e apagar."
+  e Dieta, desligada até o aluno ligar: "Seu personal registra avaliações físicas suas: peso, altura, sexo, data
+  de nascimento, dobras, medidas, bioimpedância e dados do coração e do condicionamento. Ele pode gerar e
+  compartilhar um PDF delas. Você pode ler, exportar e apagar." A chave vale mesmo com Medidas desligada.
 - Vale só com a chave ligada **e** o texto 5 aceito. Quem entra agora aceita no convite; quem já está vinculado
   recebe o cartão de confirmação em Meu personal, que passa a citar a novidade. Quem já confirmou o texto 4 não
   perde nada do que compartilha.
@@ -105,20 +112,29 @@ Os limites e faixas são conferidos no servidor e no app, com um teste que compa
 
 ## Junto com o Corpo
 
-Só **concluídas** entram, e só nas telas do Corpo (abas Peso, Medidas e Avançado, do aluno e a visão que o
-personal tem dele). A junção é feita na leitura: o que grava (Registrar, meta, importação, backup, CSV de treinos,
+Só **concluídas** entram, e só na tela do Corpo (abas Peso, Medidas e Avançado, do aluno e a visão que o personal
+tem dele). A junção é feita na leitura: o que grava (Registrar, meta, importação, backup, CSV de treinos,
 sincronização) usa sempre e só os dados do próprio aluno.
 
-- **Peso e medidas:** os valores da ficha entram nas séries, mesmo que o aluno não tenha ligado aquele campo. O
-  ponto vindo do personal é identificado como tal.
-- **Mesma data nas duas fontes:** o gráfico mostra o valor do personal; o do aluno continua guardado e volta se a
+- **Tudo o que o Corpo mostra lê a mesma junção**, para a tela não ter dois "pesos atuais": valor atual e
+  variação, distância da meta, ritmo semanal, "Todas as pesagens", histórico de medidas, IMC e gráficos.
+  **(minha decisão)**
+- Uma linha vinda do personal é identificada como tal; o aluno não a edita nem apaga ali, e tocar nela abre a
+  avaliação. Os valores entram mesmo que o aluno não tenha ligado aquele campo.
+- Sexo, nascimento e altura da ficha valem só para as contas daquela data; nunca trocam os do perfil.
+- **Mesma data nas duas fontes:** aparece o valor do personal; o do aluno continua guardado e volta se a
   avaliação for apagada.
 - **Avançado:** numa data em que a ficha tem dobras, toda a conta vem da ficha; nas outras, dos dados do aluno.
   Nunca se calcula com dobras das duas fontes.
-- **Gordura pela bioimpedância** tem linha própria no gráfico de gordura. Não se mistura com as dobras nem com o
-  campo "Gordura corporal" que o aluno digita.
-- Na visão do personal, a junção aparece onde o aluno compartilha Medidas; sem isso, continua "não compartilhado"
-  e as avaliações são lidas no cartão de avaliações.
+- **Gordura pela bioimpedância** tem linha própria no gráfico de gordura do Avançado, e o cartão aparece também
+  quando ela é o único dado de gordura. Não se mistura com as dobras nem com o campo "Gordura corporal" que o
+  aluno digita.
+- **Todo valor da ficha tem evolução:** massa muscular, água, gordura visceral, metabolismo basal, massa óssea,
+  frequência de repouso e VO2máx aparecem na aba Medidas, num grupo "Avaliação", só quando há dado e só para
+  leitura. **(minha decisão)**
+- Na visão do personal, a junção só acontece onde o aluno compartilha Medidas. Sem isso o Corpo dele fica como
+  hoje (o peso, que sempre é compartilhado, mostra só as pesagens do aluno) e as avaliações são lidas no cartão
+  de avaliações.
 
 ## Acesso, vínculo e exclusão
 
@@ -129,6 +145,9 @@ sincronização) usa sempre e só os dados do próprio aluno.
 - **Desvincular:** o personal perde o acesso na hora; o aluno mantém tudo (também nos gráficos). Um novo personal
   não vê as anteriores.
 - **Conta do personal apagada ou desativada:** vale como desvincular.
+- **Rascunhos:** são apagados quando o vínculo termina (desvincular ou conta do personal apagada), porque ninguém
+  mais poderia ler, exportar ou apagar. Com a chave desligada ou o personal desativado ficam guardados,
+  invisíveis. **(minha decisão)**
 - **Conta do aluno apagada:** a pasta é apagada, com o modo personal ligado ou não.
 - **`TRAINER_MODE` desligado:** as rotas não existem; o que está no disco fica.
 - Bloqueio por cobrança e aluno marcado como inativo não mudam nada aqui.
@@ -187,8 +206,8 @@ API gerada, lista COPY do `Dockerfile`, textos novos em todos os pacotes de idio
 ## Testes
 
 - Regras: faixas, campos, concluir sem valor, uma por data, frequência máxima e zonas.
-- Junção (funções puras): mesma data, apagada, rascunho fora, dobras de uma fonte só, campo desligado, unidade em
-  lb e in, e que quem grava nunca recebe os valores do personal.
+- Junção (funções puras): mesma data, apagada, rascunho fora, dobras de uma fonte só, campo desligado, peso não
+  digitado, unidade em lb e in, e que quem grava nunca recebe os valores do personal.
 - Acesso: outro personal, ex-personal, aluno sem autorização (chave desligada ou texto antigo), outro aluno e
   conta sem papel recebem a recusa; o aluno nunca recebe rascunho.
 - Vida: desvincular, apagar conta de aluno e de personal, sair da conta e trocar de conta sem sobrar valor.
