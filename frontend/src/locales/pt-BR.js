@@ -2569,6 +2569,15 @@ export const PT_BR_OVERRIDES = {
   'Sum of skinfolds ({0})': 'Soma das dobras ({0})',
   'Ideal heart rate range': 'Faixa ideal de frequência cardíaca',
   'Deleted a physical assessment': 'Excluiu uma avaliação física',
+  'The student has not authorised physical assessments yet. It is turned on in My trainer.': 'O aluno ainda não autorizou avaliações físicas. Dá para ligar em Meu personal.',
+  'You can keep up to {0} assessments of one student.': 'Você pode guardar até {0} avaliações de um aluno.',
+  'Between {0} and {1}. Not saved.': 'Entre {0} e {1}. Não foi salvo.',
+  'Correct the marked fields first.': 'Corrija primeiro os campos marcados.',
+  'The assessment changed somewhere else': 'A avaliação mudou em outro lugar',
+  'Could not load the assessment. Check your connection and try again.': 'Não foi possível carregar a avaliação. Verifique a conexão e tente de novo.',
+  'This assessment is no longer available.': 'Esta avaliação não está mais disponível.',
+  'Delete the assessment?': 'Excluir a avaliação?',
+  'The draft is deleted for good.': 'O rascunho é excluído de vez.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

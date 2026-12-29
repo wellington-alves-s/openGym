@@ -15,8 +15,9 @@ const DEBOUNCE_MS = 800
 const notSent = () => new Error(t('Could not save. Try again.'))
 
 // load(key) → { plan, rev }; save(key, plan, rev) → { rev }. held(e) → { plan, rev }, what the server
-// holds, from a save's 409. changedText: what a 409 says.
-export function createDietDrafts({ load, save, held = () => null, changedText = () => t('The meal plan changed somewhere else') }) {
+// holds, from a save's 409. sent(plan): what `save` really sends of it, when that is not all; held()
+// answers in that form. changedText: what a 409 says.
+export function createDietDrafts({ load, save, held = () => null, sent = plan => plan, changedText = () => t('The meal plan changed somewhere else') }) {
   const changedElsewhere = () => Object.assign(new Error(changedText()), { status: 409 })
   const sessions = new Map()   // key → session, only while the page is open or holds unsaved edits
   const loading = new Map()    // key → the load under way
@@ -39,13 +40,13 @@ export function createDietDrafts({ load, save, held = () => null, changedText = 
       clearTimeout(s.timer); s.timer = null
       if (s.stopped || s.held || s.inFlight || !s.dirty) return
       s.dirty = false; s.failed = false
-      const sent = JSON.stringify(s.plan)
+      const out = JSON.stringify(sent(s.plan))
       s.inFlight = save(key, s.plan, s.rev)
         .then(({ rev }) => { s.rev = rev; s.unanswered = []; setStatus('ready') })
         .catch(e => {
           s.dirty = true
           if (e?.status !== 409) {
-            s.unanswered.push(sent)   // the server may have stored it all the same
+            s.unanswered.push(out)   // the server may have stored it all the same
             s.failed = true; setStatus('unsaved'); return
           }
           const theirs = held(e)
@@ -115,19 +116,24 @@ export function createDietDrafts({ load, save, held = () => null, changedText = 
 
   /* Publish and restore, which change the revision too: sends what is waiting, holds further saves,
      calls fn(rev) → { rev, plan? }, adopts both and lets go. What was typed during a publish is saved
-     afterwards. Rejects without calling fn while the edits cannot be sent. */
+     afterwards. Rejects without calling fn while the edits cannot be sent. An fn that saves the plan
+     itself puts what it sent on its error as `sent`: the server may have stored it all the same. */
   async function run(key, fn) {
     const s = sessions.get(key)
     if (!s || s.running) throw notSent()
     if (s.stopped) throw changedElsewhere()
     s.running = true
     try {
-      const sent = await s.flush()
+      const saved = await s.flush()
       if (sessions.get(key) !== s) throw notSent()
       if (s.stopped) throw changedElsewhere()
-      if (!sent) throw notSent()
+      if (!saved) throw notSent()
       s.held = true
-      const res = await fn(s.rev).catch(e => { if (e?.status === 409) s.conflict(); throw e })
+      const res = await fn(s.rev).catch(e => {
+        if (e?.status === 409) s.conflict()
+        else if (e?.sent) s.unanswered.push(JSON.stringify(e.sent))
+        throw e
+      })
       s.rev = res.rev
       if (res.plan) { s.plan = res.plan; s.dirty = false; clearTimeout(s.timer); s.timer = null }
       s.status = 'ready'; emit()

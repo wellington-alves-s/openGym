@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as server from '../../../api/assessments.js'
 import {
   ASSESSMENT_LIMITS, CIRCUMFERENCES, HEIGHT_RANGE, VALUE_RANGES, assessmentGroups, assessmentsCsv, fieldLabel, fieldUnit,
-  fromShown, heartOf, outOfRange, prefillOf, resultsOf, toShown, validContent,
+  fromShown, heartOf, outOfRange, prefillOf, resultsOf, shownRange, toShown, validContent,
 } from './assessments.js'
 import { bodyFatOf } from './body-fat.js'
 import { csvField } from './export-csv.js'
@@ -88,6 +88,23 @@ describe('units', () => {
   it('keeps empty empty, and leaves an out of range number to outOfRange', () => {
     for (const v of [null, undefined, '']) expect([fromShown('waist', v, 'kg'), toShown('waist', v, 'kg')]).toEqual([null, null])
     expect(fromShown('weightKg', 8, 'kg')).toBe(8)
+  })
+})
+
+describe('shownRange', () => {
+  it('is rounded inwards in the shown unit', () => {
+    expect(shownRange('weightKg', 'kg')).toEqual([20, 400])
+    expect(shownRange('weightKg', 'lb')).toEqual([44.1, 881.84])   // 44.09 lb is 19.999 kg
+    expect(shownRange('heightCm', 'lb')).toEqual([19.69, 102.36])
+    expect(shownRange('bioBone', 'kg')).toEqual([0.5, 10])
+  })
+
+  it('every bound it shows is accepted when typed', () => {
+    for (const unit of ['kg', 'lb']) for (const key of ['heightCm', ...Object.keys(VALUE_RANGES)]) for (const shown of shownRange(key, unit)) {
+      const v = fromShown(key, shown, unit)
+      const content = { date: '2026-12-20', profile: key === 'heightCm' ? { heightCm: v } : {}, values: key === 'heightCm' ? {} : { [key]: v }, note: '' }
+      expect(outOfRange(content), `${key} ${shown} ${unit}`).toEqual([])
+    }
   })
 })
 

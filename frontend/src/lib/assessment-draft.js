@@ -1,0 +1,37 @@
+// The draft of a physical assessment, saved by itself (createDietDrafts). Its key is '<sid>/<aid>' and its `plan`
+// is the record's content as typed, out of range values included; only validContent of it is sent. A concluded
+// record never opens as a draft: the student reads it, and the server would take the save.
+import { validContent } from './assessments.js'
+import { listStudentAssessments, saveAssessment } from './assessments-api.js'
+import { createDietDrafts } from './diet-draft.js'
+import { t } from './i18n.js'
+
+export const assessmentKey = (sid, aid) => `${sid}/${aid}`
+export const isDraft = record => record.concludedAt == null
+export const changedText = () => t('The assessment changed somewhere else')
+
+export const assessmentDrafts = createDietDrafts({
+  load: async key => {
+    const [sid, aid] = key.split('/')
+    const { shared, assessments } = await listStudentAssessments(sid)
+    const rec = shared && assessments.find(a => a.id === aid)
+    if (!rec || !isDraft(rec)) throw new Error('not a draft')
+    const { date, profile, values, note } = rec
+    return { plan: { date, profile, values, note }, rev: rec._rev }
+  },
+  save: async (key, plan, rev) => ({ rev: (await saveAssessment(...key.split('/'), validContent(plan), rev)).assessment._rev }),
+  sent: validContent,
+  held: e => {
+    const rec = e.data?.assessment
+    return rec && isDraft(rec) ? { plan: validContent(rec), rev: rec._rev } : null
+  },
+  changedText,
+})
+
+/* A save or the conclusion made inside run(). A 409 that holds what was just sent, `done` or not as asked, is
+   an earlier try whose answer was lost: that record is the answer. → the record */
+export const settled = (request, content, done) => request.then(r => r.assessment, e => {
+  const rec = e?.status === 409 && e.data?.assessment
+  if (rec && isDraft(rec) === !done && JSON.stringify(validContent(rec)) === JSON.stringify(content)) return rec
+  throw Object.assign(e, { sent: content })
+})

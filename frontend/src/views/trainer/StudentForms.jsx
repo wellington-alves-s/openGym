@@ -1,5 +1,6 @@
 // The Assessments card on a student's page: what was asked of them, to send another, cancel one not yet
-// answered or read one that was. A student who has not joined has none of it.
+// answered or read one that was, and their physical assessments (PhysicalAssessments). A student who has not
+// joined has none of it. `view`: the student's data (lib/student-view.js), absent while it is not read.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUI } from '../../store/useUI.js'
 import { t, tn } from '../../lib/i18n.js'
@@ -13,6 +14,7 @@ import Icon from '../../components/Icon.jsx'
 import ModelPickerSheet from '../../components/ModelPickerSheet.jsx'
 import { formAnswersSheet } from '../../components/FormAnswers.jsx'
 import { dateOf } from '../../components/VersionsSheet.jsx'
+import PhysicalAssessments from './PhysicalAssessments.jsx'
 
 const errorText = e => {
   // The student deleted it, the template is gone or the link ended: trying again would not help.
@@ -24,7 +26,7 @@ const errorText = e => {
   return t('Could not save. Try again.')
 }
 
-export default function StudentForms({ student }) {
+export default function StudentForms({ student, view }) {
   const sid = student.id
   const joined = student.status === 'active'
   // null while loading, 'failed', else the server's list, newest first.
@@ -42,10 +44,14 @@ export default function StudentForms({ student }) {
   useEffect(() => { load() }, [load])
 
   if (!joined || forms === null) return null
-  if (forms === 'failed') return <div className="card" role="alert">
-    <strong>{t('Assessments')}</strong>
-    <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
-    <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+  const physical = <PhysicalAssessments sid={sid} view={view} />
+  if (forms === 'failed') return <div className="card">
+    <div role="alert">
+      <strong>{t('Assessments')}</strong>
+      <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
+      <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+    </div>
+    {physical}
   </div>
 
   // The list is read again whatever the answer was: a lost one may still have made or cancelled it.
@@ -97,5 +103,6 @@ export default function StudentForms({ student }) {
     <div style={{ marginTop: 12 }}>
       <Button size="sm" variant="primary" aria-disabled={busy} onClick={send}>{t('Send questionnaire')}</Button>
     </div>
+    {physical}
   </div>
 }

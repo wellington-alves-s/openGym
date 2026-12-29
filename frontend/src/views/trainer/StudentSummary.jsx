@@ -140,7 +140,7 @@ export default function StudentSummary({ student, view, input, engagement }) {
   const plan = <>
     <StudentDetail student={student} paused={entry?.block?.paused} />
     <DietCard student={student} paused={entry?.block?.paused} />
-    <StudentForms student={student} />
+    <StudentForms student={student} view={view} />
   </>
   // Reactivating a student may issue the invoice that is due.
   const options = <Options student={student} onSaved={billing.load} />

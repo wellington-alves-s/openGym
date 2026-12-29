@@ -15,6 +15,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const api = vi.hoisted(() => ({ listStudentForms: vi.fn(), askForm: vi.fn(), getStudentForm: vi.fn(), cancelForm: vi.fn(), listFormModels: vi.fn() }))
 vi.mock('../../lib/forms-api.js', async load => ({ ...(await load()), ...api }))
+const physical = vi.hoisted(() => ({ listStudentAssessments: vi.fn() }))
+vi.mock('../../lib/assessments-api.js', async load => ({ ...(await load()), ...physical }))
 
 const T = Date.UTC(2026, 9, 5, 12)
 const DAY = 864e5
@@ -46,6 +48,7 @@ const tapRow = async i => { await act(async () => rows()[i].querySelector('[role
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset()
   api.listStudentForms.mockResolvedValue([])
+  physical.listStudentAssessments.mockReset().mockResolvedValue({ shared: true, assessments: [] })
   api.listFormModels.mockResolvedValue([{ id: 'm1', name: 'Anamnesis', updated: T, questions: 3 }])
   api.askForm.mockResolvedValue({ form: rec('n') })
   api.cancelForm.mockResolvedValue({ ok: true })
@@ -80,12 +83,14 @@ describe('the Assessments card', () => {
     await mount({ ...bia, status: 'invited' })
     expect(host.textContent).toBe('')
     expect(api.listStudentForms).not.toHaveBeenCalled()
+    expect(physical.listStudentAssessments).not.toHaveBeenCalled()
   })
 
   it('says when the list could not be read and tries again', async () => {
     api.listStudentForms.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([rec('p')])
     await mount()
     expect(host.querySelector('[role="alert"]').textContent).toContain('Assessments')
+    expect(host.textContent).toContain('Physical assessments')   // they do not depend on the questionnaires
     await press('Try again')
     expect(host.textContent).toContain('Form p')
   })

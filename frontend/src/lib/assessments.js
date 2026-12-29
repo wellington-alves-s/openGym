@@ -6,7 +6,7 @@ import { ageAt, normalizeBirthDate, normalizeSex } from './body-profile.js'
 import { bmi, latestWeighIn, normalizeHeightCm } from './bmi.js'
 import { csvField } from './export-csv.js'
 import { MEASUREMENT_FIELDS, measurementUnit } from './measurements.js'
-import { t } from './i18n-core.js'
+import { dateLocale, t } from './i18n-core.js'
 
 export const ASSESSMENT_LIMITS = { records: 100, note: 2000 }
 export const HEIGHT_RANGE = [50, 260]
@@ -66,6 +66,20 @@ export const toShown = (key, value, unit) => isBlank(value) ? null : round(value
 // Not fromMeasurementDisplay: that nulls an out of range number, and outOfRange has to see it.
 export const fromShown = (key, shown, unit) => isBlank(shown) ? null : round(shown / factor(key, unit), 1000)
 
+/** The range of a field in the shown unit, rounded inwards: 20 kg is 44.09 lb, which converts back to less than 20 kg. */
+export function shownRange(key, unit) {
+  const [min, max] = key === 'heightCm' ? HEIGHT_RANGE : VALUE_RANGES[key]
+  return [Math.ceil(min * factor(key, unit) * 100) / 100, Math.floor(max * factor(key, unit) * 100) / 100]
+}
+
+// Not fmtNum: it rounds to one decimal by default, and the record shows what was measured.
+export const fmtValue = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 2 })
+/** A kept value as text, in the unit it is shown in. */
+export const showValue = (key, value, unit) => {
+  const u = fieldUnit(key, unit)
+  return fmtValue(toShown(key, value, unit)) + (!u ? '' : u === '%' ? u : ' ' + u)
+}
+
 // As the server keeps it, or undefined when it is not a number inside the range.
 const numberIn = (v, [min, max]) => {
   if (!Number.isFinite(v)) return undefined
@@ -122,6 +136,31 @@ export function resultsOf(content) {
     heart: heartOf(values, profile, date),
     vo2max: values.vo2max ?? null,
   }
+}
+
+/** resultsOf as text: [{ title, tables: [[[label, value], ...], ...] }], without what has nothing to show. */
+export function resultSections(content, unit) {
+  const r = resultsOf(content)
+  const mass = (label, kg) => [label, showValue('weightKg', kg, unit)]
+  const results = [
+    r.foldSum !== null && [t('Sum of skinfolds ({0})', r.foldCount), fmtValue(r.foldSum) + ' mm'],
+    r.fat.jp7 !== null && [t('Jackson and Pollock 7 skinfolds'), fmtValue(r.fat.jp7) + '%'],
+    r.fat.jp3 !== null && [t('Jackson and Pollock 3 skinfolds'), fmtValue(r.fat.jp3) + '%'],
+    r.bmi !== null && [t('BMI'), fmtValue(r.bmi)],
+    r.ideal && [t('Ideal weight'), `${fmtValue(toShown('weightKg', r.ideal.minKg, unit))} – ${showValue('weightKg', r.ideal.maxKg, unit)}`],
+    ...(r.heart ? [
+      r.heart.estimated && [t('Estimated maximum heart rate'), r.heart.max + ' bpm'],
+      [t('Ideal heart rate range'), `${r.heart.low} – ${r.heart.high} bpm`],
+      [t('Heart rate limit'), r.heart.limit + ' bpm'],
+    ] : []),
+  ].filter(Boolean)
+  const simple = r.simple ? [mass(t('Fat mass'), r.simple.fat), mass(t('Lean mass'), r.simple.lean)] : []
+  const advanced = r.advanced ? [
+    mass(t('Fat mass'), r.advanced.fat), mass(t('Bone mass'), r.advanced.bone),
+    mass(t('Residual mass'), r.advanced.residual), mass(t('Muscle mass'), r.advanced.muscle),
+  ] : []
+  return [{ title: t('Results'), tables: [results] }, { title: t('Body composition'), tables: [simple, advanced] }]
+    .map(s => ({ ...s, tables: s.tables.filter(rows => rows.length) })).filter(s => s.tables.length)
 }
 
 /** What a new assessment starts from: the student's profile, else the newest concluded one. `lastKg` is a hint, never sent. */

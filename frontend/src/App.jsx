@@ -99,6 +99,7 @@ const StudentDiet = lazyView(() => import('./views/trainer/StudentDiet.jsx'))
 const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
 const FormModel = lazyView(() => import('./views/trainer/FormModel.jsx'))
 const StudentDiary = lazyView(() => import('./views/trainer/StudentDiary.jsx'))
+const StudentAssessment = lazyView(() => import('./views/trainer/StudentAssessment.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -369,6 +370,7 @@ function Shell() {
       <Route path="/students/:sid/files" element={<StudentFiles />} />
       <Route path="/students/:sid/diet" element={<StudentDiet />} />
       <Route path="/students/:sid/diary" element={<StudentDiary />} />
+      <Route path="/students/:sid/assessments/:aid" element={<StudentAssessment />} />
       {/* A student's draft program: the months, then a month's routines and the routine editor,
           on the workspace store of that month. */}
       <Route path="/students/:sid/plan" element={<PrescriptionWorkspace />}>

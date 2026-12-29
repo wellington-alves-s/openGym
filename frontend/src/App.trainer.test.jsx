@@ -7,6 +7,7 @@ import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { weightDecimals } from './lib/format.js'
 import { openStudentView, studentView } from './lib/student-view.js'
+import { api } from './lib/api.js'
 import { getModel, getRx, listStudents, saveRxDraft } from './lib/trainer-api.js'
 import { dropSession } from './views/trainer/PrescriptionWorkspace.jsx'
 import { dropSession as dropModel } from './views/trainer/ModelWorkspace.jsx'
@@ -104,6 +105,20 @@ describe('an approved trainer', () => {
     expect(nameField()).toBeTruthy()
     expect(getModel).toHaveBeenCalledWith('m1')
     expect(host.querySelector('#tabbar button.on').textContent).toBe('Models')
+  })
+
+  it('reaches a physical assessment of a student, with Students lit in the bar', async () => {
+    signIn(approved)
+    listStudents.mockResolvedValue([{ id: 'abc', name: 'Bia', status: 'active' }])
+    api.mockImplementation(async path => (path === '/api/trainer/students/abc/assessments'
+      ? { shared: true, assessments: [{ id: 'a1', date: '2026-12-20', profile: {}, values: {}, note: '', concludedAt: null, _rev: 1 }] } : {}))
+    try {
+      await open('#/students/abc/assessments/a1')
+      for (let i = 0; i < 40 && !host.querySelector('details'); i++) await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+      expect(window.location.hash).toBe('#/students/abc/assessments/a1')
+      expect(host.textContent).toContain('Conclude')
+      expect(host.querySelector('#tabbar button.on').textContent).toBe('Students')
+    } finally { listStudents.mockImplementation(async () => []); api.mockImplementation(() => Promise.resolve({})) }
   })
 
   it('has the five-tab bar, and skips the lifter onboarding and permission steps', async () => {
