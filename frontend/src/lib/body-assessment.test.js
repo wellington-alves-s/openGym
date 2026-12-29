@@ -111,6 +111,21 @@ describe('assessmentOf', () => {
   })
 })
 
+describe('assessmentOf with assessment sheets', () => {
+  const sheet = values => ({ id: 'a', date: D, profile: { sex: 'm', birthDate: '1996-03-10' }, values })
+  const own = base()
+
+  it('works out from the sheet, and only it, when it has a skinfold', () => {
+    const a = assessmentOf({ ...base(), own, sheets: { [D]: sheet({ skChest: 20 }) } }, D)
+    expect(a).toMatchObject({ sheet: 'a', weightKg: null, ideal: null, fat: { jp7: null, jp3: null } })
+  })
+
+  it('reads own, not the joined data, without a skinfold in the sheet', () => {
+    const joined = { ...base({ bodyweight: [{ d: D, w: 100 }] }), own, sheets: { [D]: sheet({ weightKg: 100 }) } }
+    expect(assessmentOf(joined, D)).toEqual(assessmentOf(own, D))
+  })
+})
+
 describe('assessmentSeries', () => {
   it('one point per computable date, in date order, skipping dates without a full protocol', () => {
     const S = base({ measurements: [

@@ -37,8 +37,17 @@ export const sheetSource = ({ date, profile = {}, values = {} }) => ({
   measurements: [{ ...values, d: date }],
 })
 
-/** { d, age, sex, weightKg, fat: { jp7, jp3 }, simple, advanced, ideal, missing } for date `d`. */
+/**
+ * { d, age, sex, weightKg, fat: { jp7, jp3 }, simple, advanced, ideal, missing } for date `d`. On data joined with
+ * the trainer's assessments (lib/assessment-merge.js), a date whose sheet has a skinfold comes from the sheet alone,
+ * with its id as `sheet`, and any other from the student's own data: the two are never mixed.
+ */
 export function assessmentOf(S, d) {
+  const rec = S?.sheets?.[d]
+  if (rec && Object.entries(rec.values).some(([k, v]) => k.startsWith('sk') && v != null)) {
+    return { ...assessmentOf(sheetSource(rec), d), sheet: rec.id }
+  }
+  if (S?.own) return assessmentOf(S.own, d)
   const sex = normalizeSex(S?.sex)
   const age = ageAt(S?.birthDate, d)
   const m = readingsOf(S, d)
