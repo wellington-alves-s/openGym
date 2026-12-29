@@ -3,9 +3,9 @@
 // back. Never trusted: a record off shape is ignored.
 
 const PREFIX = 'gym_assessments_v1:'
-// Counts removals and clears per account. Holds no data, so a clear leaves it behind: that is how a
-// request still out, in this tab or another, learns that its answer is old.
-const GONE = 'gym_assessments_gone:'
+// Counts removals and clears, so a request still out, in this tab or another, learns that its answer
+// is old. One number for every account: it outlives a clear and must not say who was here.
+const GONE = 'gym_assessments_gone'
 const EVENT = 'gym-assessments'
 const NONE = []
 
@@ -41,24 +41,24 @@ export function writeAssessmentCache(uid, list) {
 
 /** Differs after every removal or clear, and whenever the stored copy does. */
 export function assessmentStamp(uid) {
-  try { return localStorage.getItem(GONE + uid) + '|' + localStorage.getItem(PREFIX + uid) } catch { return '' }
+  try { return localStorage.getItem(GONE) + '|' + localStorage.getItem(PREFIX + uid) } catch { return '' }
 }
 
 // After the removal itself, which frees the room a full storage would need for this.
-const count = uid => {
-  try { localStorage.setItem(GONE + uid, String((Number(localStorage.getItem(GONE + uid)) || 0) + 1)) } catch { /* blocked: nothing is written either */ }
+const count = () => {
+  try { localStorage.setItem(GONE, String((Number(localStorage.getItem(GONE)) || 0) + 1)) } catch { /* blocked: nothing is written either */ }
 }
 
 export function removeFromAssessmentCache(uid, id) {
   if (!uid) return
   writeAssessmentCache(uid, readAssessmentCache(uid).filter(r => r.id !== id))
-  count(uid)
+  count()
 }
 
 export function clearAssessmentCache(uid) {
   if (!uid) return
   try { localStorage.removeItem(PREFIX + uid) } catch { /* blocked */ }
-  count(uid)
+  count()
   changed()
 }
 

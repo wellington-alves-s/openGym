@@ -59,7 +59,7 @@ describe('deleteAccount', () => {
     // a 401 elsewhere takes the user away while the deletion is still tidying up
     stopRest.mockImplementation(() => useStore.setState({ user: null }))
     await useStore.getState().deleteAccount('One')
-    expect(localStorage.getItem('gym_assessments_v1:' + USER.id)).toBeNull()
+    expect(Object.keys(localStorage).filter(k => k.startsWith('gym_assessments') && k.includes(USER.id))).toEqual([])
   })
 
   it('refused by the server: throws, and this device is left exactly as it was', async () => {

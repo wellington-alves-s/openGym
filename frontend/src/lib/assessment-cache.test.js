@@ -54,9 +54,8 @@ describe('assessment cache', () => {
     expect(readAssessmentCache('u1').map(r => r.id)).toEqual(['a2'])
   })
 
-  it('changes the stamp on every removal and clear, even of nothing, and only for that account', () => {
+  it('changes the stamp on every removal and clear, even of nothing', () => {
     const seen = [assessmentStamp('u1')]
-    const other = assessmentStamp('u2')
     removeFromAssessmentCache('u1', 'not-there')
     seen.push(assessmentStamp('u1'))
     removeFromAssessmentCache('u1', 'not-there')
@@ -66,7 +65,6 @@ describe('assessment cache', () => {
     clearAssessmentCache('u1')
     seen.push(assessmentStamp('u1'))
     expect(new Set(seen).size).toBe(5)
-    expect(assessmentStamp('u2')).toBe(other)
   })
 
   it('tells subscribers of writes, removals, clears and another tab, until cancelled', () => {
