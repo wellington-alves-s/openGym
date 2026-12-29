@@ -18,6 +18,8 @@ import { diaryRoutes } from './diary-routes.js';
 import { formRoutes } from './form-routes.js';
 import { listForms } from './forms-store.js';
 import { statusOf } from './forms.js';
+import { assessmentRoutes } from './assessment-routes.js';
+import { removeDrafts } from './assessments-store.js';
 import { readBillingFile, removeBillingFile } from './billing-store.js';
 import { emptyRx, checkBundle, programOf, saveDraft, publishDraft, restoreVersion, rxView, versionOf, currentOf } from './rx.js';
 import { createStudentInvite, dropStudentInvites, findStudentInvite, burnStudentInvite } from './student-invite.js';
@@ -68,6 +70,8 @@ export function unlinkStudent({ db, DATA, saveDb }, trainerId, studentId) {
   if (account) delete account.trainerId;
   const dropped = dropStudentInvites(db, { trainerId, studentId });
   if (account || dropped) saveDb();   // the link is cut first: that is the part that guards the student's data
+  // Nobody could read or delete a draft once the link is gone.
+  removeDrafts(DATA, studentId, trainerId);
   const rec = readStudent(DATA, trainerId, studentId);
   if (!rec || rec.status === 'unlinked') return !!account || dropped;
   writeStudent(DATA, trainerId, { ...rec, status: 'unlinked', unlinkedAt: Date.now() });
@@ -76,8 +80,9 @@ export function unlinkStudent({ db, DATA, saveDb }, trainerId, studentId) {
 
 // A trainer who is deleted or disabled: every student loses the link, every record is closed.
 export function detachTrainer(ctx, trainerId) {
-  detachStudentsOf(ctx.db, trainerId);
-  for (const rec of listStudents(ctx.DATA, trainerId)) unlinkStudent(ctx, trainerId, rec.id);
+  // The detached accounts too: listStudents skips a damaged record, and that student's drafts must go as well.
+  const ids = new Set([...detachStudentsOf(ctx.db, trainerId), ...listStudents(ctx.DATA, trainerId).map(r => r.id)]);
+  for (const id of ids) unlinkStudent(ctx, trainerId, id);
   dropStudentInvites(ctx.db, { trainerId });
   ctx.saveDb();
 }
@@ -349,6 +354,7 @@ export function trainerRoutes({
     ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }),
     ...diaryRoutes({ json, readBody, audit, DATA, db, studentSession, rxGuard, linkedDayOf }),
     ...formRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }),
+    ...assessmentRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }),
 
     'GET /api/trainer/students': async (req, res) => {
       const trainer = trainerGuard(req, res); if (!trainer) return;

@@ -46,6 +46,7 @@ test('every route the server registers is in openapi.yaml, and nothing else is',
     ...routeKeys(read(path.join(API, 'diet-routes.js'))),
     ...routeKeys(read(path.join(API, 'diary-routes.js'))),
     ...routeKeys(read(path.join(API, 'form-routes.js'))),
+    ...routeKeys(read(path.join(API, 'assessment-routes.js'))),
     ...routeKeys(read(path.join(API, 'file-routes.js')))
   ]);
   const ops = new Set(specOperations(spec));

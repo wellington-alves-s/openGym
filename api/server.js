@@ -21,6 +21,8 @@ import { billingKey } from './billing-routes.js';
 import { dietKey } from './diet-routes.js';
 import { formKey } from './form-routes.js';
 import { removeForms } from './forms-store.js';
+import { assessmentKey } from './assessment-routes.js';
+import { removeAssessments } from './assessments-store.js';
 import { diaryKey } from './diary-routes.js';
 import { removeDiary } from './diary-store.js';
 import { cashbookKey } from './cashbook-routes.js';
@@ -1493,6 +1495,7 @@ function removeAccount(u) {
   try { removeDietEverywhere(DATA, u.id); } catch (e) { console.error('trainer: could not remove the diet plans of', u.id, e.message); }
   try { removeDiary(DATA, u.id); } catch (e) { console.error('diary: could not remove the diary of', u.id, e.message); }
   try { removeForms(DATA, u.id); } catch (e) { console.error('forms: could not remove the questionnaires of', u.id, e.message); }
+  try { removeAssessments(DATA, u.id); } catch (e) { console.error('assessments: could not remove the physical assessments of', u.id, e.message); }
   if (u.role === 'trainer') detachTrainer({ db, DATA, saveDb }, u.id);
   // A deleted account takes the records it kept as a trainer (names, phones, e-mails, notes) with it,
   // also when trainer mode was turned off before.
@@ -3156,7 +3159,7 @@ const server = http.createServer(async (req, res) => {
   // above stays a plain lookup, and so csrfOk and the catch-all see one name for every file.
   const mm = /^\/api\/media\/([0-9a-f]{64})$/.exec(url.pathname);
   if (mm) { key = req.method + ' /api/media/{hash}'; req.mediaHash = mm[1]; }
-  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || fileKey(req, url.pathname) || dietKey(req, url.pathname) || formKey(req, url.pathname) || diaryKey(req, url.pathname) || key;
+  else key = trainerStudentKey(req, url.pathname) || trainerModelKey(req, url.pathname) || joinKey(req, url.pathname) || billingKey(req, url.pathname) || cashbookKey(req, url.pathname) || fileKey(req, url.pathname) || dietKey(req, url.pathname) || formKey(req, url.pathname) || assessmentKey(req, url.pathname) || diaryKey(req, url.pathname) || key;
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (!csrfOk(req, key)) {

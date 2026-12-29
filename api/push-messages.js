@@ -22,6 +22,7 @@ const COPY = {
       trainer: 'Your trainer asked you to answer a questionnaire',
       student: '{0} answered a questionnaire',
     },
+    assessment: 'Your trainer recorded an assessment',
   },
   'pt-BR': {
     restTitle: 'Descanso terminado 💪',
@@ -43,6 +44,7 @@ const COPY = {
       trainer: 'Seu personal pediu que você responda um questionário',
       student: '{0} respondeu um questionário',
     },
+    assessment: 'Seu personal registrou uma avaliação',
   },
 };
 
@@ -112,6 +114,11 @@ export function formPush(lang, from, studentId, name = '') {
     title: 'openGym', body: body.replace('{0}', () => name), tag: `form-${studentId}`,
     open: from === 'trainer' ? '#/forms' : `#/students/${studentId}`,
   };
+}
+
+// A physical assessment concluded (assessment-routes.js), to the student: nothing of what is in it.
+export function assessmentPush(lang) {
+  return { title: 'openGym', body: copyFor(lang === 'pt' ? 'pt-BR' : lang).assessment, tag: 'assessment', open: '#/forms' };
 }
 
 // The missed-workout nudge (nudge.js). Its copy is translated in the frontend packs and generated
