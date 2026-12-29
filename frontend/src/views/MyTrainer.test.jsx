@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyTrainer from './MyTrainer.jsx'
 import { writeCache } from '../lib/prescription-cache.js'
 import { readDietCache, writeDietCache } from '../lib/diet-cache.js'
+import { readAssessmentCache, writeAssessmentCache } from '../lib/assessment-cache.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -322,5 +323,15 @@ describe('MyTrainer', () => {
       await act(() => mocks.confirmSheet.mock.calls[0][0].onConfirm())
       expect(readDietCache('u1')).toBeNull()
     })
+  })
+
+  it('keeps the physical assessments when the student leaves: they stay theirs', async () => {
+    store.user = { id: 'u1' }
+    writeAssessmentCache('u1', [{ id: 'a1', date: '2026-01-10', profile: {}, values: {}, note: '', concludedAt: 5 }])
+    const host = await open()
+    tap(button(host, 'Leave trainer'))
+    await act(() => mocks.confirmSheet.mock.calls[0][0].onConfirm())
+    expect(mocks.leaveTrainer).toHaveBeenCalledTimes(1)
+    expect(readAssessmentCache('u1')).toHaveLength(1)
   })
 })

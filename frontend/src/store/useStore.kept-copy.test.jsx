@@ -89,4 +89,21 @@ describe('another account on a copy whose session ended', () => {
     useStore.getState().setUser({ id: 'yuri', name: 'Yuri' })
     expect(localStorage.getItem('gym_diet_v1:olga')).toBeNull()
   })
+
+  it('a sign-out forgets that account\'s assessments, and only that one', async () => {
+    useStore.setState({ S: { ...clone(DEF), _ts: 500 }, user: { id: 'stud1', name: 'Bia' }, ready: true })
+    localStorage.setItem('gym_assessments_v1:stud1', '[]')
+    localStorage.setItem('gym_assessments_v1:other', '[]')
+    api.mockResolvedValue({})
+    await useStore.getState().signOut({ force: true })
+    expect(localStorage.getItem('gym_assessments_v1:stud1')).toBeNull()
+    expect(localStorage.getItem('gym_assessments_v1:other')).not.toBeNull()
+  })
+
+  it('another account signing in forgets the assessments of the one before', () => {
+    olgasCopy()
+    localStorage.setItem('gym_assessments_v1:olga', '[]')
+    useStore.getState().setUser({ id: 'yuri', name: 'Yuri' })
+    expect(localStorage.getItem('gym_assessments_v1:olga')).toBeNull()
+  })
 })
