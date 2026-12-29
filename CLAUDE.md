@@ -293,8 +293,9 @@ actively linked student, never a cancelled one, and answers only once sent. The 
 or without a link; saving, sending and withdrawing need the trainer who asked, still linked and approved, and sending
 needs `consent: true` (apart from the share switches). Answers are health data: no questionnaire name, question or
 answer goes to the log, the audit (events carry no `msg`) or a push notice. Deleting the account removes the folder, `TRAINER_MODE` on or
-not. On the device all of it is kept in memory only, never in `useStore` or `localStorage`; the student's CSV is
-`components/forms-export.js`, and the trainer's Home gets those sent in the last 7 days from `/api/trainer/engagement`.
+not. On the device all of it is kept in memory only, never in `useStore` or `localStorage`, except a CSV the student
+exports (`components/forms-export.js`): a phone keeps it in `Cache/shared-files/` until the next `saveFile`, a sign-out,
+an account switch or the account's deletion, and the trainer's Home gets those sent in the last 7 days from `/api/trainer/engagement`.
 
 ### Sync
 

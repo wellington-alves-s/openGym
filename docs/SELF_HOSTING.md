@@ -559,7 +559,7 @@ TRAINER_MODE=1             # personal trainers and their students
   Deleting the student's account deletes the folder, with trainer mode on or off; deleting a trainer
   account deletes their templates, not the students' requests. The student can export everything as
   CSV under **Settings → Assessments**; the JSON backup does not include it. The admin dashboard
-  shows none of it. The activity log records that a questionnaire was asked, cancelled, sent,
+  shows no questionnaire, question or answer. The activity log records that a questionnaire was asked, cancelled, sent,
   withdrawn, read by the trainer or deleted, and that a template was made, changed or deleted, with
   who did it and for whom, never a name of a questionnaire, a question or an answer. Whoever can
   open `./data` or a backup of it can read everything.
@@ -921,8 +921,9 @@ holds financial records: trainers' Pix keys, every invoice and the trainers' cas
 unencrypted: whoever can read the folder or the archive can read them. No device keeps a copy to
 upload again, so never leave that folder out. `data/diary/` holds the students' food diaries, health
 data and unencrypted too; a device keeps only the latest months of one. `data/forms/` holds the
-students' questionnaire answers, health data as well, unencrypted, and the app keeps no copy on any device.
-Worth knowing before you ship the
+students' questionnaire answers, health data as well, unencrypted, and the app keeps no copy on any device,
+except a CSV the student exports: a phone keeps it in the app's cache until the next export or file
+download there, a sign-out, an account switch or the account's deletion. Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 
