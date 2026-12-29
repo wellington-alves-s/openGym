@@ -145,14 +145,15 @@ sincronização) usa sempre e só os dados do próprio aluno.
 - Uma pasta por aluno, `DATA_DIR/assessments/<studentId>/`, com um arquivo por avaliação, nunca na pasta do
   personal nem junto de `forms/`. Só um arquivo ausente se lê como vazio.
 - O personal só alcança avaliações com o seu `trainerId`, de um aluno com vínculo ativo que autorize. O resto
-  responde 404, como aluno desconhecido.
+  responde 404, como aluno desconhecido; só a lista de um aluno vinculado sem autorização diz que não há
+  autorização (como no diário), para o cartão poder avisar.
 - **Desvincular:** o personal perde o acesso na hora; o aluno mantém tudo (também nos gráficos). Um novo personal
   não vê as anteriores.
-- **Conta do personal apagada ou desativada:** para o acesso, vale como desvincular (os rascunhos seguem a regra
-  abaixo).
-- **Rascunhos:** são apagados quando o vínculo termina (desvincular ou conta do personal apagada), porque ninguém
-  mais poderia ler, exportar ou apagar. Com a chave desligada ou o personal desativado ficam guardados,
-  invisíveis. **(minha decisão)**
+- **Conta do personal apagada ou desativada:** o app já encerra o vínculo nos dois casos, então vale como
+  desvincular.
+- **Rascunhos:** são apagados quando o vínculo termina (desvincular, ou personal apagado ou desativado), porque
+  ninguém mais poderia ler, exportar ou apagar. Com a chave desligada ficam guardados, invisíveis.
+  **(minha decisão)**
 - **Conta do aluno apagada:** a pasta é apagada, com o modo personal ligado ou não.
 - **`TRAINER_MODE` desligado:** as rotas não existem; o que está no disco fica.
 - Bloqueio por cobrança e aluno marcado como inativo não mudam nada aqui.
