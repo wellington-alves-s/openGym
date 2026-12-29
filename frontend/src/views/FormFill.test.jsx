@@ -207,7 +207,8 @@ describe('saving as they type', () => {
 
   it.each([
     ['a cancelled request', refused('cancelled'), 'Your trainer cancelled this request'],
-    ['a request that is gone', refused('', 404), 'Your trainer cancelled this request'],
+    ['a request that is gone', refused('', 404), 'This questionnaire is no longer available.'],
+    ['a cancel answered with a 404', refused('cancelled', 404), 'Your trainer cancelled this request'],
     ['a trainer no longer linked', refused('not-linked'), 'Can no longer be sent'],
     ['one sent elsewhere', refused('already-sent'), 'Already sent from another device'],
   ])('stops saving after %s, and keeps the text', async (_, error, message) => {
@@ -236,6 +237,140 @@ describe('saving as they type', () => {
     await open()
     expect(field('Hours of sleep?').value).toBe('abc')
     expect(text()).not.toContain('Saved')
+  })
+})
+
+describe('a save that failed is tried again by itself', () => {
+  const puts = () => saveFormDraft.mock.calls.filter(c => c[0] === fid)
+  const online = () => act(async () => { window.dispatchEvent(new Event('online')) })
+  const visibility = state => act(async () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  afterEach(() => { delete document.visibilityState })
+  const failOnce = async (error = offline()) => {
+    saveFormDraft.mockRejectedValueOnce(error)
+    await open()
+    await type('Your goal?', 'Strength')
+    await wait()
+  }
+
+  it.each([['the connection is back', online], ['the page is visible again', () => visibility('visible')]])('when %s', async (_, back) => {
+    await failOnce()
+    await back()
+    expect(puts()).toEqual([[fid, { goal: 'Strength' }], [fid, { goal: 'Strength' }]])
+    expect(text()).toContain('Saved')
+    await back()
+    expect(puts()).toHaveLength(2)
+  })
+
+  it('also after the screen was left, but not while the page is hidden', async () => {
+    await failOnce()
+    saveFormDraft.mockRejectedValueOnce(offline())
+    await leave()
+    await visibility('hidden')
+    expect(puts()).toHaveLength(2)
+    await online()
+    expect(puts()).toHaveLength(3)
+  })
+
+  it('with one save in the air at most', async () => {
+    await failOnce()
+    saveFormDraft.mockReturnValueOnce(later().promise)
+    await online()
+    await online()
+    await visibility('visible')
+    expect(puts()).toHaveLength(2)
+  })
+
+  it.each([['a refusal of what was typed', refused('bad-answers')], ['a stop', refused('cancelled')]])('not after %s', async (_, error) => {
+    await failOnce(error)
+    await online()
+    expect(puts()).toHaveLength(1)
+  })
+
+  it('not while a send is under way, nor once it went', async () => {
+    await failOnce()
+    const post = later()
+    sendForm.mockReturnValue(post.promise)
+    await click('No')
+    await click('Send')
+    await run(() => { confirm() })
+    await online()
+    await run(() => post.done({ form: { status: 'sent', sentAt: 2 } }))
+    await online()
+    expect(puts()).toHaveLength(1)
+  })
+
+  it("not under another account's session", async () => {
+    await failOnce()
+    await act(async () => useStore.setState({ user: { id: 's2', role: 'student', trainer: { name: 'Rui' } } }))
+    await online()
+    expect(puts()).toHaveLength(1)
+  })
+})
+
+describe('text that can no longer be saved', () => {
+  const LOST = 'Your last changes were not saved.'
+  const failAndLeave = async () => {
+    saveFormDraft.mockRejectedValue(offline())
+    await open()
+    await type('Your goal?', 'Strength')
+    await wait()
+    await leave()
+  }
+
+  it.each([
+    ['cancelled', () => myForm.mockResolvedValue(got({ status: 'cancelled' }))],
+    ['sent from elsewhere', () => myForm.mockResolvedValue(got({ status: 'sent', sentAt: 2, answers: { goal: 'other' } }))],
+    ['without a trainer', () => myForm.mockResolvedValue(got({}, null))],
+    ['gone', () => myForm.mockRejectedValue(refused('', 404))],
+  ])('is said on coming back to one %s', async (_, change) => {
+    await failAndLeave()
+    change()
+    await open()
+    expect(text()).toContain(LOST)
+    await leave()
+    await open()
+    expect(text()).not.toContain(LOST)   // said once: the draft is gone
+  })
+
+  it('is said when the save on leaving is refused while the screen loads again', async () => {
+    const put = later(), read = later()
+    saveFormDraft.mockReturnValueOnce(put.promise)
+    await open()
+    await type('Your goal?', 'Strength')
+    await leave()
+    myForm.mockReturnValue(read.promise)
+    await open()
+    await run(() => put.fail(refused('', 404)))
+    await run(() => read.fail(refused('', 404)))
+    expect(text()).toContain(LOST)
+  })
+
+  it('left while it loads, a 404 leaves the save on the way to say so', async () => {
+    const read = later()
+    await failAndLeave()
+    const put = later()
+    saveFormDraft.mockReturnValue(put.promise)
+    myForm.mockReturnValue(read.promise)
+    await open()
+    await leave()
+    await run(() => read.fail(refused('', 404)))
+    toast.mockClear()
+    await run(() => put.fail(refused('', 404)))
+    expect(toast).toHaveBeenCalledWith('This questionnaire is no longer available.')
+  })
+
+  it('is not said when what was sent holds the same answers, nor with nothing unsaved', async () => {
+    await failAndLeave()
+    myForm.mockResolvedValue(got({ status: 'sent', sentAt: 2, answers: { goal: 'Strength' } }))
+    await open()
+    expect(text()).not.toContain(LOST)
+    await leave()
+    myForm.mockResolvedValue(got({ status: 'cancelled' }))
+    await open()
+    expect(text()).not.toContain(LOST)
   })
 })
 

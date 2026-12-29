@@ -37,7 +37,7 @@ export function deleteAccountError(e) {
   return t('Couldn’t delete the account. Nothing was removed.')
 }
 
-export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, exportDiary, exportForms, hasMedia, done }) {
+export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, exportDiary, exportForms, formsUnread, hasMedia, done }) {
   const user = useStore(s => s.user)
   const [typed, setTyped] = useState('')
   const [step, setStep] = useState('name')   // 'name' | 'confirm'
@@ -83,9 +83,9 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, expor
         ? <Button icon="share" onClick={exportBackupZip}>{t('Export with photos & videos (.zip)')}</Button>
         : <Button icon="share" onClick={exportBackup}>{t('Export backup (JSON)')}</Button>}
       {exportDiary && <><div style={{ height: 8 }} /><Button icon="share" onClick={exportDiary}>{t('Export diary (CSV)')}</Button></>}
-      {exportForms && <>
+      {(exportForms || formsUnread) && <>
         <div className="small" style={{ margin: '12px 0 8px' }}>{t('Your questionnaire answers are deleted too. The backup does not include them.')}</div>
-        <Button icon="share" onClick={exportForms}>{t('Export (CSV)')}</Button>
+        {exportForms && <Button icon="share" onClick={exportForms}>{t('Export (CSV)')}</Button>}
       </>}
       {blocked ? <div className="small" role="alert" style={errStyle}>{blocked}</div> : <form onSubmit={next} noValidate style={{ marginTop: 18 }}>
         <label className="small" htmlFor="delete-account-name" style={{ display: 'block', marginBottom: 6 }}>{t('Type {0} to confirm.', name)}</label>
@@ -137,7 +137,7 @@ function DeviceConfirm({ onConfirmed }) {
 
 // The diary and the questionnaires are asked about inside the open sheet, which shows each export once read.
 function SheetWithExports({ studentUid, ...props }) {
-  return <DeleteAccountSheet {...props} exportDiary={useDiaryExport(studentUid)} exportForms={useFormsExport(studentUid)} />
+  return <DeleteAccountSheet {...props} exportDiary={useDiaryExport(studentUid)} {...useFormsExport(studentUid)} />
 }
 
 // The row on the Account page. `done` runs once the account is gone (Settings goes home);

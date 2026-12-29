@@ -1,6 +1,6 @@
 // Questionnaires on the app side: the rules of api/forms.js, what the fields of a form hold, and the starter
 // anamnesis. An answer leaves the device in exactly the shape the server's cleanAnswers takes.
-import { t } from './i18n-core.js'
+import { dateLocale, t } from './i18n-core.js'
 import { parseDecimal } from './foods.js'
 import { csvField } from './export-csv.js'
 import { fmtDate, fmtPlate, isoOf } from './format.js'
@@ -62,12 +62,17 @@ const own = (obj, id) => (Object.hasOwn(obj, id) ? obj[id] : undefined)
 const isBlank = v => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length)
 const isDate = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s }
 
-// A point or comma before groups of three is thousands, as in parseGrouped (foods.js), but stricter: the first group
-// does not start with 0 and the separator never changes, so "0,500" is a half and "1.500,250" is refused.
+// A point or comma before groups of three is thousands, unless it is the app language's decimal sign: in Portuguese
+// "72,500" is 72.5 and "1.500" is 1500. The first group does not start with 0 and the separator never changes, so
+// "0,500" is a half and "1.500,250" is refused.
 const GROUPED = /^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/
-const numberOf = v => { const s = String(v).trim(); return GROUPED.test(s) ? Number(s.replace(/[.,]/g, '')) : parseDecimal(s) }
-// Back into the field: "1.125" would read as 1125, so it gets a zero behind it.
-const numberField = n => { const s = String(n); return GROUPED.test(s) ? s + '0' : s }
+// A comma, else a point: what parseDecimal reads, whatever else a language may use.
+const decimalSign = () => (new Intl.NumberFormat(dateLocale()).formatToParts(1.5).some(p => p.value === ',') ? ',' : '.')
+const numberOf = v => {
+  const s = String(v).trim(), sep = GROUPED.exec(s)?.[1]
+  return sep && sep !== decimalSign() ? Number(s.replaceAll(sep, '')) : parseDecimal(s)
+}
+const numberField = n => String(n).replace('.', decimalSign())
 
 /** Field values into the answers to send; `invalid` names the questions whose value cannot be sent. */
 export function answersFrom(questions, values) {

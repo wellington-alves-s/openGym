@@ -3717,4 +3717,5 @@ export default {
   'Delete questionnaire?': 'Delete questionnaire?',
   'This removes it for good, also from what your trainer sees.': 'This removes it for good, also from what your trainer sees.',
   'This questionnaire is no longer available.': 'This questionnaire is no longer available.',
+  'Your last changes were not saved.': 'Your last changes were not saved.',
 }

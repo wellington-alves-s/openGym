@@ -162,6 +162,43 @@ describe('the Assessments card', () => {
   })
 })
 
+describe('a request or a student that is gone', () => {
+  it('has words of its own, and the list is read again', async () => {
+    api.listStudentForms.mockResolvedValueOnce([rec('p')])
+    api.cancelForm.mockRejectedValue(refused(404))
+    await mount()
+    await press('Cancel request', rows()[0])
+    await press('Cancel request', sheet())
+    expect(useUI.getState().toastMsg).toBe('This questionnaire is no longer available.')
+    expect(api.listStudentForms).toHaveBeenCalledTimes(2)
+    expect(rows()).toHaveLength(0)
+  })
+
+  it('clears the old rows when the list answers 404 too', async () => {
+    api.listStudentForms.mockResolvedValueOnce([rec('p'), rec('s', { status: 'sent', sentAt: T + DAY })]).mockRejectedValue(refused(404))
+    api.cancelForm.mockRejectedValue(refused(404))
+    await mount()
+    await press('Cancel request', rows()[0])
+    await press('Cancel request', sheet())
+    expect(rows()).toHaveLength(0)
+    expect(button('Send questionnaire')).toBeDefined()
+  })
+
+  it('keeps the rows when the list only could not be read', async () => {
+    api.listStudentForms.mockResolvedValueOnce([rec('p')]).mockRejectedValue(new Error('offline'))
+    await mount()
+    await press('Cancel request', rows()[0])
+    await press('Cancel request', sheet())
+    expect(rows()).toHaveLength(1)
+  })
+
+  it('names the questionnaire on each cancel button', async () => {
+    api.listStudentForms.mockResolvedValue([rec('p'), rec('w')])
+    await mount()
+    expect(rows().map(r => button('Cancel request', r).getAttribute('aria-label'))).toEqual(['Cancel request: Form p', 'Cancel request: Form w'])
+  })
+})
+
 describe('the answers', () => {
   beforeEach(() => api.listStudentForms.mockResolvedValue([rec('s', { status: 'sent', sentAt: T + DAY })]))
 

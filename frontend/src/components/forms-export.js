@@ -22,9 +22,16 @@ export async function exportForms() {
   }
 }
 
-/** The export, once the server says there is a record; no `uid`, none. */
+/** For the delete-account sheet: the export once the server says there is a record, `formsUnread` when the network or
+ *  the server failed to say; no `uid`, neither. */
 export function useFormsExport(uid) {
-  const [has, setHas] = useState(null)   // the account with records
-  useEffect(() => { if (uid) myForms().then(forms => setHas(forms.length ? uid : null), () => {}) }, [uid])
-  return uid && has === uid ? exportForms : undefined
+  const [read, setRead] = useState(null)   // { uid, has }
+  useEffect(() => {
+    if (uid) myForms().then(
+      forms => setRead({ uid, has: forms.length > 0 }),
+      e => { if (!e?.status || e.status >= 500) setRead({ uid }) }
+    )
+  }, [uid])
+  const mine = uid && read?.uid === uid ? read : null
+  return { exportForms: mine?.has ? exportForms : undefined, formsUnread: !!mine && mine.has === undefined }
 }

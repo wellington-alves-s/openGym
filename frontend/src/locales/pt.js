@@ -3638,4 +3638,5 @@ export default {
   'Delete questionnaire?': 'Eliminar o questionário?',
   'This removes it for good, also from what your trainer sees.': 'É eliminado de vez, também do que o teu personal trainer vê.',
   'This questionnaire is no longer available.': 'Este questionário já não está disponível.',
+  'Your last changes were not saved.': 'As tuas últimas alterações não foram guardadas.',
 }

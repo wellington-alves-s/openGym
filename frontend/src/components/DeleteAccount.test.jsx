@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => {
   state.forms = []
   state.api = vi.fn(async path => {
     if (path === '/api/account/passkeys') return state.proofs
-    if (path === '/api/student/forms') { if (!state.forms) throw new TypeError('Failed to fetch'); return { forms: state.forms } }
+    if (path === '/api/student/forms') { if (state.forms instanceof Error) throw state.forms; return { forms: state.forms } }
     return {}
   })
   state.role = null
@@ -319,14 +319,20 @@ describe('DeleteAccountRow', () => {
     return inner
   }
 
+  const status = n => Object.assign(new Error('HTTP ' + n), { status: n })
   it.each([
-    ['a student with records', 's1', [{ id: 'f1' }], true],
-    ['a student with none', 's1', [], false],
-    ['a list that cannot be read', 's1', null, false],
-    ['an account that is no student', undefined, [{ id: 'f1' }], false],
-  ])('offers the questionnaire export to %s: %#', async (_, studentUid, forms, offered) => {
+    ['a student with records', 's1', [{ id: 'f1' }], true, true],
+    ['a student with none', 's1', [], false, false],
+    ['a list the network lost', 's1', new TypeError('Failed to fetch'), true, false],
+    ['a list the server failed on', 's1', status(503), true, false],
+    ['trainer mode off', 's1', status(404), false, false],
+    ['a refused session', 's1', status(401), false, false],
+    ['an account that is no student', undefined, [{ id: 'f1' }], false, false],
+    ['no student, and no network', undefined, new TypeError('Failed to fetch'), false, false],
+  ])('warns about the questionnaire answers and offers their export, %s', async (_, studentUid, forms, warned, offered) => {
     mocks.forms = forms
     const inner = await openRow({ studentUid })
+    expect(inner.textContent.includes('Your questionnaire answers are deleted too.')).toBe(warned)
     expect(!!button(inner, 'Export (CSV)')).toBe(offered)
     expect(mocks.api.mock.calls.some(c => c[0] === '/api/student/forms')).toBe(!!studentUid)
     expect(mocks.toast).not.toHaveBeenCalled()

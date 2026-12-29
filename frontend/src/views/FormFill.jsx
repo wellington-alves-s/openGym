@@ -20,16 +20,17 @@ const screens = new Map()
 // The send, withdraw or delete under way for each: a screen opened meanwhile waits for it before reading.
 const pending = new Map()
 const SAVE_AFTER = 1000
-const STOPS = ['cancelled', 'not-linked', 'already-sent']
+const STOPS = ['gone', 'cancelled', 'not-linked', 'already-sent']
 
 const userId = () => useStore.getState().user?.id
 const offline = e => !e?.status || e.status >= 500
 // Why nothing more can be written to it, or null.
 const stopOf = e => {
   const code = e?.data?.code
-  return e?.status === 404 ? 'cancelled' : STOPS.includes(code) ? code : null
+  return STOPS.includes(code) ? code : e?.status === 404 ? 'gone' : null
 }
 const messageOf = status => ({
+  gone: t('This questionnaire is no longer available.'),
   cancelled: t('Your trainer cancelled this request'),
   'not-linked': t('Can no longer be sent'),
   'already-sent': t('Already sent from another device'),
@@ -95,6 +96,21 @@ async function hold(key) {
 }
 const release = d => { if (d) { d.held = false; flush(d) } }
 
+// A save that failed is tried again once the connection or the page is back, as DiarySync does. Not one whose send,
+// withdraw or delete is under way; flush holds back the rest.
+function retry() { for (const d of drafts.values()) if (!pending.has(d.key)) flush(d) }
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', retry)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retry() })
+}
+
+// Whether the fields hold something the server's record does not.
+function unsent(d, record) {
+  const { answers, invalid } = answersFrom(d.questions, d.values)
+  const shown = a => JSON.stringify(valuesFrom(d.questions, a))
+  return invalid.length > 0 || shown(answers) !== shown(record)
+}
+
 const fieldStyle = { background: 'var(--surface-2)' }
 const red = { color: 'var(--red)' }
 
@@ -137,6 +153,8 @@ function Fill({ uid, fid }) {
   const [status, setStatus] = useState(null)
   const [tried, setTried] = useState(false)
   const [sending, setSending] = useState(false)
+  // Typed text was dropped, as nothing more can be written to it.
+  const [lost, setLost] = useState(false)
   const alive = useRef(true)
   const sent = useRef(false)   // so a second confirmation left open sends nothing
   const box = useRef(null)
@@ -153,10 +171,16 @@ function Fill({ uid, fid }) {
         setValues(v => v ?? valuesFrom(form.questions, form.answers))
         const d = drafts.get(key)
         if (d) flush(d)
-      } else drafts.delete(key)   // nothing can be written to it any more
+      } else {   // nothing can be written to it any more
+        const d = drafts.get(key)
+        if (d && unsent(d, form.answers)) setLost(true)
+        drafts.delete(key)
+      }
     }, e => {
-      if (e?.status === 404) drafts.delete(key)
-      if (alive.current) setDoc(e?.status === 404 ? 'gone' : 'failed')
+      // Left already: the save on its way out still has the draft, and says how it went.
+      if (!alive.current) return
+      if (e?.status === 404 && drafts.delete(key)) setLost(true)
+      setDoc(e?.status === 404 ? 'gone' : 'failed')
     })
   }, [fid, key])
 
@@ -280,6 +304,9 @@ function Fill({ uid, fid }) {
       <button className="iconbtn" data-back={from || '/forms'} onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <div style={{ flex: 1, minWidth: 0, marginInlineStart: 12 }}><h1 style={{ overflowWrap: 'anywhere' }}>{form ? form.name : t('Questionnaire')}</h1></div>
     </div>
+
+    {/* `stopped` too: the save on leaving can be refused while this loads. */}
+    {doc && !open && (lost || stopped) && <div className="card small" role="alert" style={{ marginBottom: 12, ...red }}>{t('Your last changes were not saved.')}</div>}
 
     {!ready && (doc === 'gone' ? <div className="card muted" role="alert">{t('This questionnaire is no longer available.')}</div>
       : doc === 'failed' ? <div className="card" role="alert">

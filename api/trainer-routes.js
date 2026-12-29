@@ -205,6 +205,8 @@ export function trainerRoutes({
     })) };
   });
   // Questionnaires the student sent this trainer since then. A damaged file empties that student's list only.
+  // shortcut: reads every questionnaire file of the student on each load of the trainer's Home; keep an index of
+  // what was sent if Home gets slow.
   const sentFormsOf = (trainerId, studentId, since) => {
     try {
       return listForms(DATA, studentId)

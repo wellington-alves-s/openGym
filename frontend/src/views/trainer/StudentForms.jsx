@@ -15,6 +15,8 @@ import { formAnswersSheet } from '../../components/FormAnswers.jsx'
 import { dateOf } from '../../components/VersionsSheet.jsx'
 
 const errorText = e => {
+  // The student deleted it, the template is gone or the link ended: trying again would not help.
+  if (e?.status === 404) return t('This questionnaire is no longer available.')
   const code = e?.data?.code
   if (code === 'too-many-pending') return t('This student already has {0} questionnaires to answer. Cancel one to send another.', FORM_LIMITS.pending)
   if (code === 'too-many-forms') return t('You can send up to {0} questionnaires to one student.', FORM_LIMITS.records)
@@ -32,7 +34,10 @@ export default function StudentForms({ student }) {
   const heading = useRef(null)
   const load = useCallback(async () => {
     if (!joined) return
-    try { setForms(await listStudentForms(sid)) } catch { setForms(prev => (Array.isArray(prev) ? prev : 'failed')) }
+    try { setForms(await listStudentForms(sid)) } catch (e) {
+      // A 404 on reading again: the link ended, and the old rows go with it.
+      setForms(prev => (!Array.isArray(prev) ? 'failed' : e?.status === 404 ? [] : prev))
+    }
   }, [sid, joined])
   useEffect(() => { load() }, [load])
 
@@ -84,7 +89,7 @@ export default function StudentForms({ student }) {
               {!sent && !!f.withdrawnAt && <div className="small dim">{t('The student withdrew the answers')}</div>}
             </div>
             {sent ? <Icon name="chevronRight" className="chev" />
-              : <Button size="sm" style={{ flex: 'none' }} onClick={() => cancel(f)}>{t('Cancel request')}</Button>}
+              : <Button size="sm" style={{ flex: 'none' }} aria-label={t('Cancel request') + ': ' + f.name} onClick={() => cancel(f)}>{t('Cancel request')}</Button>}
           </div>
         </li>
       })}
