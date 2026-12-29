@@ -1,5 +1,5 @@
 // A student's page for their trainer (Settings → My trainer, only with a trainer): who it is, what
-// else they share besides the workouts, and leaving. The three switches save at once; the server
+// else they share besides the workouts, and leaving. The four switches save at once; the server
 // has the last word, so a refused save puts the switch back. A yes from before the text named all
 // that goes is asked for again (the card with Confirm).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -49,8 +49,8 @@ export default function MyTrainer() {
   const save = async patch => {
     if (inFlight.current) return
     inFlight.current = true; setSaving(true)
-    // The server wants all three every time. `text` only ever comes from Confirm.
-    const next = { measures: !!consent.measures, photos: !!consent.photos, diet: !!consent.diet, ...patch }
+    // All four go every time. `text` only ever comes from Confirm.
+    const next = { measures: !!consent.measures, photos: !!consent.photos, diet: !!consent.diet, assessments: !!consent.assessments, ...patch }
     const show = c => setInfo(i => ({ ...i, consent: { ...i.consent, ...c } }))
     if (!patch.text) show(next)   // a switch moves at once; the card waits for the server
     try { await setConsent(next); show(next) } catch (e) {
@@ -92,14 +92,15 @@ export default function MyTrainer() {
       </div>
     </div>
     {consent.text < CONSENT_TEXT && <div className="card">
-      <div className="small" style={{ marginBottom: 10 }}>
+      {consent.text < 4 && <div className="small" style={{ marginBottom: 10 }}>
         {/* Only what still waits is named: from text 2 on the diary, from 3 on water and goal changes. */}
         {consent.text >= 3
           ? t('What you share has changed. With Diet on, your water and your goal changes only go once you confirm.')
           : consent.text >= 2
             ? t('What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.')
             : t('What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.')}
-      </div>
+      </div>}
+      <div className="small" style={{ marginBottom: 10 }}>{t('Physical assessment is new. Your trainer can only record one once you confirm and turn it on.')}</div>
       <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
     </div>}
     <ShareChoices trainer={info.trainer.name} consent={consent} busy={saving} onFlip={key => save({ [key]: !consent[key] })} />

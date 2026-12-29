@@ -8,7 +8,7 @@ import { readDietCache, writeDietCache } from '../lib/diet-cache.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-/* A student's page for their trainer: who it is, what else they share (three switches that save at
+/* A student's page for their trainer: who it is, what else they share (four switches that save at
    once), and leaving. Workouts are always shared, so they are not a switch. */
 const mocks = vi.hoisted(() => ({
   myTrainer: vi.fn(), setConsent: vi.fn(), leaveTrainer: vi.fn(), api: vi.fn(),
@@ -118,17 +118,19 @@ describe('MyTrainer', () => {
     const CHANGED = 'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.'
     const DIARY = 'What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.'
     const TRACKING = 'What you share has changed. With Diet on, your water and your goal changes only go once you confirm.'
+    const PHYSICAL = 'Physical assessment is new. Your trainer can only record one once you confirm and turn it on.'
 
-    it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING]])('text %i shows its own card; Confirm resends the switches as they are, with text 4, and the card goes', async (text, shown) => {
+    it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING], [4, null]])('text %i shows its own card; Confirm resends the switches as they are, with text 5, and the card goes', async (text, shown) => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
-      expect(host.textContent).toContain(shown)
+      if (shown) expect(host.textContent).toContain(shown)
+      expect(host.textContent).toContain(PHYSICAL)
       for (const other of [CHANGED, DIARY, TRACKING]) if (other !== shown) expect(host.textContent).not.toContain(other)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, text: 4 }]])
-      expect(host.textContent).not.toContain(shown)
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, assessments: false, text: 5 }]])
+      expect(host.textContent).not.toContain(PHYSICAL)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
 
@@ -137,11 +139,11 @@ describe('MyTrainer', () => {
       const host = await open()
       tap(sw(host, 'Progress photos'))
       await settle()
-      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: true, diet: false }]])
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: true, diet: false, assessments: false }]])
       expect(host.textContent).toContain(CHANGED)
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, text: 4 })
+      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, assessments: false, text: 5 })
     })
 
     it('the card stays until the server has the yes, and after a refusal, which is said', async () => {
@@ -160,7 +162,7 @@ describe('MyTrainer', () => {
     })
 
     it('is not asked of a student who already confirmed, or who has no trainer', async () => {
-      mocks.myTrainer.mockResolvedValue(answer({ text: 4 }))
+      mocks.myTrainer.mockResolvedValue(answer({ text: 5 }))
       let host = await open()
       expect(button(host, 'Confirm')).toBeUndefined()
       mocks.myTrainer.mockResolvedValue({ ...answer({ text: 0 }), trainer: null })
@@ -200,15 +202,30 @@ describe('MyTrainer', () => {
     const host = await open()
     expect(host.textContent).toContain('Workouts')
     expect(host.textContent).toContain('Always on')
-    expect(host.querySelectorAll('[role="switch"]').length).toBe(3)
+    expect(host.querySelectorAll('[role="switch"]').length).toBe(4)
   })
 
-  it('saves all three values when one switch is flipped, and shows the change at once', async () => {
+  it('the physical assessment switch starts off, flips and saves all four', async () => {
+    mocks.myTrainer.mockResolvedValue(answer({ text: 5 }))
+    const host = await open()
+    expect(button(host, 'Confirm')).toBeUndefined()
+    expect(sw(host, 'Physical assessment').getAttribute('aria-checked')).toBe('false')
+    expect(sw(host, 'Physical assessment').parentElement.textContent).toContain('Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance and heart and fitness data. They can make and share a PDF of them. You can read, export and delete.')
+    tap(sw(host, 'Physical assessment'))
+    await settle()
+    expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: false, diet: false, assessments: true })
+    expect(sw(host, 'Physical assessment').getAttribute('aria-checked')).toBe('true')
+    tap(sw(host, 'Diet'))
+    await settle()
+    expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: false, diet: true, assessments: true })
+  })
+
+  it('saves all four values when one switch is flipped, and shows the change at once', async () => {
     let release
     mocks.setConsent.mockImplementation(c => new Promise(r => { release = () => r({ consent: c }) }))
     const host = await open()
     tap(sw(host, 'Progress photos'))
-    expect(mocks.setConsent).toHaveBeenCalledWith({ measures: true, photos: true, diet: false })
+    expect(mocks.setConsent).toHaveBeenCalledWith({ measures: true, photos: true, diet: false, assessments: false })
     expect(sw(host, 'Progress photos').getAttribute('aria-checked')).toBe('true')
     await act(async () => { release() })
     expect(sw(host, 'Progress photos').getAttribute('aria-checked')).toBe('true')
@@ -237,7 +254,7 @@ describe('MyTrainer', () => {
     expect(sw(host, 'Body measurements').getAttribute('aria-disabled')).toBe('false')
     tap(sw(host, 'Body measurements'))
     expect(mocks.setConsent).toHaveBeenCalledTimes(2)
-    expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: false, photos: false, diet: true })
+    expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: false, photos: false, diet: true, assessments: false })
   })
 
   it('leaves only after the student confirms, then goes back to Settings with a fresh user', async () => {

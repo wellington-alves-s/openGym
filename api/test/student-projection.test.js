@@ -91,16 +91,16 @@ const freeze = o => {
 };
 
 test('only a real yes counts as consent', () => {
-  assert.equal(CONSENT_TEXT, 4);
-  assert.deepEqual(sharesOf({ measures: true, photos: true, text: 2 }), { ...ALL, diet: false, tracking: false });
-  assert.deepEqual(sharesOf({ measures: 'true', photos: 1, text: '2' }), { measures: false, photos: false, extras: false, diet: false, tracking: false });
-  assert.deepEqual(sharesOf(undefined), { measures: false, photos: false, extras: false, diet: false, tracking: false });
+  assert.equal(CONSENT_TEXT, 5);
+  assert.deepEqual(sharesOf({ measures: true, photos: true, text: 2 }), { ...ALL, diet: false, tracking: false, assessments: false });
+  assert.deepEqual(sharesOf({ measures: 'true', photos: 1, text: '2' }), { measures: false, photos: false, extras: false, diet: false, tracking: false, assessments: false });
+  assert.deepEqual(sharesOf(undefined), { measures: false, photos: false, extras: false, diet: false, tracking: false, assessments: false });
   assert.equal(sharesOf({ text: 1 }).extras, false);
 });
 
 test('each share has its own minimum text version', () => {
   const at2 = sharesOf({ measures: true, photos: true, diet: true, text: 2 });
-  assert.deepEqual(at2, { measures: true, photos: true, extras: true, diet: false, tracking: false });
+  assert.deepEqual(at2, { measures: true, photos: true, extras: true, diet: false, tracking: false, assessments: false });
   assert.equal(sharesOf({ diet: true, text: 3 }).diet, true);
   assert.equal(sharesOf({ diet: false, text: 3 }).diet, false);
   assert.equal(sharesOf({ diet: 'yes', text: 3 }).diet, false);
@@ -109,6 +109,12 @@ test('each share has its own minimum text version', () => {
   assert.deepEqual([sharesOf({ diet: true, text: 4 }).diet, sharesOf({ diet: true, text: 4 }).tracking], [true, true]);
   assert.equal(sharesOf({ diet: false, text: 4 }).tracking, false);
   assert.equal(sharesOf({ diet: 'yes', text: 4 }).tracking, false);
+  // the physical assessment came with text 5 and takes nothing from the others
+  const all = { measures: true, diet: true, assessments: true };
+  assert.equal(sharesOf({ ...all, text: 5 }).assessments, true);
+  assert.deepEqual(sharesOf({ ...all, text: 4 }), { ...sharesOf({ ...all, text: 5 }), assessments: false });
+  assert.equal(sharesOf({ assessments: 'yes', text: 5 }).assessments, false);
+  assert.equal(sharesOf({ text: 5 }).assessments, false);
 });
 
 test('every allowed field arrives', () => {

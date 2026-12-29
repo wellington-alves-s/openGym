@@ -39,10 +39,10 @@ test('GET /api/student/trainer answers the name, the date and the consent, and n
   seed(s);
   const r = await s.call('/api/student/trainer', { as: 'stud0001' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { trainer: { name: 'Coach Ana' }, since: 2222, consent: { ...CONSENT, text: 0 } });
+  assert.deepEqual(r.body, { trainer: { name: 'Coach Ana' }, since: 2222, consent: { ...CONSENT, assessments: false, text: 0 } });
   // A student who never consented: every share is a no.
   assert.deepEqual((await s.call('/api/student/trainer', { as: 'stud0002' })).body.consent,
-    { measures: false, photos: false, diet: false, text: 0, at: null });
+    { measures: false, photos: false, diet: false, assessments: false, text: 0, at: null });
 });
 
 test('the student routes are for students: a roleless account and a trainer get 404, nobody 401', async t => {
@@ -58,24 +58,34 @@ test('the student routes are for students: a roleless account and a trainer get 
   assert.equal(s.db().users.find(u => u.id === 'coachAAA').consent, undefined);
 });
 
-test('PUT consent takes three real booleans, stamps the time, and changes nothing else', async t => {
+test('PUT consent takes real booleans, stamps the time, and changes nothing else', async t => {
   const s = await startServer(t, ON);
   const before = Date.now();
   const r = await s.call('/api/student/consent', { method: 'PUT', as: 'stud0002', body: { measures: true, photos: false, diet: true, workouts: false, role: 'trainer', trainerId: 'coachBBB' } });
   assert.equal(r.status, 200);
   assert.deepEqual(Object.keys(r.body), ['consent']);
-  assert.deepEqual({ ...r.body.consent, at: undefined }, { measures: true, photos: false, diet: true, at: undefined });
+  assert.deepEqual({ ...r.body.consent, at: undefined }, { measures: true, photos: false, diet: true, assessments: false, at: undefined });
   assert.ok(Date.parse(r.body.consent.at) >= before - 1000);
   const u = s.db().users.find(x => x.id === 'stud0002');
   assert.deepEqual(u.consent, r.body.consent);
   assert.deepEqual([u.role, u.trainerId], ['student', 'coachAAA']);
-  assert.equal(Object.keys(u.consent).sort().join(), 'at,diet,measures,photos');
+  assert.equal(Object.keys(u.consent).sort().join(), 'assessments,at,diet,measures,photos');
+});
+
+test('PUT consent without the assessment key keeps what was stored', async t => {
+  const s = await startServer(t, ON);
+  const put = async extra => (await s.call('/api/student/consent', { method: 'PUT', as: 'stud0002', body: { measures: true, photos: false, diet: false, ...extra } })).body.consent.assessments;
+  assert.equal(await put({ assessments: true }), true);
+  assert.equal(await put({}), true);
+  assert.equal(await put({ assessments: false }), false);
+  assert.equal(await put({}), false);
 });
 
 test('PUT consent refuses anything that is not a boolean', async t => {
   const s = await startServer(t, ON);
   const bad = [{ measures: 'true', photos: false, diet: false }, { measures: 1, photos: 0, diet: false }, { measures: true, photos: false },
-    { measures: null, photos: false, diet: false }, {}, { measures: [], photos: {}, diet: 'yes' }];
+    { measures: null, photos: false, diet: false }, {}, { measures: [], photos: {}, diet: 'yes' },
+    { measures: true, photos: false, diet: false, assessments: 'yes' }, { measures: true, photos: false, diet: false, assessments: null }];
   for (const body of bad) {
     const r = await s.call('/api/student/consent', { method: 'PUT', as: 'stud0001', body });
     assert.equal(r.status, 400, JSON.stringify(body));

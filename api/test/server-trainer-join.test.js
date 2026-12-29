@@ -17,7 +17,7 @@ const USERS = [
 ];
 const ON = { TRAINER_MODE: '1', PASSWORD_LOGIN: '1' };
 const NOT_FOUND = { error: 'not found' };
-const SHARES = ['workouts', 'measures', 'photos', 'diet'];
+const SHARES = ['workouts', 'measures', 'photos', 'diet', 'assessments'];
 
 // A student added by the trainer, through the route: → { id, code }.
 async function addStudent(s, name = 'Rita') {
@@ -65,6 +65,7 @@ test('the whole flow by password: preview, account, me, the trainer list, and th
   assert.equal(row.consent.measures, true);
   assert.equal(row.consent.photos, false);
   assert.equal(row.consent.diet, true);
+  assert.equal(row.consent.assessments, false);
   assert.ok(!Number.isNaN(Date.parse(row.consent.at)));
 
   const list = await s.call('/api/trainer/students', { as: 'coachAAA' });
@@ -187,7 +188,7 @@ test('by passkey: options then verify make the account with its passkey', async 
   assert.match(r.headers.get('set-cookie'), /gymsid=/);
   const row = s.db().users.find(u => u.id === id);
   assert.equal(row.pw, undefined);
-  assert.deepEqual({ ...row.consent, at: 0 }, { measures: false, photos: true, diet: false, at: 0 });
+  assert.deepEqual({ ...row.consent, at: 0 }, { measures: false, photos: true, diet: false, assessments: false, at: 0 });
   assert.equal(s.db().creds.filter(c => c.userId === id).length, 1);
   assert.equal((await s.call(`/api/join/${code}`)).status, 404);
 });
@@ -228,10 +229,10 @@ test('consent: absent is all false, and only true counts as true', async t => {
   const a = await addStudent(s, 'Ana S');
   const b = await addStudent(s, 'Bia S');
   assert.equal((await joinPw(s, a.code)).status, 200);
-  assert.equal((await joinPw(s, b.code, { consent: { measures: 'true', photos: 1, diet: true, extra: true } })).status, 200);
+  assert.equal((await joinPw(s, b.code, { consent: { measures: 'true', photos: 1, diet: true, assessments: 'yes', extra: true } })).status, 200);
   const consent = id => { const c = s.db().users.find(u => u.id === id).consent; assert.equal(typeof c.at, 'string'); return { ...c, at: 0 }; };
-  assert.deepEqual(consent(a.id), { measures: false, photos: false, diet: false, at: 0 });
-  assert.deepEqual(consent(b.id), { measures: false, photos: false, diet: true, at: 0 });
+  assert.deepEqual(consent(a.id), { measures: false, photos: false, diet: false, assessments: false, at: 0 });
+  assert.deepEqual(consent(b.id), { measures: false, photos: false, diet: true, assessments: false, at: 0 });
 });
 
 test('the password way needs PASSWORD_LOGIN, and none of it exists without TRAINER_MODE', async t => {

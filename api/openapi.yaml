@@ -3389,9 +3389,10 @@ paths:
                       extras: { type: boolean, description: Version 2 or later of the consent text was accepted. }
                       diet: { type: boolean, description: 'Diet is on and version 3 or later of the consent text was accepted.' }
                       tracking: { type: boolean, description: 'Diet is on and version 4 or later of the consent text was accepted: `GET /api/trainer/students/{id}/diary` then has the water and the student''s goal adjustments. Neither is in this answer.' }
+                      assessments: { type: boolean, description: 'The physical assessment switch is on and version 5 or later of the consent text was accepted.' }
                   linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
                   versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
-              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false }, linkedAt: 1788700000000, versions: [] }
+              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false, assessments: false }, linkedAt: 1788700000000, versions: [] }
         '400':
           description: '`not-linked`: the student has not joined yet, or the link has ended.'
           content:
@@ -6001,11 +6002,11 @@ paths:
                   studentName: { type: string, description: The name the trainer gave. }
                   shares:
                     type: array
-                    items: { type: string, enum: [workouts, measures, photos, diet] }
+                    items: { type: string, enum: [workouts, measures, photos, diet, assessments] }
                     description: >-
                       What the trainer could see. `workouts` always; the rest only if the
                       student agrees when joining.
-              example: { trainerName: "Rui", studentName: "Bia", shares: [workouts, measures, photos, diet] }
+              example: { trainerName: "Rui", studentName: "Bia", shares: [workouts, measures, photos, diet, assessments] }
         '404':
           description: Wrong, used or expired code, or the invite cannot be redeemed any more.
           content:
@@ -6317,7 +6318,7 @@ paths:
                       - type: 'null'
                   since: { oneOf: [{ type: integer }, { type: 'null' }], description: 'When the student joined, ms since epoch.' }
                   consent: { $ref: '#/components/schemas/StudentConsent' }
-              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, text: 3, at: "2026-11-06T09:00:00.000Z" } }
+              example: { trainer: { name: "Rui" }, since: 1788700000000, consent: { measures: true, photos: false, diet: false, assessments: false, text: 3, at: "2026-11-06T09:00:00.000Z" } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
@@ -6714,10 +6715,10 @@ paths:
       operationId: studentConsent
       summary: 'Student: choose what the trainer may see'
       description: |
-        Replaces the consent with the three answers and stamps the time. Workouts are
-        not optional, so they are not in the body. `text`, when sent, records the version of
-        the consent text accepted; a request without it keeps the stored one. For a student
-        account only.
+        Replaces the consent with the answers and stamps the time. Workouts are
+        not optional, so they are not in the body. `measures`, `photos` and `diet` are
+        required; `assessments` and `text` (the version of the consent text accepted) may
+        be left out, and the stored ones are then kept. For a student account only.
       requestBody:
         required: true
         content:
@@ -6734,11 +6735,11 @@ paths:
                 properties:
                   consent: { $ref: '#/components/schemas/StudentConsent' }
         '400':
-          description: '`bad-consent`: `measures`, `photos` or `diet` is missing or not a true or false.'
+          description: '`bad-consent`: `measures`, `photos` or `diet` is missing or not a true or false, or `assessments` is sent and is not one.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: "measures, photos and diet must each be true or false", code: "bad-consent" }
+              example: { error: "measures, photos and diet must each be true or false, and so must assessments when sent", code: "bad-consent" }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
@@ -7655,7 +7656,8 @@ components:
         measures: { type: boolean, description: Body measurements. }
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
-        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary; from 4 on, its water and goal adjustments.' }
+        assessments: { type: boolean, description: 'Physical assessment: the trainer may record physical assessments of the student.' }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary; from 4 on, its water and goal adjustments; from 5 on, with `assessments`, physical assessments.' }
 
     StudentConsent:
       type: object
@@ -7664,6 +7666,7 @@ components:
         measures: { type: boolean }
         photos: { type: boolean }
         diet: { type: boolean }
+        assessments: { type: boolean }
         text: { type: integer, description: 'Version of the consent text accepted; 0 (or left out) before any was.' }
         at: { oneOf: [{ type: string }, { type: 'null' }], description: 'ISO timestamp of the answer; `null` if none was recorded.' }
 

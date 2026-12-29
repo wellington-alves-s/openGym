@@ -5775,7 +5775,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">The invite is live.<span class="r-sig">{ trainerName: string, studentName: string, shares: (&quot;workouts&quot; | &quot;measures&quot; | &quot;photos&quot; | &quot;diet&quot;)[] }</span></span>
+    <span class="p-desc">The invite is live.<span class="r-sig">{ trainerName: string, studentName: string, shares: (&quot;workouts&quot; | &quot;measures&quot; | &quot;photos&quot; | &quot;diet&quot; | &quot;assessments&quot;)[] }</span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">404</span>
@@ -6643,7 +6643,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Student: choose what the trainer may see</span>
   </summary>
   <div class="ep-body">
-<p>Replaces the consent with the three answers and stamps the time. Workouts are not optional, so they are not in the body. <code>text</code>, when sent, records the version of the consent text accepted; a request without it keeps the stored one. For a student account only.</p>
+<p>Replaces the consent with the answers and stamps the time. Workouts are not optional, so they are not in the body. <code>measures</code>, <code>photos</code> and <code>diet</code> are required; <code>assessments</code> and <code>text</code> (the version of the consent text accepted) may be left out, and the stored ones are then kept. For a student account only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body</p><p class="p-desc"><a href="#schema-StudentConsentInput">StudentConsentInput</a></p>
@@ -6660,7 +6660,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-consent</code>: <code>measures</code>, <code>photos</code> or <code>diet</code> is missing or not a true or false.<span class="r-sig"><code>{&quot;error&quot;:&quot;measures, photos and diet must each be true or false&quot;}</code></span></span>
+    <span class="p-desc"><code>bad-consent</code>: <code>measures</code>, <code>photos</code> or <code>diet</code> is missing or not a true or false, or <code>assessments</code> is sent and is not one.<span class="r-sig"><code>{&quot;error&quot;:&quot;measures, photos and diet must each be true or false, and so must assessments when sent&quot;}</code></span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -9721,9 +9721,14 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc">Diet.</span>
   </div>
   <div class="prow">
+    <span class="p-name">assessments</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Physical assessment: the trainer may record physical assessments of the student.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">text</span>
     <span class="p-type">integer</span>
-    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary; from 4 on, its water and goal adjustments.</span>
+    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary; from 4 on, its water and goal adjustments; from 5 on, with <code>assessments</code>, physical assessments.</span>
   </div>
 </div>
   </div>
@@ -9750,6 +9755,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow">
     <span class="p-name">diet</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">assessments</span>
     <span class="p-type">boolean</span>
     <span class="p-desc"></span>
   </div>

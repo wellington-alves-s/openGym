@@ -24,7 +24,7 @@ export default function Join({ code }) {
   const [info, setInfo] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [name, setName] = useState('')
-  const [consent, setConsent] = useState({ measures: false, photos: false, diet: false })
+  const [consent, setConsent] = useState({ measures: false, photos: false, diet: false, assessments: false })
   // The password only where the instance takes them; the passkey first where both work.
   const pwOn = passwordOn(config)
   const passkeyOn = webauthnOK()

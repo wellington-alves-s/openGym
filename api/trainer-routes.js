@@ -85,9 +85,9 @@ export function detachTrainer(ctx, trainerId) {
 const NOT_FOUND = { error: 'not found' };   // the dispatcher's own, so a refusal looks like no route
 
 // What a trainer lets a student share; workouts always, the rest by the student's consent.
-const SHARES = ['workouts', 'measures', 'photos', 'diet'];
+const SHARES = ['workouts', 'measures', 'photos', 'diet', 'assessments'];
 // Only a real `true` is a yes: anything else, a missing consent included, is a no.
-const consentOf = c => ({ measures: c?.measures === true, photos: c?.photos === true, diet: c?.diet === true });
+const consentOf = c => ({ measures: c?.measures === true, photos: c?.photos === true, diet: c?.diet === true, assessments: c?.assessments === true });
 // The version of the consent text that was accepted: from 1 on, never past the current one (which
 // would accept every future text). Anything else was not sent.
 const textOf = v => (Number.isInteger(v) && v >= 1 ? { text: Math.min(v, CONSENT_TEXT) } : {});
@@ -612,10 +612,13 @@ export function trainerRoutes({
     'PUT /api/student/consent': async (req, res) => {
       const me = studentSession(req, res); if (!me) return;
       const body = await readBody(req);
-      if (SHARES.slice(1).some(k => typeof body[k] !== 'boolean')) return json(res, 400, { error: 'measures, photos and diet must each be true or false', code: 'bad-consent' });
+      // An app from before assessments sends no `assessments`: the stored answer stays.
+      if (['measures', 'photos', 'diet'].some(k => typeof body[k] !== 'boolean') || (body.assessments !== undefined && typeof body.assessments !== 'boolean')) {
+        return json(res, 400, { error: 'measures, photos and diet must each be true or false, and so must assessments when sent', code: 'bad-consent' });
+      }
       if (readSession(req) !== me) return json(res, 401, { error: 'not signed in' });
       // An app from before the text had a version sends none: what was accepted stays.
-      me.consent = { ...consentOf(body), ...textOf(me.consent?.text), ...textOf(body.text), at: new Date().toISOString() };
+      me.consent = { ...consentOf({ assessments: me.consent?.assessments, ...body }), ...textOf(me.consent?.text), ...textOf(body.text), at: new Date().toISOString() };
       saveDb();
       json(res, 200, { consent: me.consent });
     },
