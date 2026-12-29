@@ -257,6 +257,7 @@ describe('a new questionnaire', () => {
 
   it('what is typed while it saves stays with the account that saved', async () => {
     let release
+    mocks.getFormModel.mockResolvedValue(saved(1))   // the screen of the new id reads it
     mocks.createFormModel.mockImplementation(body => new Promise(r => { release = () => r(stored(body)) }))
     await mount()
     await press('Save')

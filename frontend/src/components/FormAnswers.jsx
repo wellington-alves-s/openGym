@@ -16,7 +16,7 @@ export function AnswersList({ questions, answers }) {
       <dt className="small muted" style={{ overflowWrap: 'anywhere' }}>{q.label}</dt>
       {/* hasOwn: "constructor" is a valid question id. */}
       <dd style={{ margin: '4px 0 0', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-        {(Object.hasOwn(answers, q.id) && answerText(q, answers[q.id])) || '—'}
+        {(Object.hasOwn(answers, q.id) && answerText(q, answers[q.id])) || '–'}
       </dd>
     </div>)}
   </dl>

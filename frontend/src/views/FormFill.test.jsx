@@ -368,6 +368,89 @@ describe('sending', () => {
   })
 })
 
+describe('left and opened again while something is on its way', () => {
+  const reopen = async () => { await leave(); await open() }
+  const sentNow = () => got({ status: 'sent', sentAt: 2, answers: { goal: 'Strength' } })
+
+  it.each([['held draft', 0], ['nothing left to save', 1000]])('a send, with a %s: no fields until it lands, then "Sent", sent once', async (_, before) => {
+    const post = later()
+    sendForm.mockReturnValue(post.promise)
+    await open()
+    await fill()
+    await wait(before)
+    await click('Send')
+    await run(() => { confirm() })
+    await reopen()
+    expect(text()).toContain('Loading')
+    expect(field('Your goal?')).toBeNull()
+    expect(button('Send')).toBeUndefined()
+    expect(myForm).toHaveBeenCalledTimes(1)
+    myForm.mockResolvedValue(sentNow())
+    await run(() => post.done({ form: { status: 'sent', sentAt: 2 } }))
+    expect(text()).toContain('Sent ')
+    expect(field('Your goal?')).toBeNull()
+    await wait(5000)
+    expect(sendForm).toHaveBeenCalledTimes(1)
+    expect(saveFormDraft).toHaveBeenCalledTimes(before ? 1 : 0)
+  })
+
+  it.each([['held draft', 0], ['nothing left to save', 1000]])('a send that then fails, with a %s: the form is back with the text', async (_, before) => {
+    const post = later()
+    sendForm.mockReturnValue(post.promise)
+    await open()
+    await fill()
+    await wait(before)
+    await click('Send')
+    await run(() => { confirm() })
+    await reopen()
+    myForm.mockResolvedValue(got({ answers: before ? { goal: 'Strength', heart: { yes: false } } : {} }))
+    await run(() => post.fail(refused('bad-answers')))
+    expect(field('Your goal?').value).toBe('Strength')
+    expect(button('Send')).toBeTruthy()
+    expect(toast).toHaveBeenCalledWith('Could not send. Try again.')
+    expect(saveFormDraft).toHaveBeenLastCalledWith(fid, { goal: 'Strength', heart: { yes: false } })
+  })
+
+  it('a withdraw: waits, then the form', async () => {
+    const post = later()
+    withdrawForm.mockReturnValue(post.promise)
+    myForm.mockResolvedValue(sentNow())
+    await open()
+    await click('Withdraw')
+    await run(() => { confirm() })
+    await reopen()
+    expect(text()).toContain('Loading')
+    myForm.mockResolvedValue(got({ answers: { goal: 'Strength' } }))
+    await run(() => post.done({ form: { status: 'pending', sentAt: null } }))
+    expect(field('Your goal?').value).toBe('Strength')
+  })
+
+  it('a delete: waits, then says it is gone', async () => {
+    const del = later()
+    deleteForm.mockReturnValue(del.promise)
+    await open()
+    await click('Delete')
+    await run(() => { confirm() })
+    await reopen()
+    expect(text()).toContain('Loading')
+    myForm.mockRejectedValue(refused('', 404))
+    await run(() => del.done({ ok: true }))
+    expect(text()).toContain('This questionnaire is no longer available.')
+    expect(at).toBe('/forms/' + fid)
+  })
+
+  it("one account's send does not hold up another's screen", async () => {
+    sendForm.mockReturnValue(later().promise)
+    await open()
+    await fill()
+    await click('Send')
+    await run(() => { confirm() })
+    await act(async () => useStore.setState({ user: { id: 's2', role: 'student', trainer: { name: 'Rui' } } }))
+    expect(field('Your goal?').value).toBe('')
+    expect(button('Send')).toBeTruthy()
+  })
+})
+
 describe('reading, deleting', () => {
   it('with no trainer to send to, is read only: no Send, no Withdraw', async () => {
     for (const status of ['pending', 'sent']) {

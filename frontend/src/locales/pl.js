@@ -3579,7 +3579,7 @@ export default {
   'Questionnaires': 'Questionnaires',
   'Questionnaire': 'Questionnaire',
   '{0} question': '{0} question',
-  '{0} questions': '{0} questions',
+  '{0} questions': { one: '{0} question', few: '{0} questions', many: '{0} questions' },
   'Blank': 'Blank',
   'No questionnaires yet. Make one here, blank or from the anamnesis.': 'No questionnaires yet. Make one here, blank or from the anamnesis.',
   'Questionnaire name': 'Questionnaire name',

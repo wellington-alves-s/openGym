@@ -17,6 +17,8 @@ import { statusText } from './Forms.jsx'
 const drafts = new Map()
 // The screen showing each one, to say how its save went.
 const screens = new Map()
+// The send, withdraw or delete under way for each: a screen opened meanwhile waits for it before reading.
+const pending = new Map()
 const SAVE_AFTER = 1000
 const STOPS = ['cancelled', 'not-linked', 'already-sent']
 
@@ -136,12 +138,13 @@ function Fill({ uid, fid }) {
   const [tried, setTried] = useState(false)
   const [sending, setSending] = useState(false)
   const alive = useRef(true)
-  const busy = useRef(false)   // a send, withdraw or delete under way
   const sent = useRef(false)   // so a second confirmation left open sends nothing
   const box = useRef(null)
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     setDoc(null)
+    const under = pending.get(key)
+    if (under) { await under; if (!alive.current) return }
     myForm(fid).then(({ form, trainerName }) => {
       if (!alive.current) return
       setDoc({ form, trainerName })
@@ -175,9 +178,10 @@ function Fill({ uid, fid }) {
 
   // For a confirm sheet, which can outlive this screen and be confirmed twice.
   const once = fn => async () => {
-    if (busy.current || !alive.current || userId() !== uid) return
-    busy.current = true
-    try { await fn() } finally { busy.current = false }
+    if (pending.has(key) || !alive.current || userId() !== uid) return
+    const run = fn()
+    pending.set(key, run.catch(() => {}).finally(() => pending.delete(key)))
+    await run
   }
 
   const ready = doc && typeof doc === 'object' ? doc : null
@@ -257,19 +261,17 @@ function Fill({ uid, fid }) {
   const remove = () => confirmSheet({
     title: t('Delete questionnaire?'), message: t('This removes it for good, also from what your trainer sees.'),
     confirmText: t('Delete'), danger: true,
-    onConfirm: async () => {
-      if (busy.current || !alive.current || userId() !== uid) return
-      busy.current = true   // stays: the screen is left once it is gone
+    onConfirm: once(async () => {
       const d = await hold(key)
       try { await deleteForm(fid) } catch {
-        busy.current = false
         toast(t('Could not save. Try again.'))
         release(d)
         return
       }
       drafts.delete(key)
-      if (alive.current) leave()
-    }
+      // Not alive from here: a second confirmation must not go back twice.
+      if (alive.current) { alive.current = false; leave() }
+    })
   })
 
   const reading = ready && !open

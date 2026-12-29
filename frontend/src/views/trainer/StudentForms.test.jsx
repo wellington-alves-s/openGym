@@ -165,7 +165,7 @@ describe('the Assessments card', () => {
 describe('the answers', () => {
   beforeEach(() => api.listStudentForms.mockResolvedValue([rec('s', { status: 'sent', sentAt: T + DAY })]))
 
-  it('shows each question with its answer, "—" for one left empty, and keeps nothing', async () => {
+  it('shows each question with its answer, "–" for one left empty, and keeps nothing', async () => {
     const before = useStore.getState().S
     await mount()
     await tapRow(0)
@@ -173,7 +173,7 @@ describe('the answers', () => {
     expect(sheet().textContent).toContain('Bia')
     expect(sheet().textContent).toContain('Form s')
     expect([...sheet().querySelectorAll('dt')].map(e => e.textContent)).toEqual(['Anything else?', 'Days a week', 'Do you smoke?', 'Odd id'])
-    expect([...sheet().querySelectorAll('dd')].map(e => e.textContent)).toEqual(['—', '0', 'No', '—'])
+    expect([...sheet().querySelectorAll('dd')].map(e => e.textContent)).toEqual(['–', '0', 'No', '–'])
     expect(useStore.getState().S).toBe(before)
     expect(JSON.stringify({ ...localStorage })).not.toContain('Days a week')
   })
