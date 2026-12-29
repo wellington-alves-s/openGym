@@ -287,6 +287,37 @@ describe('sending', () => {
     expect(sendForm).toHaveBeenCalledTimes(2)
   })
 
+  it('a withdraw whose answer is lost still lets them send again', async () => {
+    withdrawForm.mockRejectedValue(offline())
+    await open()
+    await fill()
+    await click('Send')
+    await run(confirm)
+    myForm.mockResolvedValue(got({ answers: { goal: 'Strength', heart: { yes: false } } }))
+    await click('Withdraw')
+    await run(confirm)
+    await click('Send')
+    await run(confirm)
+    expect(sendForm).toHaveBeenCalledTimes(2)
+  })
+
+  it('an account switched while a send waits leaves the draft able to save again', async () => {
+    const put = later()
+    saveFormDraft.mockReturnValueOnce(put.promise)
+    await open()
+    await fill()
+    await wait()
+    await type('Your goal?', 'Strength, more')
+    await click('Send')
+    await run(() => { confirm() })
+    const me = useStore.getState().user
+    await act(async () => useStore.setState({ user: { id: 's2', role: 'student', trainer: { name: 'Rui' } } }))
+    await run(() => put.done({ ok: true }))
+    expect(sendForm).not.toHaveBeenCalled()
+    await act(async () => useStore.setState({ user: me }))
+    expect(saveFormDraft).toHaveBeenLastCalledWith(fid, { goal: 'Strength, more', heart: { yes: false } })
+  })
+
   it('waits for the save under way, and does not call its own answer another device', async () => {
     const put = later()
     saveFormDraft.mockReturnValue(put.promise)

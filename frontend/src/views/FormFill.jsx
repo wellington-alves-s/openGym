@@ -108,7 +108,7 @@ function Field({ q, value, wrong, onChange }) {
   const type = e => onChange(e.target.value)
   if (q.type === 'text') return <TextArea {...common} rows={3} maxLength={L.text} value={value} onChange={type} />
   if (q.type === 'number') return <TextField {...common} inputMode="decimal" autoComplete="off" maxLength={20} value={value} onChange={type} />
-  if (q.type === 'date') return <input {...common} className="field" type="date" value={value} onChange={type} />
+  if (q.type === 'date') return <input {...common} className="field" type="date" max="9999-12-31" value={value} onChange={type} />
   if (q.type === 'yesno') return <>
     {/* A second tap takes the answer back. */}
     <Chips label={q.label} options={[[true, t('Yes')], [false, t('No')]]} isOn={v => value.yes === v}
@@ -145,6 +145,7 @@ function Fill({ uid, fid }) {
     myForm(fid).then(({ form, trainerName }) => {
       if (!alive.current) return
       setDoc({ form, trainerName })
+      sent.current = form.status === 'sent'
       if (form.status === 'pending' && trainerName) {
         setValues(v => v ?? valuesFrom(form.questions, form.answers))
         const d = drafts.get(key)
@@ -201,7 +202,7 @@ function Fill({ uid, fid }) {
     setSending(true)
     const d = await hold(key)
     try {
-      if (userId() !== uid) return
+      if (userId() !== uid) { release(d); return }
       const done = await sendForm(fid, answers)
       sent.current = true
       drafts.delete(key)
