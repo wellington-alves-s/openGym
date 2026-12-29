@@ -16,7 +16,12 @@ const mocks = vi.hoisted(() => {
   state.toast = vi.fn()
   state.deleteAccount = vi.fn(async () => {})
   state.passkeyAssertion = vi.fn(async () => ({ cid: 'c1', credential: { id: 'k1' } }))
-  state.api = vi.fn(async path => { if (path === '/api/account/passkeys') return state.proofs; return {} })
+  state.forms = []
+  state.api = vi.fn(async path => {
+    if (path === '/api/account/passkeys') return state.proofs
+    if (path === '/api/student/forms') { if (!state.forms) throw new TypeError('Failed to fetch'); return { forms: state.forms } }
+    return {}
+  })
   state.role = null
   state.snapshot = () => ({ user: { id: 'u1', name: 'Mallory', role: state.role }, deleteAccount: state.deleteAccount })
   state.lock = 'set'
@@ -89,6 +94,7 @@ beforeEach(() => {
   mocks.webauthn = true
   mocks.proofs = { passkeys: [{ id: 'k1' }], password: true }
   mocks.api.mockClear()
+  mocks.forms = []
   mocks.lock = 'set'
   mocks.deviceLock.mockClear()
   mocks.confirmDeviceOwner.mockReset()
@@ -147,6 +153,18 @@ describe('DeleteAccountSheet', () => {
     expect(sheet().host.textContent).not.toContain(line)
     mocks.role = null
     expect(sheet().host.textContent).not.toContain(line)
+  })
+
+  it('says the questionnaire answers go too, with their export, only when handed one', () => {
+    const line = 'Your questionnaire answers are deleted too. The backup does not include them.'
+    const none = sheet().host
+    expect(none.textContent).not.toContain(line)
+    expect(button(none, 'Export (CSV)')).toBeUndefined()
+    const exportForms = vi.fn()
+    const { host } = sheet({ exportForms })
+    expect(host.textContent).toContain(line)
+    act(() => button(host, 'Export (CSV)').click())
+    expect(exportForms).toHaveBeenCalledTimes(1)
   })
 
   it('goes nowhere until the account name is typed back', async () => {
@@ -293,6 +311,27 @@ describe('deleteAccountError', () => {
 })
 
 describe('DeleteAccountRow', () => {
+  const openRow = async props => {
+    const host = mount(<DeleteAccountRow {...props} />)
+    act(() => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Delete my account')).click())
+    const inner = mount(mocks.sheets[0].render(() => {}))
+    await settle()
+    return inner
+  }
+
+  it.each([
+    ['a student with records', 's1', [{ id: 'f1' }], true],
+    ['a student with none', 's1', [], false],
+    ['a list that cannot be read', 's1', null, false],
+    ['an account that is no student', undefined, [{ id: 'f1' }], false],
+  ])('offers the questionnaire export to %s: %#', async (_, studentUid, forms, offered) => {
+    mocks.forms = forms
+    const inner = await openRow({ studentUid })
+    expect(!!button(inner, 'Export (CSV)')).toBe(offered)
+    expect(mocks.api.mock.calls.some(c => c[0] === '/api/student/forms')).toBe(!!studentUid)
+    expect(mocks.toast).not.toHaveBeenCalled()
+  })
+
   it('opens the sheet with what Settings hands it', () => {
     const exportBackup = vi.fn()
     const host = mount(<DeleteAccountRow exportBackup={exportBackup} hasMedia={false} />)

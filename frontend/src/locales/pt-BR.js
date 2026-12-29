@@ -2549,6 +2549,8 @@ export const PT_BR_OVERRIDES = {
   'These answers are no longer available.': 'Estas respostas não estão mais disponíveis.',
   'Your trainer asked you to answer a questionnaire': 'Seu personal pediu que você responda um questionário',
   'Waiting for your answers': 'Aguardando suas respostas',
+  'Could not export your answers. Check your connection and try again.': 'Não foi possível exportar suas respostas. Verifique sua conexão e tente de novo.',
+  'Your questionnaire answers are deleted too. The backup does not include them.': 'Suas respostas aos questionários também são apagadas. O backup não as inclui.',
   'Cancelled by your trainer': 'Cancelado pelo seu personal',
   'Can no longer be sent': 'Não pode mais ser enviado',
   'Your trainer cancelled this request': 'Seu personal cancelou este pedido',

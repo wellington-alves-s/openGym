@@ -7,6 +7,7 @@ import { myForms } from '../lib/forms-api.js'
 import { Button, Row, Section } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import { dateOf } from '../components/VersionsSheet.jsx'
+import { exportForms } from '../components/forms-export.js'
 
 export const statusText = (form, canSend) => (form.status === 'cancelled' ? t('Cancelled by your trainer')
   : form.status === 'sent' ? t('Sent {0}', dateOf(form.sentAt))
@@ -28,10 +29,13 @@ function List() {
     <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
   </div>
   if (!forms.length) return <div className="card muted">{t('No questionnaires yet')}</div>
-  return <Section>
-    {forms.map(f => <Row key={f.id} icon="clipboard" title={f.name} subtitle={statusText(f, f.linked)} accessory="chevron"
-      onClick={() => nav('/forms/' + f.id, { state: { from: '/forms' } })} />)}
-  </Section>
+  return <>
+    <Section>
+      {forms.map(f => <Row key={f.id} icon="clipboard" title={f.name} subtitle={statusText(f, f.linked)} accessory="chevron"
+        onClick={() => nav('/forms/' + f.id, { state: { from: '/forms' } })} />)}
+    </Section>
+    <Button variant="ghost" icon="share" onClick={exportForms}>{t('Export (CSV)')}</Button>
+  </>
 }
 
 export default function Forms() {

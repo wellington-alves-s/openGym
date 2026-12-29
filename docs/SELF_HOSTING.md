@@ -545,6 +545,24 @@ TRAINER_MODE=1             # personal trainers and their students
   does not charge the paused period. The WhatsApp
   buttons open a `wa.me` link in the browser; the server sends nothing to WhatsApp. Students only get
   the number the trainer types in **Settings** for them, not the one from the sign-up.
+- **Questionnaires.** A trainer writes questionnaire templates (there is a starting anamnesis to
+  edit) and asks a linked student to answer one. The answers are health data. Each request, with its
+  own copy of the questions, is one file in `forms/<student id>/`, unencrypted and never in the
+  trainer's folder. The student's draft is kept on the server and the trainer never sees it. The
+  trainer reads the answers only after the student sends them, having confirmed who will see them,
+  and only while they are linked; the sharing switches under **My trainer** play no part. Before
+  that the trainer sees the questionnaire's name, the date it was asked and whether the answers were
+  withdrawn. The student can withdraw what they sent while still linked, and delete any request at
+  any time, which removes it for both. Cancelling a request that was not sent removes it from the
+  trainer; if the student had written something, the student keeps it, marked cancelled. After an
+  unlink the student keeps everything but can no longer send, and a new trainer sees none of it.
+  Deleting the student's account deletes the folder, with trainer mode on or off; deleting a trainer
+  account deletes their templates, not the students' requests. The student can export everything as
+  CSV under **Settings → Assessments**; the JSON backup does not include it. The admin dashboard
+  shows none of it. The activity log records that a questionnaire was asked, cancelled, sent,
+  withdrawn, read by the trainer or deleted, and that a template was made, changed or deleted, with
+  who did it and for whom, never a name of a questionnaire, a question or an answer. Whoever can
+  open `./data` or a backup of it can read everything.
 - **Prescribing training.** A trainer opens a student and edits that student's plan with the usual
   routine editor. The edits are a draft that only the trainer sees. **Publish** turns the draft into a
   numbered version (with an optional note), and the trainer can look at older versions and restore one
@@ -584,9 +602,10 @@ TRAINER_MODE=1             # personal trainers and their students
   than one month: an older app only understands a one-month plan.
 - **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans),
   `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json`,
-  `trainers/<id>/billing/` (the invoices), `trainers/<id>/cashbook.json` (the cash book) and
-  `diary/<student id>/` (the students' food diaries, kept apart from any trainer) with the
-  rest of `./data`.
+  `trainers/<id>/billing/` (the invoices), `trainers/<id>/cashbook.json` (the cash book),
+  `trainers/<id>/form-models.json` (the questionnaire templates), `forms/<student id>/` (the
+  questionnaires and their answers) and `diary/<student id>/` (the students' food diaries), the last
+  two kept apart from any trainer, with the rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
@@ -901,7 +920,9 @@ holds financial records: trainers' Pix keys, every invoice and the trainers' cas
 `data/files/` holds the PDFs and photos students and trainers exchanged, medical exams included,
 unencrypted: whoever can read the folder or the archive can read them. No device keeps a copy to
 upload again, so never leave that folder out. `data/diary/` holds the students' food diaries, health
-data and unencrypted too; a device keeps only the latest months of one. Worth knowing before you ship the
+data and unencrypted too; a device keeps only the latest months of one. `data/forms/` holds the
+students' questionnaire answers, health data as well, unencrypted, and the app keeps no copy on any device.
+Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
 

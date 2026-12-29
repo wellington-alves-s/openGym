@@ -285,6 +285,17 @@ in that answer and in the `shares` of `/data`); without it a day with water and 
 link on (the same `linkedDayOf`): **a new field that screen reads must be added there**. The student's notes and their food and measure lists
 never leave.
 
+Questionnaires (anamnesis) are `api/forms.js` (limits, model and answer checks, state changes; pure, the status is read
+from the dates), `forms-store.js` and `form-routes.js`. Templates are per trainer in `form-models.json` (with `_rev`);
+each request, a copy of the name and questions stamped with `trainerId`, is one file under `DATA_DIR/forms/<studentId>/`,
+never under the trainer, and only a missing file reads as empty. The trainer reaches only their own requests of an
+actively linked student, never a cancelled one, and answers only once sent. The student reads, exports and deletes with
+or without a link; saving, sending and withdrawing need the trainer who asked, still linked and approved, and sending
+needs `consent: true` (apart from the share switches). Answers are health data: no name, question or answer goes to the
+log, the audit (events carry no `msg`) or a push notice. Deleting the account removes the folder, `TRAINER_MODE` on or
+not. On the device all of it is kept in memory only, never in `useStore` or `localStorage`; the student's CSV is
+`components/forms-export.js`, and the trainer's Home gets those sent in the last 7 days from `/api/trainer/engagement`.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;
@@ -303,7 +314,8 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/cashbook.js` (nor these), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js` (and what `views/MyTrainer.jsx` says still waits for
 each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
-the measurement keys of `lib/measurements.js` in `api/student-projection.js`, the food
+the measurement keys of `lib/measurements.js` in `api/student-projection.js`, `FORM_LIMITS`, the question types and the
+model checks of `api/forms.js` in `lib/forms.js` (`forms.test.js` compares them), the food
 diary's merge rule (`applyToMonth` and `applyToFoods` in `api/diary.js`, `mergeMonth` and `mergeFoods` in
 `lib/diary-queue.js`; nothing compares them), and the food
 diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares

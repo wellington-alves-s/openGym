@@ -20,6 +20,7 @@ const nav = vi.fn()
 let location = { state: null, search: '' }
 vi.mock('react-router-dom', () => ({ useNavigate: () => nav, useLocation: () => location }))
 vi.mock('../lib/billing-api.js', () => ({ myInvoices: vi.fn(async () => ({ invoices: [] })) }))
+vi.mock('../lib/forms-api.js', () => ({ myForms: vi.fn(async () => []), exportMyForms: vi.fn() }))
 vi.mock('../sheets.jsx', () => ({
   starterPlanSheet: vi.fn(), bwSheet: vi.fn(), goalSheet: vi.fn(), dayOverrideSheet: vi.fn(),
   calendarSheet: vi.fn(), startFlow: vi.fn(), bwDeltaColor: () => '', weighInsSheet: vi.fn(), confirmSheet: vi.fn(),
@@ -859,7 +860,7 @@ describe('the export', () => {
   it('is offered on the delete-account screen only with a diary, to an unlinked student too', async () => {
     myDiary.mockImplementation(async () => ({ months: [] }))
     signIn({ trainer: undefined })
-    await render(<DeleteAccountRow diaryUid={uid} />)
+    await render(<DeleteAccountRow studentUid={uid} />)
     await tap(host.querySelector('button'))
     expect(find(sheet(), 'Export diary (CSV)')).toBeUndefined()
     // it shows up when the diary is read while the sheet is open
@@ -872,7 +873,7 @@ describe('the export', () => {
   it('the delete-account screen reads the diary itself when the start of the app could not', async () => {
     myDiary.mockRejectedValueOnce(new TypeError('network'))
     await act(() => diarySession(uid).load())
-    await render(<DeleteAccountRow diaryUid={uid} />)
+    await render(<DeleteAccountRow studentUid={uid} />)
     await tap(host.querySelector('button'))
     expect(find(sheet(), 'Export diary (CSV)')).toBeTruthy()
   })
