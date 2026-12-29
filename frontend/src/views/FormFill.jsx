@@ -275,6 +275,7 @@ function Fill({ uid, fid }) {
     title: t('Withdraw answers?'), message: t('{0} will no longer see these answers. You can change them and send again.', trainerName),
     confirmText: t('Withdraw'), danger: true,
     onConfirm: once(async () => {
+      setLost(false)   // read by now, and a new send must not bring it back
       try {
         const done = await withdrawForm(fid)
         sent.current = false

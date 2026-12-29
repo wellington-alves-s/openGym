@@ -405,6 +405,20 @@ describe('text that can no longer be saved', () => {
     expect(toast).toHaveBeenCalledWith('This questionnaire is no longer available.')
   })
 
+  it('is not said again after a withdraw and a new send', async () => {
+    withdrawForm.mockResolvedValue({ form: { id: 'f', name: 'Anamnesis', status: 'pending', askedAt: 1, sentAt: null, withdrawnAt: 3 } })
+    await failAndLeave()
+    myForm.mockResolvedValue(got({ status: 'sent', sentAt: 2, answers: { goal: 'other', heart: { yes: false } } }))
+    await open()
+    expect(text()).toContain(LOST)
+    await click('Withdraw')
+    await run(confirm)
+    await click('Send')
+    await run(confirm)
+    expect(sendForm).toHaveBeenCalledTimes(1)
+    expect(text()).not.toContain(LOST)
+  })
+
   it('is not said when what was sent holds the same answers, nor with nothing unsaved', async () => {
     await failAndLeave()
     myForm.mockResolvedValue(got({ status: 'sent', sentAt: 2, answers: { goal: 'Strength' } }))

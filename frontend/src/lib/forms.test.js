@@ -100,11 +100,23 @@ describe('field values and answers', () => {
     it('gives a stored number back with its own decimal sign, not grouped or rounded, to be read as the same', () => {
       for (const n of [1.125, 100.125, 1000.125, 0.125, 7.5, 72.5, 1500, 1234567, 1.1234]) {
         const field = valuesFrom(questions, { n }).n
-        expect(field).toBe(String(n).replace('.', sign))
+        // Three decimals get a zero, so that they never look like a group of thousands.
+        expect(field).toBe(String(n).replace(/\.\d{3}$/, '$&0').replace('.', sign))
         expect(answersFrom(questions, { n: field }).answers).toEqual({ n })
       }
       expect(valuesFrom(questions, { t: '1.125' }).t).toBe('1.125')
     })
+  })
+
+  // The language pack can arrive between writing a field and reading it back.
+  it.each([['en', 'pt-BR'], ['pt-BR', 'en']])('reads a stored number written in %s after a switch to %s', (from, to) => {
+    for (const n of [1.125, 100.125, 72.5, 1500, 1.1234]) {
+      _setLangState(from, {}, null, null)
+      const field = valuesFrom(questions, { n }).n
+      _setLangState(to, {}, null, null)
+      expect(answersFrom(questions, { n: field }).answers, field).toEqual({ n })
+    }
+    _setLangState('en', {}, null, null)
   })
 
   it('does not take an inherited property for an answer', () => {

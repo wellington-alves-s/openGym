@@ -72,7 +72,8 @@ const numberOf = v => {
   const s = String(v).trim(), sep = GROUPED.exec(s)?.[1]
   return sep && sep !== decimalSign() ? Number(s.replaceAll(sep, '')) : parseDecimal(s)
 }
-const numberField = n => String(n).replace('.', decimalSign())
+// Three decimals get a zero: the language pack may arrive before the field is read, and "1,125" would be thousands.
+const numberField = n => String(n).replace(/\.\d{3}$/, '$&0').replace('.', decimalSign())
 
 /** Field values into the answers to send; `invalid` names the questions whose value cannot be sent. */
 export function answersFrom(questions, values) {
