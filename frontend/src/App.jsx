@@ -91,6 +91,8 @@ const Body = lazyView(() => import('./views/Body.jsx'))
 const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
 const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
 const Files = lazyView(() => import('./views/Files.jsx'))
+const Forms = lazyView(() => import('./views/Forms.jsx'))
+const FormFill = lazyView(() => import('./views/FormFill.jsx'))
 const Diet = lazyView(() => import('./views/Diet.jsx'))
 const StudentDiet = lazyView(() => import('./views/trainer/StudentDiet.jsx'))
 const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
@@ -409,6 +411,8 @@ function Shell() {
       {isStudent(user) && user.trainer && <Route path="/invoices" element={<Invoices />} />}
       <Route path="/invoices/:code" element={<InvoiceRoute />} />
       {isStudent(user) && <Route path="/files" element={<Files />} />}
+      {isStudent(user) && <Route path="/forms" element={<Forms />} />}
+      {isStudent(user) && <Route path="/forms/:fid" element={<FormFill />} />}
       {isStudent(user) && <Route path="/diet" element={<Diet />} />}
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />

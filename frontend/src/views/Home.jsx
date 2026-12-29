@@ -22,6 +22,7 @@ import { SeasonDeco } from '../components/Seasonal.jsx'
 import { isPrescribed } from '../lib/prescription.js'
 import ProgramCard from '../components/ProgramCard.jsx'
 import InvoiceNotice from '../components/InvoiceNotice.jsx'
+import FormsNotice from '../components/FormsNotice.jsx'
 import DiaryCard from '../components/DiaryCard.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
@@ -116,6 +117,7 @@ export default function Home() {
     </div>
 
     <InvoiceNotice />
+    <FormsNotice />
     <DiaryCard />
     <ProgramCard />
 

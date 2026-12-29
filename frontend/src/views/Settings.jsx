@@ -1147,9 +1147,10 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         </button>
       </Section>
       {isApprovedTrainer(user) && <TrainerWhatsapp />}
-      {/* Not a settings page: with a trainer or without, the files have their own screen. */}
+      {/* Not a settings page: with a trainer or without, files and assessments have their own screens. */}
       {isStudent(user) && <Section>
         <Row icon="folder" iconTint="var(--blue)" title={t('Files')} accessory="chevron" onClick={() => nav('/files', { state: { from: '/settings' } })} className="sp-root-row" />
+        <Row icon="clipboard" iconTint="var(--blue)" title={t('Assessments')} accessory="chevron" onClick={() => nav('/forms', { state: { from: '/settings' } })} className="sp-root-row" />
       </Section>}
       {ROOT_GROUPS.map(g => g.filter(id => pageVisible(id, ctx))).filter(g => g.length).map(g => (
         <Section key={g[0]}>

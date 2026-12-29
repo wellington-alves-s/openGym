@@ -2547,6 +2547,20 @@ export const PT_BR_OVERRIDES = {
   'This student already has {0} questionnaires to answer. Cancel one to send another.': 'Este aluno já tem {0} questionários para responder. Cancele um para enviar outro.',
   'You can send up to {0} questionnaires to one student.': 'Você pode enviar até {0} questionários para um aluno.',
   'These answers are no longer available.': 'Estas respostas não estão mais disponíveis.',
+  'Your trainer asked you to answer a questionnaire': 'Seu personal pediu que você responda um questionário',
+  'Waiting for your answers': 'Aguardando suas respostas',
+  'Cancelled by your trainer': 'Cancelado pelo seu personal',
+  'Can no longer be sent': 'Não pode mais ser enviado',
+  'Your trainer cancelled this request': 'Seu personal cancelou este pedido',
+  'Already sent from another device': 'Já enviado de outro aparelho',
+  'Not saved yet. Check your connection.': 'Ainda não foi salvo. Verifique a conexão.',
+  'Type a number': 'Digite um número',
+  '{0} will see these answers. They are information about your health. You can withdraw them later.': '{0} vai ver estas respostas. São informações sobre a sua saúde. Você pode retirar o envio depois.',
+  'Could not send. Try again.': 'Não foi possível enviar. Tente de novo.',
+  '{0} will no longer see these answers. You can change them and send again.': '{0} não vai mais ver estas respostas. Você pode alterá-las e enviar de novo.',
+  'Delete questionnaire?': 'Excluir o questionário?',
+  'This removes it for good, also from what your trainer sees.': 'Ele é excluído de vez, também do que o seu personal vê.',
+  'This questionnaire is no longer available.': 'Este questionário não está mais disponível.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
