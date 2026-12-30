@@ -20,12 +20,14 @@ const USERS = [
   student('student01', 'Student'), student('student02', 'Waiting'), student('student03', 'Gone'),
   student('student04', 'Off', { assessments: false, text: 5 }), student('student05', 'Old text', { assessments: true, text: 4 }),
   student('student06', 'Elsewhere', YES, 'trainer02'),
+  student('student07', 'Tests', { assessments: true, text: 6 }),
   user('plain001', 'Plain')
 ];
 const rec = (t, id, status) => ({ [`trainers/${t}/students/${id}.json`]: JSON.stringify({ id, name: id, status, created: 1, linkedAt: status === 'invited' ? undefined : 2, _rev: 1 }) });
 const files = {
   ...rec('trainer01', 'student01', 'active'), ...rec('trainer01', 'student02', 'invited'), ...rec('trainer01', 'student03', 'unlinked'),
-  ...rec('trainer01', 'student04', 'active'), ...rec('trainer01', 'student05', 'active'), ...rec('trainer02', 'student06', 'active')
+  ...rec('trainer01', 'student04', 'active'), ...rec('trainer01', 'student05', 'active'), ...rec('trainer02', 'student06', 'active'),
+  ...rec('trainer01', 'student07', 'active')
 };
 const ON = { env: { TRAINER_MODE: '1' }, users: USERS, files };
 const NOT_FOUND = { error: 'not found' };
@@ -292,6 +294,72 @@ test('no value or note reaches the server log or the activity log', async t => {
   const rows = rowsOf(s);
   assert.deepEqual(rows.map(r => r.ev), ['assessment.create', 'assessment.conclude', 'assessment.update', 'assessment.read', 'assessment.delete']);
   for (const r of rows) assert.deepEqual([r.uid, r.tgt, r.msg], [r.ev === 'assessment.delete' ? 'student01' : 'trainer01', 'student01', undefined], r.ev);
+});
+
+// What a text 6 student allows, typed once: the names must reach no log.
+const TESTS = {
+  oneRm: [{ exId: 'custom-1', name: 'SENTINEL-EXERCISE', kg: 80, reps: 5 }],
+  custom: [{ name: 'SENTINEL-TEST', unit: 's', value: 12, note: 'SENTINEL-ANALYSIS' }]
+};
+const POSTURE = { head: { devs: { forward: true }, note: 'SENTINEL-POSTURE' } };
+const PHYS = { tests: TESTS, posture: POSTURE };
+const TEXT6 = of('student07');
+const lacksPhysical = (rec, label) => assert.deepEqual(['tests' in rec, 'posture' in rec], [false, false], label);
+
+test('text 5 keeps the rest and takes no tests or posture', async t => {
+  const s = await startServer(t, seeded(record('mine00000001')));
+  const one = `${LIST}/mine00000001`;
+  for (const part of [{ tests: {} }, { posture: {} }, { tests: null }, { posture: null }, PHYS]) {
+    for (const [method, p, body] of [['POST', LIST, content(part)], ['POST', LIST, content({ date: '2026-01-10', ...part })],
+      ['PUT', one, { ...content(part), _rev: 1 }], ['POST', `${one}/conclude`, { ...content(part), _rev: 1 }],
+      // Said before the content is read, and before the revision is compared.
+      ['POST', LIST, content({ date: 'x', ...part })], ['PUT', one, { ...content(part), _rev: 9 }]]) {
+      assert.deepEqual(got(await call(s, method, p, body)), [400, 'consent-tests'], method + p + JSON.stringify(part));
+    }
+  }
+  assert.equal(onDisk(s, fileOf('mine00000001'))._rev, 1);
+  assert.deepEqual(fs.readdirSync(at(s, 'assessments/student01')), ['mine00000001.json']);
+
+  const saved = await call(s, 'PUT', one, { ...content({ nextDate: '2026-08-01', fatGoal: 18 }), _rev: 1 });
+  assert.deepEqual([saved.status, saved.body.assessment.nextDate, saved.body.assessment.fatGoal], [200, '2026-08-01', 18]);
+  lacksPhysical(saved.body.assessment);
+});
+
+test('once the text goes back to 5, nothing sent to the trainer carries tests or posture', async t => {
+  const s = await startServer(t, ON);
+  const has = (rec, label) => assert.deepEqual([rec.tests, rec.posture], [TESTS, POSTURE], label);
+  const made = (await call(s, 'POST', TEXT6, content(PHYS))).body.assessment;
+  has(made, 'POST');
+  const second = (await call(s, 'POST', TEXT6, content({ date: '2026-02-02', ...PHYS }))).body.assessment;
+  const one = `${TEXT6}/${made.id}`, two = `${TEXT6}/${second.id}`;
+  has((await call(s, 'PUT', one, { ...content(PHYS), _rev: 1 })).body.assessment, 'PUT');
+  has((await call(s, 'POST', `${one}/conclude`, { ...content(PHYS), _rev: 2 })).body.assessment, 'conclude');
+  has((await call(s, 'PUT', one, { ...content(PHYS), _rev: 9 })).body.assessment, '409');
+  has((await call(s, 'POST', TEXT6, content())).body.assessment, 'existed');
+  const listed = (await call(s, 'GET', TEXT6)).body.assessments;
+  assert.equal(listed.length, 2);
+  listed.forEach(r => has(r, 'list'));
+
+  const back = await call(s, 'PUT', '/api/student/consent', { measures: false, photos: false, diet: false, assessments: true, text: 5 }, 'student07');
+  assert.equal(back.status, 200);
+
+  const after = (await call(s, 'GET', TEXT6)).body.assessments;
+  assert.equal(after.length, 2);
+  after.forEach(r => lacksPhysical(r, 'list'));
+  lacksPhysical((await call(s, 'PUT', one, { ...content(), _rev: 9 })).body.assessment, '409');
+  lacksPhysical((await call(s, 'POST', TEXT6, content())).body.assessment, 'existed');
+  lacksPhysical((await call(s, 'PUT', one, { ...content(), _rev: 3 })).body.assessment, 'PUT');
+  lacksPhysical((await call(s, 'POST', `${two}/conclude`, { ...content({ date: '2026-02-02' }), _rev: 1 })).body.assessment, 'conclude');
+  lacksPhysical((await call(s, 'POST', TEXT6, content({ date: '2026-02-03' }))).body.assessment, 'POST');
+
+  for (const id of [made.id, second.id]) has(onDisk(s, fileOf(id, 'student07')), 'disk');
+  const mine = await studentList(s, 'student07');
+  assert.equal(mine.length, 2);
+  mine.forEach(r => has(r, 'student'));
+
+  assert.doesNotMatch(s.log(), /SENTINEL/);
+  assert.doesNotMatch(auditText(s), /SENTINEL/);
+  assert.ok(rowsOf(s).length > 0);
 });
 
 test('the notice says nothing of the assessment', () => {

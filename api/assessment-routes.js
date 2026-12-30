@@ -2,7 +2,8 @@
  * into trainer-routes.js's table, so they exist only with TRAINER_MODE on. Every change reads the file, checks and
  * writes with no await between. Health data: no value or note goes to the log, the audit or a notice. The trainer
  * needs an active link and the student's consent, and reaches only their own records: anything else is the 404 of
- * an unknown student. The student reads the concluded ones and deletes them with or without a link. */
+ * an unknown student. Tests and posture need the newer consent text: without it they are refused, and no record
+ * sent to the trainer carries them. The student reads the concluded ones and deletes them with or without a link. */
 import crypto from 'node:crypto';
 import { ASSESSMENT_LIMITS, contentOf, statusOf, newAssessment, saveAssessment, concludeAssessment, forTrainer, forStudent } from './assessments.js';
 import { readAssessment, writeAssessment, removeAssessment, listAssessments } from './assessments-store.js';
@@ -30,7 +31,9 @@ export function assessmentKey(req, pathname) {
 export function assessmentRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }) {
   const refuse = (res, code, field) => json(res, 400, { error: code.replace(/-/g, ' '), code, ...(field ? { field } : {}) });
   const denied = (req, res, trainer) => { audit(req, 'trainer.denied', { ok: false, user: trainer }); json(res, 404, NOT_FOUND); };
-  const shared = studentId => sharesOf(db.users.find(u => u.id === studentId)?.consent).assessments;
+  const sharesFor = studentId => sharesOf(db.users.find(u => u.id === studentId)?.consent);
+  // Sent at all, even empty or null, is refused without consent: an empty one would erase what is stored.
+  const unconsented = (body, physical) => !physical && (body?.tests !== undefined || body?.posture !== undefined);
 
   // The trainer and a student who has joined (the guard has checked that an active one is still theirs).
   const joined = (req, res) => {
@@ -39,10 +42,11 @@ export function assessmentRoutes({ json, readBody, audit, DATA, db, trainerGuard
     denied(req, res, g.trainer);
     return null;
   };
-  // The same, and the student allows it.
+  // The same, and the student allows it. `physical`: tests and posture too, by the consent of this request.
   const allowed = (req, res) => {
     const g = joined(req, res); if (!g) return null;
-    if (shared(g.rec.id)) return g;
+    const { assessments, physical } = sharesFor(g.rec.id);
+    if (assessments) return { ...g, physical };
     denied(req, res, g.trainer);
     return null;
   };
@@ -61,8 +65,9 @@ export function assessmentRoutes({ json, readBody, audit, DATA, db, trainerGuard
     const body = await readBody(req);
     const g = allowed(req, res); if (!g) return null;
     const rec = recordOf(req, res, g); if (!rec) return null;
+    if (unconsented(body, g.physical)) { refuse(res, 'consent-tests'); return null; }
     if (!Number.isInteger(body?._rev)) { refuse(res, 'bad-rev'); return null; }
-    if (body._rev !== rec._rev) { json(res, 409, { error: 'the assessment changed elsewhere', code: 'conflict', assessment: forTrainer(rec) }); return null; }
+    if (body._rev !== rec._rev) { json(res, 409, { error: 'the assessment changed elsewhere', code: 'conflict', assessment: forTrainer(rec, g.physical) }); return null; }
     const content = contentOf(body, Date.now());
     if (content.code) { refuse(res, content.code, content.field); return null; }
     // The others are read only for a new date, so a damaged one does not stop a plain save.
@@ -85,39 +90,41 @@ export function assessmentRoutes({ json, readBody, audit, DATA, db, trainerGuard
   return {
     'GET /api/trainer/students/{id}/assessments': async (req, res) => {
       const g = joined(req, res); if (!g) return;
-      if (!shared(g.rec.id)) return json(res, 200, { shared: false });
+      const { assessments, physical } = sharesFor(g.rec.id);
+      if (!assessments) return json(res, 200, { shared: false });
       const mine = mineOf(g);
       audit(req, 'assessment.read', { user: g.trainer, target: g.rec });
-      json(res, 200, { shared: true, assessments: mine.map(forTrainer) });
+      json(res, 200, { shared: true, assessments: mine.map(r => forTrainer(r, physical)) });
     },
 
     // One per date: a second one for it opens the first, and writes nothing.
     'POST /api/trainer/students/{id}/assessments': async (req, res) => {
       const body = await readBody(req);
       const g = allowed(req, res); if (!g) return;
+      if (unconsented(body, g.physical)) return refuse(res, 'consent-tests');
       const content = contentOf(body, Date.now());
       if (content.code) return refuse(res, content.code, content.field);
       const mine = mineOf(g);
       const same = mine.find(r => r.date === content.date);
-      if (same) return json(res, 200, { assessment: forTrainer(same), existed: true });
+      if (same) return json(res, 200, { assessment: forTrainer(same, g.physical), existed: true });
       if (mine.length >= ASSESSMENT_LIMITS.records) return refuse(res, 'too-many-assessments');
       const rec = writeAssessment(DATA, g.rec.id, newAssessment({ id: newId(), trainerId: g.trainer.id }, content, Date.now()));
       audit(req, 'assessment.create', { user: g.trainer, target: g.rec });
-      json(res, 200, { assessment: forTrainer(rec) });
+      json(res, 200, { assessment: forTrainer(rec, g.physical) });
     },
 
     'PUT /api/trainer/students/{id}/assessments/{aid}': async (req, res) => {
       const done = await change(req, res, saveAssessment); if (!done) return;
       // A draft saves itself as it is typed; only a correction changes what the student reads.
       if (statusOf(done.rec) === 'done') audit(req, 'assessment.update', { user: done.g.trainer, target: done.g.rec });
-      json(res, 200, { assessment: forTrainer(done.rec) });
+      json(res, 200, { assessment: forTrainer(done.rec, done.g.physical) });
     },
 
     'POST /api/trainer/students/{id}/assessments/{aid}/conclude': async (req, res) => {
       const done = await change(req, res, concludeAssessment); if (!done) return;
       audit(req, 'assessment.conclude', { user: done.g.trainer, target: done.g.rec });
       notify(done.g.rec.id);
-      json(res, 200, { assessment: forTrainer(done.rec) });
+      json(res, 200, { assessment: forTrainer(done.rec, done.g.physical) });
     },
 
     'DELETE /api/trainer/students/{id}/assessments/{aid}': async (req, res) => {

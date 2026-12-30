@@ -100,7 +100,9 @@ export default function MyTrainer() {
             ? t('What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.')
             : t('What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.')}
       </div>}
-      <div className="small" style={{ marginBottom: 10 }}>{t('Physical assessment is new. Your trainer can only record one once you confirm and turn it on.')}</div>
+      <div className="small" style={{ marginBottom: 10 }}>{consent.text < 5
+        ? t('Physical assessment is new. Your trainer can only record one once you confirm and turn it on.')
+        : t('Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.')}</div>
       <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
     </div>}
     <ShareChoices trainer={info.trainer.name} consent={consent} busy={saving} onFlip={key => save({ [key]: !consent[key] })} />

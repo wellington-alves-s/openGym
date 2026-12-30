@@ -120,18 +120,21 @@ describe('MyTrainer', () => {
     const DIARY = 'What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.'
     const TRACKING = 'What you share has changed. With Diet on, your water and your goal changes only go once you confirm.'
     const PHYSICAL = 'Physical assessment is new. Your trainer can only record one once you confirm and turn it on.'
+    const TESTS = 'Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.'
 
-    it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING], [4, null]])('text %i shows its own card; Confirm resends the switches as they are, with text 5, and the card goes', async (text, shown) => {
+    it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING], [4, null], [5, null]])('text %i shows its own card; Confirm resends the switches as they are, with text 6, and the card goes', async (text, shown) => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
       if (shown) expect(host.textContent).toContain(shown)
-      expect(host.textContent).toContain(PHYSICAL)
+      expect(host.textContent).toContain(text < 5 ? PHYSICAL : TESTS)
+      expect(host.textContent).not.toContain(text < 5 ? TESTS : PHYSICAL)
       for (const other of [CHANGED, DIARY, TRACKING]) if (other !== shown) expect(host.textContent).not.toContain(other)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, assessments: false, text: 5 }]])
+      expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, assessments: false, text: 6 }]])
       expect(host.textContent).not.toContain(PHYSICAL)
+      expect(host.textContent).not.toContain(TESTS)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
 
@@ -144,7 +147,7 @@ describe('MyTrainer', () => {
       expect(host.textContent).toContain(CHANGED)
       tap(button(host, 'Confirm'))
       await settle()
-      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, assessments: false, text: 5 })
+      expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: true, diet: false, assessments: false, text: 6 })
     })
 
     it('the card stays until the server has the yes, and after a refusal, which is said', async () => {
@@ -163,7 +166,7 @@ describe('MyTrainer', () => {
     })
 
     it('is not asked of a student who already confirmed, or who has no trainer', async () => {
-      mocks.myTrainer.mockResolvedValue(answer({ text: 5 }))
+      mocks.myTrainer.mockResolvedValue(answer({ text: 6 }))
       let host = await open()
       expect(button(host, 'Confirm')).toBeUndefined()
       mocks.myTrainer.mockResolvedValue({ ...answer({ text: 0 }), trainer: null })
@@ -207,11 +210,11 @@ describe('MyTrainer', () => {
   })
 
   it('the physical assessment switch starts off, flips and saves all four', async () => {
-    mocks.myTrainer.mockResolvedValue(answer({ text: 5 }))
+    mocks.myTrainer.mockResolvedValue(answer({ text: 6 }))
     const host = await open()
     expect(button(host, 'Confirm')).toBeUndefined()
     expect(sw(host, 'Physical assessment').getAttribute('aria-checked')).toBe('false')
-    expect(sw(host, 'Physical assessment').parentElement.textContent).toContain('Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance and heart and fitness data. They can make and share a PDF of them. You can read, export and delete.')
+    expect(sw(host, 'Physical assessment').parentElement.textContent).toContain('Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance, heart and fitness data, physical tests (flexibility, endurance, jump, strength) and posture observations. They can make and share a PDF of them. You can read, export and delete.')
     tap(sw(host, 'Physical assessment'))
     await settle()
     expect(mocks.setConsent).toHaveBeenLastCalledWith({ measures: true, photos: false, diet: false, assessments: true })

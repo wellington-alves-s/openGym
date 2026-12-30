@@ -107,7 +107,7 @@ describe('Join', () => {
     fillPassword(page)
     await submit(page)
     expect(mocks.joinWithPassword).toHaveBeenCalledWith('AAAA-BBBB-CCCC', {
-      name: 'Bob', password: 'correct horse battery', consent: { measures: true, photos: false, diet: false, assessments: false, text: 5 } })
+      name: 'Bob', password: 'correct horse battery', consent: { measures: true, photos: false, diet: false, assessments: false, text: 6 } })
     expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
   })
 
@@ -217,7 +217,7 @@ describe('Join', () => {
     expect(byPlaceholder(page, 'Password')).toBeNull()
     act(() => sw(page, 'Diet').click())
     await submit(page)
-    expect(mocks.joinWithPasskey).toHaveBeenCalledWith('AAAA-BBBB-CCCC', { name: 'Bo', consent: { measures: false, photos: false, diet: true, assessments: false, text: 5 } })
+    expect(mocks.joinWithPasskey).toHaveBeenCalledWith('AAAA-BBBB-CCCC', { name: 'Bo', consent: { measures: false, photos: false, diet: true, assessments: false, text: 6 } })
     expect(mocks.setUser).toHaveBeenCalled()
   })
 

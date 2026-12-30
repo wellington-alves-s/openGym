@@ -5,7 +5,7 @@ import { Switch } from './ui.jsx'
 
 // The version of the text below (CONSENT_TEXT in api/student-projection.js). Sent only when the
 // student says yes to it: by joining, or with Confirm in My trainer.
-export const CONSENT_TEXT = 5
+export const CONSENT_TEXT = 6
 
 export default function ShareChoices({ trainer, consent, busy, onFlip }) {
   return <>
@@ -19,7 +19,7 @@ export default function ShareChoices({ trainer, consent, busy, onFlip }) {
         ['measures', t('Body measurements'), t('Includes sex, birth date and height.')],
         ['photos', t('Progress photos'), t('Includes photos and videos of workouts and exercises.')],
         ['diet', t('Diet'), t('What you log in the diary: meals, foods, amounts, water and your goal changes. Your notes do not go.')],
-        ['assessments', t('Physical assessment'), t('Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance and heart and fitness data. They can make and share a PDF of them. You can read, export and delete.')],
+        ['assessments', t('Physical assessment'), t('Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance, heart and fitness data, physical tests (flexibility, endurance, jump, strength) and posture observations. They can make and share a PDF of them. You can read, export and delete.')],
       ].map(([key, label, includes]) => <div key={key} className="row between" style={{ margin: '8px 0' }}>
         <div style={{ minWidth: 0 }}>{label}{includes && <div className="small dim">{includes}</div>}</div>
         <Switch aria-label={label} checked={!!consent[key]} aria-disabled={busy} onChange={() => onFlip(key)} />

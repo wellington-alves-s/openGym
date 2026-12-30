@@ -6643,7 +6643,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: list my physical assessments of a student</span>
   </summary>
   <div class="ep-body">
-<p>Newest date first, drafts included, only the caller's own. Needs an active link and the student's consent (text 5 with physical assessments on). A linked student who has not allowed it answers <code>{ shared: false }</code>, anything else (an invited or unlinked student included) the 404 of an unknown one.</p>
+<p>Newest date first, drafts included, only the caller's own. Needs an active link and the student's consent (text 5 with physical assessments on). A linked student who has not allowed it answers <code>{ shared: false }</code>, anything else (an invited or unlinked student included) the 404 of an unknown one. <code>tests</code> and <code>posture</code> need text 6 (<code>shares.physical</code>): without it no record sent to the trainer has them, in any of these answers, and sending either is refused. What is stored stays.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -6701,7 +6701,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault) or <code>bad-note</code>; <code>too-many-assessments</code>.</span>
+    <span class="p-desc"><code>consent-tests</code> (<code>tests</code> or <code>posture</code> sent without consent text 6); <code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault), <code>bad-note</code>, <code>bad-test</code> or <code>bad-posture</code> (with <code>field</code> when one is at fault), <code>bad-next-date</code>, <code>bad-fat-goal</code>; <code>too-many-assessments</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -6727,7 +6727,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: save a draft or correct a concluded assessment</span>
   </summary>
   <div class="ep-body">
-<p>Replaces the whole content. A concluded one must keep at least one value, and the student reads the correction. Only the caller's own records.</p>
+<p>Replaces the content; <code>tests</code>, <code>posture</code>, <code>nextDate</code> and <code>fatGoal</code> left out keep what is stored, sent empty they erase it. A concluded one must keep at least one result, and the student reads the correction. Only the caller's own records.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -6750,7 +6750,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-rev</code>; <code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault) or <code>bad-note</code>; <code>date-taken</code>, or <code>no-values</code> on a concluded one.</span>
+    <span class="p-desc"><code>consent-tests</code> (<code>tests</code> or <code>posture</code> sent without consent text 6); <code>bad-rev</code>; <code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault), <code>bad-note</code>, <code>bad-test</code> or <code>bad-posture</code> (with <code>field</code> when one is at fault), <code>bad-next-date</code>, <code>bad-fat-goal</code>; <code>date-taken</code>, or <code>no-values</code> on a concluded one.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -6825,7 +6825,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: conclude a draft, so the student sees it</span>
   </summary>
   <div class="ep-body">
-<p>Saves the content sent and concludes it, then notifies the student. Needs at least one value.</p>
+<p>Saves the content sent and concludes it, then notifies the student. Needs at least one value, test or posture region.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -6848,7 +6848,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-rev</code>; <code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault) or <code>bad-note</code>; <code>date-taken</code>, <code>no-values</code> or <code>already-concluded</code>.</span>
+    <span class="p-desc"><code>consent-tests</code> (<code>tests</code> or <code>posture</code> sent without consent text 6); <code>bad-rev</code>; <code>bad-date</code>, <code>bad-profile</code>, <code>bad-value</code> (with <code>field</code> when one field is at fault), <code>bad-note</code>, <code>bad-test</code> or <code>bad-posture</code> (with <code>field</code> when one is at fault), <code>bad-next-date</code>, <code>bad-fat-goal</code>; <code>date-taken</code>, <code>no-values</code> or <code>already-concluded</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -9306,6 +9306,176 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-type">string <span class="p-hint">(&le; 2000 chars)</span></span>
     <span class="p-desc"></span>
   </div>
+  <div class="prow">
+    <span class="p-name">tests</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">Physical tests, by key; a key left out is a test not done. Each takes an optional <code>note</code> (up to 300). <code>oneRm</code> and <code>custom</code> are lists of up to 10. From the trainer, only with consent text 6.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.wells</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.wells.cm<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;100)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.wells.zero<em class="p-req" title="required">required</em></span>
+    <span class="p-type">23 | 26</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.wells.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.situps</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.situps.reps<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(0&ndash;200)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.situps.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.pushups</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.pushups.reps<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(0&ndash;300)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.pushups.knees<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.pushups.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.hjump</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.hjump.cm<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;400)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.hjump.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.vjump</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.vjump.cm<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;150)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.vjump.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].exId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 64 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 120 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].kg<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number <span class="p-hint">(0.5&ndash;1000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].reps<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;30)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].formula</span>
+    <span class="p-type">&quot;epley&quot; | &quot;brzycki&quot; | &quot;lombardi&quot; | &quot;oconner&quot; | &quot;mayhew&quot; | &quot;wathan&quot; | &quot;lander&quot; | &quot;weighted&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].est</span>
+    <span class="p-type">number <span class="p-hint">(0.5&ndash;3000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.oneRm[].note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.custom</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.custom[].name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 60 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.custom[].unit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 12 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.custom[].value<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number <span class="p-hint">(-100000&ndash;100000)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tests.custom[].note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">posture</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">Observations by region (<code>head</code>, <code>shoulders</code>, <code>spine</code>, <code>hip</code>, <code>knees</code>, <code>feet</code>); a region left out was not looked at, one with empty <code>devs</code> had no deviation. From the trainer, only with consent text 6.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">nextDate</span>
+    <span class="p-type">string | null <span class="p-hint">(date)</span></span>
+    <span class="p-desc">The next assessment</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">fatGoal</span>
+    <span class="p-type">number | null <span class="p-hint">(2&ndash;60)</span></span>
+    <span class="p-desc">Body fat goal</span>
+  </div>
 </div>
   </div>
 </details>
@@ -10113,7 +10283,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">text</span>
     <span class="p-type">integer</span>
-    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary; from 4 on, its water and goal adjustments; from 5 on, with <code>assessments</code>, physical assessments.</span>
+    <span class="p-desc">Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with <code>diet</code>, the food diary; from 4 on, its water and goal adjustments; from 5 on, with <code>assessments</code>, physical assessments; from 6 on, their physical tests and posture.</span>
   </div>
 </div>
   </div>

@@ -3390,9 +3390,10 @@ paths:
                       diet: { type: boolean, description: 'Diet is on and version 3 or later of the consent text was accepted.' }
                       tracking: { type: boolean, description: 'Diet is on and version 4 or later of the consent text was accepted: `GET /api/trainer/students/{id}/diary` then has the water and the student''s goal adjustments. Neither is in this answer.' }
                       assessments: { type: boolean, description: 'The physical assessment switch is on and version 5 or later of the consent text was accepted.' }
+                      physical: { type: boolean, description: 'The physical assessment switch is on and version 6 or later of the consent text was accepted: the assessments have physical tests and posture too.' }
                   linkedAt: { oneOf: [{ type: integer }, { type: 'null' }] }
                   versions: { type: array, items: { $ref: '#/components/schemas/RxCalendar' } }
-              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false, assessments: false }, linkedAt: 1788700000000, versions: [] }
+              example: { data: { unit: kg, workouts: [] }, shares: { measures: true, photos: false, extras: true, diet: false, tracking: false, assessments: false, physical: false }, linkedAt: 1788700000000, versions: [] }
         '400':
           description: '`not-linked`: the student has not joined yet, or the link has ended.'
           content:
@@ -6723,7 +6724,9 @@ paths:
       description: |
         Newest date first, drafts included, only the caller's own. Needs an active link and the student's consent
         (text 5 with physical assessments on). A linked student who has not allowed it answers `{ shared: false }`,
-        anything else (an invited or unlinked student included) the 404 of an unknown one.
+        anything else (an invited or unlinked student included) the 404 of an unknown one. `tests` and `posture` need
+        text 6 (`shares.physical`): without it no record sent to the trainer has them, in any of these answers, and
+        sending either is refused. What is stored stays.
       responses:
         '200':
           description: The assessments, or that the student does not share them.
@@ -6752,7 +6755,7 @@ paths:
             application/json:
               schema: { type: object, required: [assessment], properties: { assessment: { $ref: '#/components/schemas/Assessment' }, existed: { type: boolean } } }
         '400':
-          description: '`bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault) or `bad-note`; `too-many-assessments`.'
+          description: '`consent-tests` (`tests` or `posture` sent without consent text 6); `bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault), `bad-note`, `bad-test` or `bad-posture` (with `field` when one is at fault), `bad-next-date`, `bad-fat-goal`; `too-many-assessments`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -6777,8 +6780,9 @@ paths:
       operationId: trainerStudentAssessmentSave
       summary: "Trainer: save a draft or correct a concluded assessment"
       description: |
-        Replaces the whole content. A concluded one must keep at least one value, and the student reads the
-        correction. Only the caller's own records.
+        Replaces the content; `tests`, `posture`, `nextDate` and `fatGoal` left out keep what is stored, sent empty
+        they erase it. A concluded one must keep at least one result, and the student reads the correction. Only the
+        caller's own records.
       requestBody:
         required: true
         content:
@@ -6791,7 +6795,7 @@ paths:
             application/json:
               schema: { type: object, required: [assessment], properties: { assessment: { $ref: '#/components/schemas/Assessment' } } }
         '400':
-          description: '`bad-rev`; `bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault) or `bad-note`; `date-taken`, or `no-values` on a concluded one.'
+          description: '`consent-tests` (`tests` or `posture` sent without consent text 6); `bad-rev`; `bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault), `bad-note`, `bad-test` or `bad-posture` (with `field` when one is at fault), `bad-next-date`, `bad-fat-goal`; `date-taken`, or `no-values` on a concluded one.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -6836,7 +6840,8 @@ paths:
       operationId: trainerStudentAssessmentConclude
       summary: "Trainer: conclude a draft, so the student sees it"
       description: |
-        Saves the content sent and concludes it, then notifies the student. Needs at least one value.
+        Saves the content sent and concludes it, then notifies the student. Needs at least one value, test or
+        posture region.
       requestBody:
         required: true
         content:
@@ -6849,7 +6854,7 @@ paths:
             application/json:
               schema: { type: object, required: [assessment], properties: { assessment: { $ref: '#/components/schemas/Assessment' } } }
         '400':
-          description: '`bad-rev`; `bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault) or `bad-note`; `date-taken`, `no-values` or `already-concluded`.'
+          description: '`consent-tests` (`tests` or `posture` sent without consent text 6); `bad-rev`; `bad-date`, `bad-profile`, `bad-value` (with `field` when one field is at fault), `bad-note`, `bad-test` or `bad-posture` (with `field` when one is at fault), `bad-next-date`, `bad-fat-goal`; `date-taken`, `no-values` or `already-concluded`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7602,6 +7607,75 @@ components:
             circumferences, the diameters (`bn*`), bioimpedance (`bio*`), `hrRest`, `hrMax` and `vo2max`.
             Each key has its own range.
         note: { type: string, maxLength: 2000 }
+        tests:
+          type: object
+          description: >-
+            Physical tests, by key; a key left out is a test not done. Each takes an optional `note` (up to 300).
+            `oneRm` and `custom` are lists of up to 10. From the trainer, only with consent text 6.
+          additionalProperties: false
+          properties:
+            wells:
+              type: object
+              required: [cm, zero]
+              properties: { cm: { type: number, minimum: 0, maximum: 100 }, zero: { type: integer, enum: [23, 26] }, note: { type: string, maxLength: 300 } }
+            situps:
+              type: object
+              required: [reps]
+              properties: { reps: { type: integer, minimum: 0, maximum: 200 }, note: { type: string, maxLength: 300 } }
+            pushups:
+              type: object
+              required: [reps, knees]
+              properties: { reps: { type: integer, minimum: 0, maximum: 300 }, knees: { type: boolean }, note: { type: string, maxLength: 300 } }
+            hjump:
+              type: object
+              required: [cm]
+              properties: { cm: { type: number, minimum: 0, maximum: 400 }, note: { type: string, maxLength: 300 } }
+            vjump:
+              type: object
+              required: [cm]
+              properties: { cm: { type: number, minimum: 0, maximum: 150 }, note: { type: string, maxLength: 300 } }
+            oneRm:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [exId, name, kg, reps]
+                description: '`formula` and `est` come together or not at all.'
+                properties:
+                  exId: { type: string, maxLength: 64 }
+                  name: { type: string, maxLength: 120 }
+                  kg: { type: number, minimum: 0.5, maximum: 1000 }
+                  reps: { type: integer, minimum: 1, maximum: 30 }
+                  formula: { type: string, enum: [epley, brzycki, lombardi, oconner, mayhew, wathan, lander, weighted] }
+                  est: { type: number, minimum: 0.5, maximum: 3000 }
+                  note: { type: string, maxLength: 300 }
+            custom:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [name, unit, value]
+                properties:
+                  name: { type: string, maxLength: 60 }
+                  unit: { type: string, maxLength: 12 }
+                  value: { type: number, minimum: -100000, maximum: 100000 }
+                  note: { type: string, maxLength: 300 }
+        posture:
+          type: object
+          description: >-
+            Observations by region (`head`, `shoulders`, `spine`, `hip`, `knees`, `feet`); a region left out was
+            not looked at, one with empty `devs` had no deviation. From the trainer, only with consent text 6.
+          additionalProperties:
+            type: object
+            required: [devs]
+            properties:
+              devs:
+                type: object
+                description: 'By deviation key: `true`, or the side `l`, `r` or `b` (both) where one is asked for.'
+                additionalProperties: { oneOf: [{ type: boolean, const: true }, { type: string, enum: [l, r, b] }] }
+              note: { type: string, maxLength: 500 }
+        nextDate: { type: [string, 'null'], format: date, description: The next assessment, on or after `date`. }
+        fatGoal: { type: [number, 'null'], minimum: 2, maximum: 60, description: Body fat goal, in percent. }
 
     AssessmentChange:
       allOf:
@@ -7615,7 +7689,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/AssessmentContent'
         - type: object
-          required: [id, profile, values, note, concludedAt, updatedAt]
+          required: [id, profile, values, note, concludedAt, updatedAt, tests, posture, nextDate, fatGoal]
           properties:
             id: { type: string }
             concludedAt: { type: integer, description: Epoch ms. A draft is never listed here. }
@@ -7625,7 +7699,8 @@ components:
       allOf:
         - $ref: '#/components/schemas/AssessmentContent'
         - type: object
-          required: [id, profile, values, note, concludedAt, updatedAt, createdAt, _rev]
+          description: "`tests` and `posture` are there only with consent text 6."
+          required: [id, profile, values, note, nextDate, fatGoal, concludedAt, updatedAt, createdAt, _rev]
           properties:
             id: { type: string }
             concludedAt: { type: [integer, 'null'], description: 'Epoch ms. `null` while a draft.' }
@@ -7901,7 +7976,7 @@ components:
         photos: { type: boolean, description: Progress photos. }
         diet: { type: boolean, description: Diet. }
         assessments: { type: boolean, description: 'Physical assessment: the trainer may record physical assessments of the student.' }
-        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary; from 4 on, its water and goal adjustments; from 5 on, with `assessments`, physical assessments.' }
+        text: { type: integer, description: 'Version of the consent text accepted. Anything but a whole number from 1 up is ignored, and a number past the current version counts as the current one. From 2 on, sex, birth date, height and the media of workouts and exercises go too; from 3 on, with `diet`, the food diary; from 4 on, its water and goal adjustments; from 5 on, with `assessments`, physical assessments; from 6 on, their physical tests and posture.' }
 
     StudentConsent:
       type: object
