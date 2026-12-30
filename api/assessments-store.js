@@ -15,7 +15,7 @@ const shaped = r => isObj(r) && typeof r.trainerId === 'string' && typeof r.date
   && (r.concludedAt === null || Number.isFinite(r.concludedAt)) && Number.isInteger(r._rev);
 
 export const readAssessment = (dir, studentId, id) => (validId(studentId) && validId(id)
-  ? readStrict(fileOf(dir, studentId, id), () => null, shaped)
+  ? readStrict(fileOf(dir, studentId, id), () => null, r => shaped(r) && r.id === id)
   : null);
 
 export function writeAssessment(dir, studentId, record) {
@@ -40,12 +40,13 @@ export function removeAssessment(dir, studentId, id) {
   return main || tmp;
 }
 
-const idsIn = (dir, studentId) => {
+// The ids with a file ending in `ext`.
+const idsIn = (dir, studentId, ext = '.json') => {
   if (!validId(studentId)) return [];
   let names;
   try { names = fs.readdirSync(folderOf(dir, studentId)); }
   catch (e) { if (e.code === 'ENOENT') return []; throw e; }
-  return names.filter(n => n.endsWith('.json') && validId(n.slice(0, -5))).map(n => n.slice(0, -5));
+  return names.filter(n => n.endsWith(ext)).map(n => n.slice(0, -ext.length)).filter(validId);
 };
 
 // Newest date first, then the last concluded. A damaged file throws.
@@ -59,15 +60,22 @@ export function removeAssessments(dir, studentId) {
 }
 
 // The drafts of one trainer, when their link ends. Never throws: ending the link must not fail on a file. A damaged
-// one stays, for the student to delete. The id only in the log: an error quotes the path.
+// one stays, for the student to delete. The id only in the log: an error quotes the path. A `.tmp` with no record
+// beside it goes too: writes are synchronous, so it is what a crash left of a first one, and nobody can read it.
 export function removeDrafts(dir, studentId, trainerId) {
   const failed = () => console.error('assessments: could not remove a draft of', studentId);
-  let ids = [];
-  try { ids = idsIn(dir, studentId); } catch { failed(); }
+  let ids = [], leftover = [];
+  try {
+    ids = idsIn(dir, studentId);
+    leftover = idsIn(dir, studentId, '.json.tmp').filter(id => !ids.includes(id));
+  } catch { failed(); }
   for (const id of ids) {
     try {
       const rec = readAssessment(dir, studentId, id);
       if (rec && rec.trainerId === trainerId && statusOf(rec) === 'draft') removeAssessment(dir, studentId, id);
     } catch { failed(); }
+  }
+  for (const id of leftover) {
+    try { unlinked(fileOf(dir, studentId, id) + '.tmp'); } catch { failed(); }
   }
 }

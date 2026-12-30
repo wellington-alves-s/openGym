@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startServer } from './trainer-harness.mjs';
 import { assessmentRoutes } from '../assessment-routes.js';
+import { removeDrafts } from '../assessments-store.js';
 import { assessmentPush } from '../push-messages.js';
 
 const user = (id, name, extra = {}) => ({ id, name, created: new Date().toISOString(), ...extra });
@@ -193,6 +194,26 @@ test('the student never touches a draft, and can delete a damaged file', async t
   assert.deepEqual(fs.readdirSync(at(s, 'assessments/student01')), ['draft0000001.json']);
   assert.deepEqual(rowsOf(s).map(r => [r.ev, r.uid, r.tgt]), [['assessment.delete', 'student01', 'student01'], ['assessment.delete', 'student01', 'student01']]);
   assert.doesNotMatch(s.log(), /SENTINEL/);
+});
+
+test('a file that says another id is damaged', async t => {
+  const s = await startServer(t, { ...ON, files: { ...files, [fileOf('mine00000001')]: JSON.stringify(done('other0000001')) } });
+  assert.equal((await call(s, 'PUT', `${LIST}/mine00000001`, { ...content(), _rev: 1 })).status, 500);
+  assert.deepEqual(fs.readdirSync(at(s, 'assessments/student01')), ['mine00000001.json']);
+});
+
+test('removing the drafts takes the leftover of a first write too, and nothing of a concluded record', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gym-assessments-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const folder = path.join(dir, 'assessments', 'student01');
+  fs.mkdirSync(folder, { recursive: true });
+  const put = (name, rec) => fs.writeFileSync(path.join(folder, name), rec ? JSON.stringify(rec) : 'half');
+  put('draft0000001.json', record('draft0000001')); put('draft0000001.json.tmp');
+  put('mine00000001.json', done('mine00000001')); put('mine00000001.json.tmp');
+  put('orphan000001.json.tmp');
+  put('notes.txt');
+  removeDrafts(dir, 'student01', 'trainer01');
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['mine00000001.json', 'mine00000001.json.tmp', 'notes.txt']);
 });
 
 test('a damaged file is never read as absent or written over', async t => {
