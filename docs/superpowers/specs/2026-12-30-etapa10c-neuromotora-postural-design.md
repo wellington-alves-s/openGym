@@ -39,7 +39,8 @@ Entram duas seções, **Testes** e **Postura**, e dois campos soltos. Tudo é op
 - **Meta de gordura:** percentual de 2 a 60.
 
 **Concluir** passa a exigir ao menos um valor medido, um teste preenchido ou uma região de postura avaliada.
-Data, meta, observação e dados das contas não contam.
+Data, meta, observação e dados das contas não contam. A conta é feita sobre a ficha **como vai ficar gravada**,
+com as partes que o pedido não mandou.
 
 ### Testes
 
@@ -98,6 +99,9 @@ A reprodução consultada repete um número na fronteira entre "Regular" e "Bom"
 Sem sexo, sem data de nascimento ou fora de 20 a 69 anos, aparece só o valor, com o motivo. A idade é a da data
 da ficha. A classificação é calculada na leitura e não é guardada.
 
+No teste, aparece a linha da tabela para o sexo e a idade do aluno, e a tabela completa abre com um toque. Os
+outros testes não mostram tabela.
+
 ### Postura
 
 É **observação, não diagnóstico**, e a seção diz isso. Cada região tem três estados: **não avaliada** (começa
@@ -123,7 +127,11 @@ direita vale). **(minha decisão)**
 - O texto de consentimento passa à **versão 6**. A chave continua a mesma, **Avaliação física**, e o texto dela
   passa a citar testes físicos (flexibilidade, resistência, salto, força) e observações de postura.
 - Testes e Postura exigem a chave ligada **e** o texto 6. Com o texto 5, tudo da 10b segue igual; as duas seções
-  aparecem avisando que o aluno ainda não aceitou o texto novo, e o servidor recusa conteúdo nelas.
+  aparecem avisando que o aluno ainda não aceitou o texto novo, o app **não as manda no pedido** (ausente mantém,
+  vazio apagaria) e o servidor recusa conteúdo nelas.
+- Um app antigo do aluno pode regravar o consentimento como texto 5 depois do 6. Sem o texto 6, **nenhuma resposta
+  ao personal traz testes nem postura**, inclusive a de conflito (409). O que está guardado fica, e o aluno continua
+  vendo.
 - Próxima avaliação e meta de gordura não exigem o texto novo. **(minha decisão)**
 - Meu personal cita a novidade a quem ainda não aceitou.
 
