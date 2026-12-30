@@ -7618,15 +7618,18 @@ components:
           required: [id, profile, values, note, concludedAt, updatedAt]
           properties:
             id: { type: string }
-            concludedAt: { type: [integer, 'null'], description: 'Epoch ms. `null` while a draft.' }
+            concludedAt: { type: integer, description: Epoch ms. A draft is never listed here. }
             updatedAt: { type: integer }
 
     Assessment:
       allOf:
-        - $ref: '#/components/schemas/AssessmentMine'
+        - $ref: '#/components/schemas/AssessmentContent'
         - type: object
-          required: [createdAt, _rev]
+          required: [id, profile, values, note, concludedAt, updatedAt, createdAt, _rev]
           properties:
+            id: { type: string }
+            concludedAt: { type: [integer, 'null'], description: 'Epoch ms. `null` while a draft.' }
+            updatedAt: { type: integer }
             createdAt: { type: integer }
             _rev: { type: integer }
 

@@ -306,7 +306,8 @@ and only a missing file reads as empty. Values are kept in kg, cm, mm and three 
 for a used date answers the existing one), 100 per student for one trainer, and a stale `_rev` gets 409. They need the
 student's `assessments` share and consent text 5 (`sharesOf`; a consent PUT without the key, from an older app, keeps the
 stored answer). The trainer reaches only their own records of an actively linked student who consented; anything else
-is 404, except the list of a linked student without consent, which answers `{ shared: false }`. The student reads the
+is 404, except the list of a linked student without consent, which answers `{ shared: false }`, and a trainer awaiting
+approval, who gets 403 as on every trainer route. The student reads the
 concluded ones and deletes them with or without a link, and never sees a draft. Ending a link removes that trainer's
 drafts (`unlinkStudent`); deleting the account removes the folder, `TRAINER_MODE` on or not. Values and notes are health
 data: none goes to the log, the audit (events carry no `msg`; a draft's own saves are not audited) or the push notice
@@ -325,7 +326,8 @@ whole). Origin is per field (`sheetIdOf`): a chart point or a weigh-in is marked
 only where the record has that value. A row of the measurement history is marked when the record has any measurement
 that day; it then shows only the record's values, with no edit or delete, and what the student logged stays in the
 charts and in Check-in. A date whose record has a skinfold is worked out from the record alone (`assessmentOf`). On the trainer's view of a
-student, Body joins them only while measurements are shared too.
+student, Body joins them only while measurements are shared too: `lib/student-session.js` loads them into the view
+(`assessments`, and `assessmentsFailed` when they could not be read).
 
 ### Sync
 
