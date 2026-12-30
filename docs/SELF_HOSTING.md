@@ -577,8 +577,10 @@ TRAINER_MODE=1             # personal trainers and their students
   backup does not include them) and delete any of them at any time, which removes it for both. The
   student's device keeps a copy of the concluded ones so they open without a network; it is never
   uploaded back, and signing out or switching accounts clears it. The trainer sees only the
-  assessments they made, while linked and while the switch is on, and can correct and delete them.
-  Turning the switch off closes that at once and keeps the files. Deleting the student's account
+  assessments they made, while linked and while the switch is on, and can correct and delete them and
+  make a PDF of a concluded one to share. A PDF already made is outside openGym: turning the switch
+  off, unlinking or deleting the assessment does not take it back.
+  Turning the switch off closes that access at once and keeps the files. Deleting the student's account
   deletes the folder, with trainer mode on or off. The admin dashboard shows none of it. The activity
   log records that an assessment was started, concluded, corrected, read by the trainer or deleted,
   by whom and for whom, never a value or a note. The notification the student gets when one is

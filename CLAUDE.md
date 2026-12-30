@@ -214,7 +214,8 @@ On the client the data lives in memory only (`lib/student-session.js`, one stude
 `localStorage` or the media store. `views/trainer/StudentPages.jsx` hands it to Stats, History, Body, ProgressPhotos and
 their sheets as a `view` prop (`lib/student-view.js`). With a `view` a screen writes nothing and shows nothing of the
 trainer's: read the state with `useViewS(view)`, pass `view` on to every sheet opened, and leave a new write control
-out (not disabled). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
+out (not disabled). Body and the weigh-ins sheet it opens read `useBodyS(view)` instead, which joins in the physical
+assessments (below). The message to the trainer is `w.toTrainer = { text, at }` (`lib/trainer-message.js`), apart from
 the session note, and goes only for workouts from the day of the link on (`linkedDayOf` allows 12 hours for time zones, so the day
 before may be included). Engagement levels are worked out on the
 client (`lib/engagement.js`, `lib/roster.js`) for `TrainerHome` and the list. The trainer's private notes
@@ -320,8 +321,10 @@ goes only on Save, and all of it stays in memory. The student opens them from `/
 never in `useStore`, IndexedDB or a backup. Body joins the concluded ones in on read only (`lib/assessment-merge.js`,
 `lib/use-body-state.js`): nothing merged is written, saved or synced, and whatever writes takes the store's own state.
 On a shared date the trainer's value shows over the student's (of two records on one date the last concluded counts,
-whole). Origin is per field (`sheetIdOf`): a row is marked, and loses its delete, only where the record has that value.
-A date whose record has a skinfold is worked out from the record alone (`assessmentOf`). On the trainer's view of a
+whole). Origin is per field (`sheetIdOf`): a chart point or a weigh-in is marked, and the weigh-in loses its delete,
+only where the record has that value. A row of the measurement history is marked when the record has any measurement
+that day; it then shows only the record's values, with no edit or delete, and what the student logged stays in the
+charts and in Check-in. A date whose record has a skinfold is worked out from the record alone (`assessmentOf`). On the trainer's view of a
 student, Body joins them only while measurements are shared too.
 
 ### Sync
