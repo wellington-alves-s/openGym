@@ -17,9 +17,11 @@ const mocks = vi.hoisted(() => {
   state.deleteAccount = vi.fn(async () => {})
   state.passkeyAssertion = vi.fn(async () => ({ cid: 'c1', credential: { id: 'k1' } }))
   state.forms = []
+  state.assessments = []
   state.api = vi.fn(async path => {
     if (path === '/api/account/passkeys') return state.proofs
     if (path === '/api/student/forms') { if (state.forms instanceof Error) throw state.forms; return { forms: state.forms } }
+    if (path === '/api/student/assessments') { if (state.assessments instanceof Error) throw state.assessments; return { assessments: state.assessments } }
     return {}
   })
   state.role = null
@@ -95,6 +97,8 @@ beforeEach(() => {
   mocks.proofs = { passkeys: [{ id: 'k1' }], password: true }
   mocks.api.mockClear()
   mocks.forms = []
+  mocks.assessments = []
+  localStorage.clear()
   mocks.lock = 'set'
   mocks.deviceLock.mockClear()
   mocks.confirmDeviceOwner.mockReset()
@@ -165,6 +169,16 @@ describe('DeleteAccountSheet', () => {
     expect(host.textContent).toContain(line)
     act(() => button(host, 'Export (CSV)').click())
     expect(exportForms).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the physical assessments go too, with their export, only when handed one', () => {
+    const line = 'Your physical assessments are deleted too. The backup does not include them.'
+    expect(sheet().host.textContent).not.toContain(line)
+    const exportAssessments = vi.fn()
+    const { host } = sheet({ exportAssessments })
+    expect(host.textContent).toContain(line)
+    act(() => button(host, 'Export physical assessments (CSV)').click())
+    expect(exportAssessments).toHaveBeenCalledTimes(1)
   })
 
   it('goes nowhere until the account name is typed back', async () => {
@@ -335,6 +349,25 @@ describe('DeleteAccountRow', () => {
     expect(inner.textContent.includes('Your questionnaire answers are deleted too.')).toBe(warned)
     expect(!!button(inner, 'Export (CSV)')).toBe(offered)
     expect(mocks.api.mock.calls.some(c => c[0] === '/api/student/forms')).toBe(!!studentUid)
+    expect(mocks.toast).not.toHaveBeenCalled()
+  })
+
+  const kept = [{ id: 'a', date: '2026-05-04', profile: {}, values: { weightKg: 80 }, note: '', concludedAt: 1, updatedAt: 1 }]
+  it.each([
+    ['a student with only assessments', 's1', kept, [], true, true],
+    ['a student with none', 's1', [], [], false, false],
+    ['a list the network lost', 's1', new TypeError('Failed to fetch'), [], true, false],
+    ['a list the network lost, with a copy on the device', 's1', new TypeError('Failed to fetch'), kept, true, true],
+    ['trainer mode off', 's1', status(404), [], false, false],
+    ['trainer mode off, with a copy on the device', 's1', status(404), kept, true, true],
+    ['an account that is no student', undefined, kept, kept, false, false],
+  ])('warns about the physical assessments and offers their export, %s', async (_, studentUid, answer, copy, warned, offered) => {
+    mocks.assessments = answer
+    localStorage.setItem('gym_assessments_v1:s1', JSON.stringify(copy))
+    const inner = await openRow({ studentUid })
+    expect(inner.textContent.includes('Your physical assessments are deleted too.')).toBe(warned)
+    expect(!!button(inner, 'Export physical assessments (CSV)')).toBe(offered)
+    expect(inner.textContent).not.toContain('Your questionnaire answers are deleted too.')
     expect(mocks.toast).not.toHaveBeenCalled()
   })
 

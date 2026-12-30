@@ -3687,4 +3687,10 @@ export default {
   'The values out of range were not saved.': 'Os valores fora do intervalo não foram guardados.',
   'Could not delete. Try again.': 'Não foi possível eliminar. Tenta de novo.',
   'It is deleted for good, for the student too.': 'É eliminada de vez, também para o aluno.',
+  'Field': 'Campo',
+  'Value': 'Valor',
+  'Export physical assessments (CSV)': 'Exportar avaliações físicas (CSV)',
+  'Could not export your assessments. Check your connection and try again.': 'Não foi possível exportar as tuas avaliações. Verifica a tua ligação e tenta de novo.',
+  'Your physical assessments are deleted too. The backup does not include them.': 'As tuas avaliações físicas também são apagadas. A cópia de segurança não as inclui.',
+  'The assessment is deleted for good, also from what your trainer sees.': 'A avaliação é eliminada de vez, também do que o teu personal trainer vê.',
 }

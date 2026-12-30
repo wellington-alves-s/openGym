@@ -20,6 +20,7 @@ import { deviceLock, confirmDeviceOwner } from '../lib/device-auth.js'
 import { passwordError, ProveOwner } from './PasswordAuth.jsx'
 import { useDiaryExport } from './diary-export.js'
 import { useFormsExport } from './forms-export.js'
+import { useAssessmentsExport } from './assessment-export.js'
 import { Row, Button } from './ui.jsx'
 
 const errStyle = { color: 'var(--red)', marginTop: 10 }
@@ -37,7 +38,7 @@ export function deleteAccountError(e) {
   return t('Couldn’t delete the account. Nothing was removed.')
 }
 
-export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, exportDiary, exportForms, formsUnread, hasMedia, done }) {
+export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, exportDiary, exportForms, formsUnread, exportAssessments, assessmentsUnread, hasMedia, done }) {
   const user = useStore(s => s.user)
   const [typed, setTyped] = useState('')
   const [step, setStep] = useState('name')   // 'name' | 'confirm'
@@ -87,6 +88,10 @@ export function DeleteAccountSheet({ close, exportBackup, exportBackupZip, expor
         <div className="small" style={{ margin: '12px 0 8px' }}>{t('Your questionnaire answers are deleted too. The backup does not include them.')}</div>
         {exportForms && <Button icon="share" onClick={exportForms}>{t('Export (CSV)')}</Button>}
       </>}
+      {(exportAssessments || assessmentsUnread) && <>
+        <div className="small" style={{ margin: '12px 0 8px' }}>{t('Your physical assessments are deleted too. The backup does not include them.')}</div>
+        {exportAssessments && <Button icon="share" onClick={exportAssessments}>{t('Export physical assessments (CSV)')}</Button>}
+      </>}
       {blocked ? <div className="small" role="alert" style={errStyle}>{blocked}</div> : <form onSubmit={next} noValidate style={{ marginTop: 18 }}>
         <label className="small" htmlFor="delete-account-name" style={{ display: 'block', marginBottom: 6 }}>{t('Type {0} to confirm.', name)}</label>
         <input ref={ref} id="delete-account-name" className="input" placeholder={t('Account name')} autoComplete="off"
@@ -135,13 +140,13 @@ function DeviceConfirm({ onConfirmed }) {
   </>
 }
 
-// The diary and the questionnaires are asked about inside the open sheet, which shows each export once read.
+// The diary, the questionnaires and the assessments are asked about inside the open sheet, which shows each export once read.
 function SheetWithExports({ studentUid, ...props }) {
-  return <DeleteAccountSheet {...props} exportDiary={useDiaryExport(studentUid)} {...useFormsExport(studentUid)} />
+  return <DeleteAccountSheet {...props} exportDiary={useDiaryExport(studentUid)} {...useFormsExport(studentUid)} {...useAssessmentsExport(studentUid)} />
 }
 
 // The row on the Account page. `done` runs once the account is gone (Settings goes home);
-// `studentUid` is a student's id, whose food diary and questionnaires the sheet offers to export.
+// `studentUid` is a student's id, whose food diary, questionnaires and assessments the sheet offers to export.
 export function DeleteAccountRow(props) {
   const open = () => useUI.getState().openSheet(close => <SheetWithExports {...props} close={close} />)
   return <Row icon="trash" iconTint="var(--red)" title={t('Delete my account')} subtitle={t('Removes your profile and everything in it from this server.')} danger onClick={open} />

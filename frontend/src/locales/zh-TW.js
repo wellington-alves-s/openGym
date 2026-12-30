@@ -3680,4 +3680,10 @@ export default {
   'The values out of range were not saved.': 'The values out of range were not saved.',
   'Could not delete. Try again.': 'Could not delete. Try again.',
   'It is deleted for good, for the student too.': 'It is deleted for good, for the student too.',
+  'Field': 'Field',
+  'Value': 'Value',
+  'Export physical assessments (CSV)': 'Export physical assessments (CSV)',
+  'Could not export your assessments. Check your connection and try again.': 'Could not export your assessments. Check your connection and try again.',
+  'Your physical assessments are deleted too. The backup does not include them.': 'Your physical assessments are deleted too. The backup does not include them.',
+  'The assessment is deleted for good, also from what your trainer sees.': 'The assessment is deleted for good, also from what your trainer sees.',
 }

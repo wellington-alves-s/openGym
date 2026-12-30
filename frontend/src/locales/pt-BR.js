@@ -2582,6 +2582,9 @@ export const PT_BR_OVERRIDES = {
   'The values out of range were not saved.': 'Os valores fora da faixa não foram salvos.',
   'Could not delete. Try again.': 'Não foi possível excluir. Tente de novo.',
   'It is deleted for good, for the student too.': 'Ela é excluída de vez, também para o aluno.',
+  'Could not export your assessments. Check your connection and try again.': 'Não foi possível exportar suas avaliações. Verifique sua conexão e tente de novo.',
+  'Your physical assessments are deleted too. The backup does not include them.': 'Suas avaliações físicas também são apagadas. O backup não as inclui.',
+  'The assessment is deleted for good, also from what your trainer sees.': 'A avaliação é excluída de vez, também do que o seu personal vê.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

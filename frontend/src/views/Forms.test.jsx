@@ -5,19 +5,28 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '../store/useStore.js'
 import { exportMyForms, myForms } from '../lib/forms-api.js'
+import { myAssessments } from '../lib/assessments-api.js'
+import { writeAssessmentCache } from '../lib/assessment-cache.js'
 import { saveFile } from '../components/FileViewSheet.jsx'
 import { useUI } from '../store/useUI.js'
 import { isoOf } from '../lib/format.js'
 import Forms from './Forms.jsx'
 
 vi.mock('../lib/forms-api.js', () => ({ myForms: vi.fn(), exportMyForms: vi.fn() }))
+vi.mock('../lib/assessments-api.js', () => ({ myAssessments: vi.fn() }))
 vi.mock('../components/FileViewSheet.jsx', () => ({ saveFile: vi.fn(async () => {}) }))
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const form = (id, over = {}) => ({ id, name: 'Name ' + id, status: 'pending', askedAt: 1, sentAt: null, withdrawnAt: null, linked: true, ...over })
 
 let host, root, at
+const assessment = (id, date) => ({ id, date, profile: {}, values: { weightKg: 80 }, note: '', concludedAt: 1, updatedAt: 1 })
+const noon = day => new Date(day + 'T12:00:00').getTime()
+
 beforeEach(() => {
+  localStorage.clear()
+  myAssessments.mockReset()
+  myAssessments.mockRejectedValue(new TypeError('Failed to fetch'))
   myForms.mockReset()
   exportMyForms.mockReset()
   saveFile.mockClear()
@@ -97,6 +106,44 @@ describe('the /forms screen', () => {
     await click(exportButton())
     expect(saveFile).not.toHaveBeenCalled()
     expect(useUI.getState().toast).toHaveBeenCalledWith('Could not export your answers. Check your connection and try again.')
+  })
+
+  const rows = () => [...host.querySelectorAll('.lrow')].map(r => r.textContent)
+  const assessmentsButton = () => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Export physical assessments (CSV)')
+
+  it('puts questionnaires and physical assessments in one list by date, and opens an assessment', async () => {
+    myForms.mockResolvedValue([form('a', { askedAt: noon('2026-05-10') }), form('b', { askedAt: noon('2026-03-01') })])
+    myAssessments.mockResolvedValue([assessment('x', '2026-02-01'), assessment('y', '2026-04-01'), assessment('z', '2026-06-01')])
+    await open()
+    expect(rows().map(r => (/^Name \w/.exec(r) || ['Physical assessment'])[0]))
+      .toEqual(['Physical assessment', 'Name a', 'Physical assessment', 'Name b', 'Physical assessment'])
+    expect(rows()[0]).toContain('2026')
+    expect(exportButton()).toBeDefined()
+    expect(assessmentsButton()).toBeDefined()
+    await click(host.querySelector('.lrow'))
+    expect(at).toEqual(['/assessments/z', '/forms'])
+  })
+
+  it.each([
+    ['still loading', () => new Promise(() => {}), 'Loading…'],
+    ['failed', () => Promise.reject(new TypeError('Failed to fetch')), 'Could not load'],
+  ])('shows the device copy of the assessments with the questionnaires %s', async (_, answer, said) => {
+    writeAssessmentCache('s1', [assessment('x', '2026-02-01')])
+    myForms.mockImplementation(answer)
+    await open()
+    expect(host.textContent).toContain(said)
+    expect(rows()).toHaveLength(1)
+    expect(assessmentsButton()).toBeDefined()
+    expect(exportButton()).toBeUndefined()
+  })
+
+  it('is not empty with only physical assessments', async () => {
+    myForms.mockResolvedValue([])
+    myAssessments.mockResolvedValue([assessment('x', '2026-02-01')])
+    await open()
+    expect(host.textContent).not.toContain('No questionnaires yet')
+    expect(rows()).toHaveLength(1)
+    expect(exportButton()).toBeUndefined()
   })
 
   it('saves nothing when the account changed while the answers were read', async () => {
