@@ -107,6 +107,18 @@ describe('createDietDrafts', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('a run that goes through forgets the saves whose answer was lost', async () => {
+    drafts = createDietDrafts({ load: (...a) => load(...a), save: (...a) => save(...a), held: e => ({ plan: e.data.plan, rev: 9 }) })
+    const page = await open()
+    const lost = Object.assign(new Error('lost'), { sent: plan('lost') })
+    await act(async () => { await drafts.run('k1', () => Promise.reject(lost)).catch(() => {}) })
+    await act(async () => { await drafts.run('k1', async rev => ({ rev: rev + 1 })) })
+    save.mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409, data: { plan: plan('lost') } }))
+    change(page, 'mine'); await wait(800)
+    expect(page.draft.status).toBe('conflict')
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
   it('a failed save is unsaved, and retry sends it', async () => {
     save.mockRejectedValueOnce(new Error('offline'))
     const page = await open()

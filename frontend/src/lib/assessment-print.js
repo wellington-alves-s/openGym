@@ -1,5 +1,5 @@
 // A physical assessment on paper: what was measured and what the app works out from it. No verdicts.
-import { assessmentGroups, fieldLabel, resultSections, sexLabel, showValue, validContent } from './assessments.js'
+import { measuredSections, resultSections, validContent } from './assessments.js'
 import { esc, paperDate, printShell } from './print-doc.js'
 import { todayISO } from './format.js'
 import { t } from './i18n-core.js'
@@ -13,16 +13,7 @@ const section = (title, ...tables) => {
 
 /** One printable page for a record, its masses and lengths in the reader's `unit` ('kg' or 'lb'). */
 export function assessmentPrintHTML(record, { owner = '', unit = 'kg' } = {}) {
-  const { date, profile, values, note } = validContent(record)
-  const show = (key, v) => showValue(key, v, unit)
-  const rowsOf = keys => keys.filter(k => k in values).map(k => [fieldLabel(k), show(k, values[k])])
-
-  const data = [
-    profile.sex && [fieldLabel('sex'), sexLabel(profile.sex)],
-    profile.birthDate && [fieldLabel('birthDate'), paperDate(profile.birthDate)],
-    profile.heightCm !== undefined && [fieldLabel('heightCm'), show('heightCm', profile.heightCm)],
-    ...rowsOf(['weightKg']),
-  ].filter(Boolean)
+  const { date, note } = validContent(record)
 
   return printShell({
     title: t('Physical assessment'),
@@ -30,9 +21,7 @@ export function assessmentPrintHTML(record, { owner = '', unit = 'kg' } = {}) {
     date: todayISO(),
     facts: [t('Assessed on {0}', paperDate(date))],
     css: `.keep table + table { margin-top: 8pt; } .as-note { white-space: pre-wrap; overflow-wrap: anywhere; }`,
-    body: section(t('Data'), data)
-      + assessmentGroups().map(g => section(g.title, rowsOf(g.keys))).join('')
-      + resultSections(record, unit).map(s => section(s.title, ...s.tables)).join('')
+    body: [...measuredSections(record, unit, paperDate), ...resultSections(record, unit)].map(s => section(s.title, ...s.tables)).join('')
       + (note ? `<div class="keep"><h2 class="sec-h">${esc(t('Note'))}</h2><p class="as-note">${esc(note)}</p></div>` : ''),
   })
 }

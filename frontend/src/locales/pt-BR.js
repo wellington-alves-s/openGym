@@ -2578,6 +2578,10 @@ export const PT_BR_OVERRIDES = {
   'This assessment is no longer available.': 'Esta avaliação não está mais disponível.',
   'Delete the assessment?': 'Excluir a avaliação?',
   'The draft is deleted for good.': 'O rascunho é excluído de vez.',
+  'Value out of range': 'Valor fora da faixa',
+  'The values out of range were not saved.': 'Os valores fora da faixa não foram salvos.',
+  'Could not delete. Try again.': 'Não foi possível excluir. Tente de novo.',
+  'It is deleted for good, for the student too.': 'Ela é excluída de vez, também para o aluno.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

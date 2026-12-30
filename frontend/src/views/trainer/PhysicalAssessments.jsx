@@ -6,7 +6,7 @@ import { useUI } from '../../store/useUI.js'
 import { t } from '../../lib/i18n.js'
 import { ASSESSMENT_LIMITS, prefillOf, validContent } from '../../lib/assessments.js'
 import { createAssessment, listStudentAssessments } from '../../lib/assessments-api.js'
-import { isDraft } from '../../lib/assessment-draft.js'
+import { isDraft, lastWeights } from '../../lib/assessment-draft.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { closeThenNav } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
@@ -31,7 +31,8 @@ function NewAssessmentSheet({ sid, start, onGone, close }) {
     try {
       // A date already used opens the assessment it has. The weight is only a hint: it is measured on the day.
       const { assessment } = await createAssessment(sid, validContent({ date, profile: start.profile, values: {}, note: '' }))
-      if (open.current) closeThenNav(close, pathOf(sid, assessment.id), { state: { lastKg: start.lastKg } })
+      lastWeights.set(sid, start.lastKg)
+      if (open.current) closeThenNav(close, pathOf(sid, assessment.id))
       else onGone()   // put away meanwhile: the list shows it
     } catch (e) {
       if (e?.status === 404) { close(); onGone(); return }
@@ -63,6 +64,7 @@ export default function PhysicalAssessments({ sid, view }) {
 
   if (data === null) return null
   const start = data !== 'failed' && prefillOf(view?.S, data.assessments)
+  const open = aid => { lastWeights.set(sid, start.lastKg); nav(pathOf(sid, aid)) }
   const add = () => useUI.getState().openSheet(close => <NewAssessmentSheet sid={sid} start={start} onGone={load} close={close} />)
   return <div style={{ marginTop: 16 }}>
     <strong>{t('Physical assessments')}</strong>
@@ -74,7 +76,7 @@ export default function PhysicalAssessments({ sid, view }) {
       : <>
         {!!data.assessments.length && <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
           {[...data.assessments].sort((a, b) => (a.date < b.date ? 1 : -1)).map(a => <li key={a.id}>
-            <div className="row" style={{ padding: '8px 0' }} {...tappable(() => nav(pathOf(sid, a.id), { state: { lastKg: start.lastKg } }))}>
+            <div className="row" style={{ padding: '8px 0' }} {...tappable(() => open(a.id))}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="tt">{fmtDate(a.date, true, true)}</div>
                 {isDraft(a) && <div className="small dim">{t('Draft')}</div>}

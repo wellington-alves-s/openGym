@@ -62,6 +62,15 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); useUI.setState({ sheets: [] }); useStore.setState({ user: null }); setNav(() => {}) })
 
 describe('the Assessments card', () => {
+  it('keeps the physical assessments mounted while the questionnaires are tried again', async () => {
+    api.listStudentForms.mockRejectedValueOnce(new Error('offline'))
+    await mount()
+    expect(host.textContent).toContain('Could not load')
+    await press('Try again')
+    expect(button('Send questionnaire')).toBeTruthy()
+    expect(physical.listStudentAssessments).toHaveBeenCalledTimes(1)   // each read is audited
+  })
+
   it('lists what was asked, answered and withdrawn; only what is not sent can be cancelled', async () => {
     api.listStudentForms.mockResolvedValue([
       rec('p'), rec('s', { status: 'sent', sentAt: T + DAY }), rec('w', { withdrawnAt: T + 2 * DAY }),

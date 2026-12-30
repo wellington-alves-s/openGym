@@ -1,6 +1,7 @@
 // The draft of a physical assessment, saved by itself (createDietDrafts). Its key is '<sid>/<aid>' and its `plan`
 // is the record's content as typed, out of range values included; only validContent of it is sent. A concluded
 // record never opens as a draft: the student reads it, and the server would take the save.
+import { useStore } from '../store/useStore.js'
 import { validContent } from './assessments.js'
 import { listStudentAssessments, saveAssessment } from './assessments-api.js'
 import { createDietDrafts } from './diet-draft.js'
@@ -9,6 +10,11 @@ import { t } from './i18n.js'
 export const assessmentKey = (sid, aid) => `${sid}/${aid}`
 export const isDraft = record => record.concludedAt == null
 export const changedText = () => t('The assessment changed somewhere else')
+
+// Each student's last known weight in kg, from the student's page to the assessment's. In memory only, never in
+// the router's state: the browser may write history to disk.
+export const lastWeights = new Map()
+useStore.subscribe((next, prev) => { if (next.user?.id !== prev.user?.id) lastWeights.clear() })
 
 export const assessmentDrafts = createDietDrafts({
   load: async key => {
@@ -29,9 +35,10 @@ export const assessmentDrafts = createDietDrafts({
 })
 
 /* A save or the conclusion made inside run(). A 409 that holds what was just sent, `done` or not as asked, is
-   an earlier try whose answer was lost: that record is the answer. → the record */
+   an earlier try whose answer was lost: that record is the answer. Any other error but a definite refusal
+   carries `sent`, which run() keeps: the server may have stored it all the same. → the record */
 export const settled = (request, content, done) => request.then(r => r.assessment, e => {
   const rec = e?.status === 409 && e.data?.assessment
   if (rec && isDraft(rec) === !done && JSON.stringify(validContent(rec)) === JSON.stringify(content)) return rec
-  throw Object.assign(e, { sent: content })
+  throw e?.status === 400 || e?.status === 404 ? e : Object.assign(e, { sent: content })
 })

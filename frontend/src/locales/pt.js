@@ -3681,4 +3681,10 @@ export default {
   'This assessment is no longer available.': 'Esta avaliação já não está disponível.',
   'Delete the assessment?': 'Eliminar a avaliação?',
   'The draft is deleted for good.': 'O rascunho é eliminado de vez.',
+  'Correct': 'Corrigir',
+  'Last changed {0}': 'Última alteração: {0}',
+  'Value out of range': 'Valor fora do intervalo',
+  'The values out of range were not saved.': 'Os valores fora do intervalo não foram guardados.',
+  'Could not delete. Try again.': 'Não foi possível eliminar. Tenta de novo.',
+  'It is deleted for good, for the student too.': 'É eliminada de vez, também para o aluno.',
 }

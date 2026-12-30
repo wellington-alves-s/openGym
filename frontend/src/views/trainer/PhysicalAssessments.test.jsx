@@ -9,6 +9,7 @@ import { fmtDate } from '../../lib/format.js'
 import { setNav } from '../../lib/nav.js'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
+import { lastWeights } from '../../lib/assessment-draft.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -46,6 +47,7 @@ beforeEach(() => {
   api.createAssessment.mockResolvedValue({ assessment: recOf('n', '2026-12-29') })
   nav = vi.fn(); setNav(nav)
   useUI.setState({ sheets: [] })
+  lastWeights.clear()
   useStore.setState({ user: { id: 't1' } })
   host = document.createElement('div'); document.body.appendChild(host)
   root = createRoot(host)
@@ -74,7 +76,16 @@ describe('the physical assessments of a student', () => {
     expect(sheet().querySelector('input').max).toBe('2026-12-29')
     await submit(2)   // a double tap
     expect(api.createAssessment.mock.calls).toEqual([['b', { date: '2026-12-29', profile: { sex: 'f', birthDate: '1990-05-03', heightCm: 165 }, values: {}, note: '' }]])
-    expect(nav).toHaveBeenCalledWith('/students/b/assessments/n', { state: { lastKg: 69.853 } })
+    // Health data: the weight stays in memory, not in the history entry the browser may write to disk.
+    expect(nav.mock.calls).toEqual([['/students/b/assessments/n']])
+    expect(lastWeights.get('b')).toBe(69.853)
+  })
+
+  it('opening one from the list hands the weight over in memory', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf('a', '2026-10-01')))
+    await mount(bia)
+    await act(async () => host.querySelector('li [role="button"]').click())
+    expect(lastWeights.get('b')).toBe(69.853)
   })
 
   it('a date already used opens the assessment it has', async () => {

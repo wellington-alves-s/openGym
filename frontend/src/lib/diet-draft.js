@@ -135,6 +135,7 @@ export function createDietDrafts({ load, save, held = () => null, sent = plan =>
         throw e
       })
       s.rev = res.rev
+      s.unanswered = []
       if (res.plan) { s.plan = res.plan; s.dirty = false; clearTimeout(s.timer); s.timer = null }
       s.status = 'ready'; emit()
       return res

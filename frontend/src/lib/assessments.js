@@ -138,6 +138,20 @@ export function resultsOf(content) {
   }
 }
 
+/** What was filled in, in resultSections' shape: the account data with the weight, then each group. `day` writes a date. */
+export function measuredSections(content, unit, day) {
+  const { profile, values } = validContent(content)
+  const rowsOf = keys => keys.filter(k => k in values).map(k => [fieldLabel(k), showValue(k, values[k], unit)])
+  const data = [
+    profile.sex && [fieldLabel('sex'), sexLabel(profile.sex)],
+    profile.birthDate && [fieldLabel('birthDate'), day(profile.birthDate)],
+    profile.heightCm !== undefined && [fieldLabel('heightCm'), showValue('heightCm', profile.heightCm, unit)],
+    ...rowsOf(['weightKg']),
+  ].filter(Boolean)
+  return [{ title: t('Data'), tables: [data] }, ...assessmentGroups().map(g => ({ title: g.title, tables: [rowsOf(g.keys)] }))]
+    .filter(s => s.tables[0].length)
+}
+
 /** resultsOf as text: [{ title, tables: [[[label, value], ...], ...] }], without what has nothing to show. */
 export function resultSections(content, unit) {
   const r = resultsOf(content)

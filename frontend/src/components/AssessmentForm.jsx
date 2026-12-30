@@ -87,8 +87,11 @@ function Measure({ field, value, unit, wrong, hint, onChange }) {
   </div>
 }
 
-const Group = ({ title, open, children }) => <details className="card" open={open}>
-  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{title}</summary>
+// The mark is on the title too: a closed section would hide a value that is not being saved.
+const Group = ({ title, open, wrong, children }) => <details className="card" open={open}>
+  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+    {title}{wrong && <span className="small" style={{ color: 'var(--red)', marginInlineStart: 8 }}> {t('Value out of range')}</span>}
+  </summary>
   <div style={{ marginTop: 12 }}>{children}</div>
 </details>
 
@@ -100,7 +103,7 @@ export default function AssessmentForm({ content, onChange, unit, weightHint }) 
     onChange={v => onChange({ ...content, values: { ...values, [key]: v } })} />
 
   return <>
-    <Group title={t('Data')} open>
+    <Group title={t('Data')} open wrong={['birthDate', 'heightCm', 'weightKg'].some(k => wrong.includes(k))}>
       <div style={{ display: 'grid', gap: 12 }}>
         <AssessmentDate value={date} onCommit={d => onChange({ ...content, date: d })} />
         <div className="row between" role="group" aria-label={fieldLabel('sex')}>
@@ -117,7 +120,7 @@ export default function AssessmentForm({ content, onChange, unit, weightHint }) 
         </div>
       </div>
     </Group>
-    {assessmentGroups().map(g => <Group key={g.id} title={g.title}><div className="measure-form">{g.keys.map(k => value(k))}</div></Group>)}
+    {assessmentGroups().map(g => <Group key={g.id} title={g.title} wrong={g.keys.some(k => wrong.includes(k))}><div className="measure-form">{g.keys.map(k => value(k))}</div></Group>)}
     <Group title={fieldLabel('note')}>
       <TextArea style={{ background: 'var(--surface-2)' }} rows={4} maxLength={ASSESSMENT_LIMITS.note} aria-label={fieldLabel('note')} value={note}
         onChange={e => onChange({ ...content, note: e.target.value })} />

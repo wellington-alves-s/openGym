@@ -44,16 +44,6 @@ export default function StudentForms({ student, view }) {
   useEffect(() => { load() }, [load])
 
   if (!joined || forms === null) return null
-  const physical = <PhysicalAssessments sid={sid} view={view} />
-  if (forms === 'failed') return <div className="card">
-    <div role="alert">
-      <strong>{t('Assessments')}</strong>
-      <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
-      <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
-    </div>
-    {physical}
-  </div>
-
   // The list is read again whatever the answer was: a lost one may still have made or cancelled it.
   const run = async (fn, done) => {
     try { await fn(); if (done) useUI.getState().toast(done) } catch (e) { useUI.getState().toast(errorText(e)) }
@@ -82,27 +72,34 @@ export default function StudentForms({ student, view }) {
     },
   })
 
+  // The physical assessments stay in one place: trying the questionnaires again must not mount them anew.
   return <div className="card">
-    <strong ref={heading} tabIndex={-1}>{t('Assessments')}</strong>
-    {!!forms.length && <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
-      {forms.map(f => {
-        const sent = f.status === 'sent'
-        return <li key={f.id} style={{ padding: '8px 0' }}>
-          <div className="row" {...(sent ? tappable(() => formAnswersSheet(sid, f.id, student.name)) : {})}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="tt" style={{ overflowWrap: 'anywhere' }}>{f.name}</div>
-              <div className="small dim">{sent ? t('Answered {0}', dateOf(f.sentAt)) : t('Asked {0}', dateOf(f.askedAt))}</div>
-              {!sent && !!f.withdrawnAt && <div className="small dim">{t('The student withdrew the answers')}</div>}
+    {forms === 'failed' ? <div role="alert">
+      <strong>{t('Assessments')}</strong>
+      <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
+      <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+    </div> : <>
+      <strong ref={heading} tabIndex={-1}>{t('Assessments')}</strong>
+      {!!forms.length && <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+        {forms.map(f => {
+          const sent = f.status === 'sent'
+          return <li key={f.id} style={{ padding: '8px 0' }}>
+            <div className="row" {...(sent ? tappable(() => formAnswersSheet(sid, f.id, student.name)) : {})}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="tt" style={{ overflowWrap: 'anywhere' }}>{f.name}</div>
+                <div className="small dim">{sent ? t('Answered {0}', dateOf(f.sentAt)) : t('Asked {0}', dateOf(f.askedAt))}</div>
+                {!sent && !!f.withdrawnAt && <div className="small dim">{t('The student withdrew the answers')}</div>}
+              </div>
+              {sent ? <Icon name="chevronRight" className="chev" />
+                : <Button size="sm" style={{ flex: 'none' }} aria-label={t('Cancel request') + ': ' + f.name} onClick={() => cancel(f)}>{t('Cancel request')}</Button>}
             </div>
-            {sent ? <Icon name="chevronRight" className="chev" />
-              : <Button size="sm" style={{ flex: 'none' }} aria-label={t('Cancel request') + ': ' + f.name} onClick={() => cancel(f)}>{t('Cancel request')}</Button>}
-          </div>
-        </li>
-      })}
-    </ul>}
-    <div style={{ marginTop: 12 }}>
-      <Button size="sm" variant="primary" aria-disabled={busy} onClick={send}>{t('Send questionnaire')}</Button>
-    </div>
-    {physical}
+          </li>
+        })}
+      </ul>}
+      <div style={{ marginTop: 12 }}>
+        <Button size="sm" variant="primary" aria-disabled={busy} onClick={send}>{t('Send questionnaire')}</Button>
+      </div>
+    </>}
+    <PhysicalAssessments sid={sid} view={view} />
   </div>
 }

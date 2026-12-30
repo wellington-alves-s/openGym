@@ -30,10 +30,10 @@ export const onSheetEntry = () => {
   try { return !!globalThis.history?.state?.openGymSheet } catch { return false }
 }
 
-export function closeThenNav(close, to, opts) {
+export function closeThenNav(close, to) {
   const replace = onSheetEntry()
   close()
-  nav(to, replace ? { ...opts, replace: true } : opts)
+  nav(to, replace ? { replace: true } : undefined)
 }
 
 // Closes every open sheet, then goes on. Each sheet has its own entry and Modals.jsx rewinds them

@@ -11,10 +11,12 @@ const api = vi.hoisted(() => ({
 const people = vi.hoisted(() => ({ listStudents: vi.fn() }))
 vi.mock('../../lib/assessments-api.js', () => api)
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...people }))
+const paper = vi.hoisted(() => ({ printDocument: vi.fn() }))
+vi.mock('../../lib/print-doc.js', async load => ({ ...(await load()), ...paper }))
 
 const { default: StudentAssessment } = await import('./StudentAssessment.jsx')
 const { default: Modals } = await import('../../components/Modals.jsx')
-const { assessmentDrafts } = await import('../../lib/assessment-draft.js')
+const { assessmentDrafts, lastWeights } = await import('../../lib/assessment-draft.js')
 const { DEF, useStore } = await import('../../store/useStore.js')
 const { useUI } = await import('../../store/useUI.js')
 
@@ -31,8 +33,8 @@ let host, root, toast, go
 const tick = () => act(async () => { for (let i = 0; i < 25; i++) await Promise.resolve() })
 const wait = async ms => { act(() => { vi.advanceTimersByTime(ms) }); await tick() }
 const Nav = () => { go = useNavigate(); return null }
-async function open(state) {
-  act(() => root.render(<MemoryRouter initialEntries={[{ pathname: '/students/b/assessments/a1', state }]}><Nav /><Routes>
+async function open() {
+  act(() => root.render(<MemoryRouter initialEntries={['/students/b/assessments/a1']}><Nav /><Routes>
     <Route path="/students/:sid/assessments/:aid" element={<StudentAssessment />} />
     <Route path="/students" element={<p>the list</p>} />
     <Route path="/students/:sid" element={<p>the summary</p>} />
@@ -53,7 +55,8 @@ const saves = () => api.saveAssessment.mock.calls
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   vi.setSystemTime(new Date('2026-12-29T12:00:00'))
-  for (const f of [...Object.values(api), people.listStudents]) f.mockReset()
+  for (const f of [...Object.values(api), people.listStudents, paper.printDocument]) f.mockReset()
+  lastWeights.clear()
   api.listStudentAssessments.mockResolvedValue(listed(recOf()))
   api.saveAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: recOf({ ...content, _rev: rev + 1 }) }))
   api.concludeAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: recOf({ ...content, _rev: rev + 1, concludedAt: 9 }) }))
@@ -117,7 +120,8 @@ describe('filling in', () => {
 
   it('shows and reads the trainer\'s unit, the range too', async () => {
     useStore.setState({ S: { ...structuredClone(DEF), unit: 'lb' } })
-    await open({ lastKg: 80 })
+    lastWeights.set('b', 80)
+    await open()
     expect(host.textContent).toContain('Last known: 176.37 lb')
     type(field('Weight'), '44.09')
     expect(errorOf(field('Weight'))).toBe('Between 44.1 and 881.84 lb. Not saved.')
@@ -150,6 +154,37 @@ describe('filling in', () => {
     type(field('Maximum heart rate'), '190')
     expect(host.textContent).not.toContain('Estimated maximum heart rate')
     expect(host.textContent).toContain('Heart rate limit171 bpm')
+  })
+})
+
+describe('a value out of range', () => {
+  const summaryOf = label => field(label).closest('details').querySelector('summary').textContent
+
+  it('is said on the title of its section, open or closed', async () => {
+    await open()
+    expect(host.textContent).not.toContain('Value out of range')
+    type(field('Waist'), '900')
+    type(field('Weight'), '8')
+    expect(summaryOf('Waist')).toContain('Value out of range')
+    expect(summaryOf('Weight')).toContain('Value out of range')
+    expect(summaryOf('Chest skinfold')).not.toContain('Value out of range')
+    type(field('Waist'), '90')
+    expect(summaryOf('Waist')).not.toContain('Value out of range')
+  })
+
+  it('is said as lost on leaving the page', async () => {
+    await open()
+    type(field('Waist'), '900')
+    await act(async () => go('/students/b')); await tick()
+    expect(toast).toHaveBeenCalledWith('The values out of range were not saved.')
+  })
+
+  it.each(['none', 'the assessment deleted'])('says nothing of it on leaving with %s', async what => {
+    await open()
+    type(field('Waist'), what === 'none' ? '90' : '900')
+    if (what === 'none') { await act(async () => go('/students/b')); await tick() } else { await press('Delete'); await press('Delete') }
+    expect(host.textContent).toContain('the summary')
+    expect(toast).not.toHaveBeenCalled()
   })
 })
 
@@ -386,7 +421,7 @@ describe('Conclude and Delete', () => {
     await open()
     await press('Delete')
     await press('Delete')
-    expect(toast).toHaveBeenCalledWith('Could not save. Try again.')
+    expect(toast).toHaveBeenCalledWith('Could not delete. Try again.')
     expect(field('Waist')).toBeTruthy()
   })
 })
@@ -412,5 +447,187 @@ describe('what cannot be opened', () => {
     expect(host.querySelector('[role="alert"]').textContent).toContain('Could not load the assessment.')
     await press('Try again')
     expect(field('Waist')).toBeTruthy()
+  })
+})
+
+describe('a concluded one', () => {
+  const done = over => recOf({ values: { waist: 80 }, concludedAt: 9, updatedAt: 9, _rev: 3, ...over })
+  const back = async () => { act(() => host.querySelector('.iconbtn').click()); await tick() }
+  const reading = () => host.querySelector('input') === null && host.textContent.includes('Assessed on')
+  const correct = async () => { await press('Correct') }
+  beforeEach(() => {
+    api.listStudentAssessments.mockResolvedValue(listed(done()))
+    api.saveAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: done({ ...content, _rev: rev + 1, updatedAt: 20 }) }))
+  })
+
+  it('opens to be read, with Correct, the PDF and Delete', async () => {
+    await open()
+    expect(reading()).toBe(true)
+    expect(host.textContent).toContain('Waist80 cm')
+    for (const name of ['Correct', 'Create PDF', 'Delete']) expect(button(name)).toBeTruthy()
+    expect(button('Save')).toBeUndefined()
+  })
+
+  it('typing in the correction calls nothing; Save sends it once, with the revision', async () => {
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await wait(5000)
+    expect(saves()).toEqual([])
+    act(() => { button('Save').click(); button('Save').click() }); await tick()
+    expect(saves()).toEqual([['b', 'a1', { date: '2026-12-20', profile: { sex: 'f', birthDate: '1990-05-03', heightCm: 165 }, values: { waist: 90 }, note: '' }, 3]])
+    expect(reading()).toBe(true)
+    expect(host.textContent).toContain('Waist90 cm')
+    expect(host.textContent).toContain('Last changed')
+  })
+
+  it('Save with nothing changed sends nothing', async () => {
+    await open()
+    await correct()
+    await press('Save')
+    expect(saves()).toEqual([])
+    expect(reading()).toBe(true)
+  })
+
+  it('Cancel goes back to what was saved, and the PDF is of that', async () => {
+    await open()
+    await correct()
+    type(field('Waist'), '99')
+    await press('Cancel')
+    expect(reading()).toBe(true)
+    expect(host.textContent).toContain('Waist80 cm')
+    await press('Create PDF')
+    const [html, name] = paper.printDocument.mock.calls[0]
+    expect(html).toContain('80 cm')
+    expect(html).not.toContain('99 cm')
+    expect(html).toContain('<b>Bia</b>')
+    expect(name).toBe('Physical assessment')
+    await correct()
+    expect(field('Waist').value).toBe('80')
+    expect(saves()).toEqual([])
+  })
+
+  it('a date typed and not left is dropped by Cancel, without opening the correction again', async () => {
+    await open()
+    await correct()
+    type(field('Date'), '2026-12-10')
+    await press('Cancel')
+    expect(reading()).toBe(true)
+    expect(saves()).toEqual([])
+  })
+
+  it('Save takes a date still in the field', async () => {
+    await open()
+    await correct()
+    act(() => field('Date').focus())
+    type(field('Date'), '2026-12-10')
+    await press('Save')
+    expect(saves().map(c => c[2].date)).toEqual(['2026-12-10'])
+  })
+
+  it('a marked field or no measure does not save', async () => {
+    await open()
+    await correct()
+    type(field('Waist'), '900')
+    await press('Save')
+    expect(toast).toHaveBeenLastCalledWith('Correct the marked fields first.')
+    expect(document.activeElement).toBe(field('Waist'))
+    type(field('Waist'), '')
+    await press('Save')
+    expect(toast).toHaveBeenLastCalledWith('Fill in at least one item')
+    expect(saves()).toEqual([])
+  })
+
+  it('a conflict says so and shows what the server has', async () => {
+    api.saveAssessment.mockRejectedValue(conflict(done({ values: { waist: 70 }, _rev: 5 })))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    expect(toast).toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(reading()).toBe(true)
+    expect(host.textContent).toContain('Waist70 cm')
+    await press('Correct')
+    expect(field('Waist').value).toBe('70')
+  })
+
+  it.each([['the same', '90', [3, 3]], ['changed since', '95', [3, 3, 4]]])('a save whose answer was lost, sent again %s, is not a conflict', async (what, again, revs) => {
+    const kept = done({ values: { waist: 90 }, _rev: 4 })
+    api.saveAssessment.mockRejectedValueOnce(new Error('lost')).mockRejectedValueOnce(conflict(kept))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    expect(toast).toHaveBeenLastCalledWith('Could not save. Try again.')
+    type(field('Waist'), again)
+    await press('Save')
+    expect(saves().map(c => c[3])).toEqual(revs)
+    expect(reading()).toBe(true)
+    expect(host.textContent).toContain(`Waist${again} cm`)
+  })
+
+  it('one refused keeps what was typed', async () => {
+    api.saveAssessment.mockRejectedValueOnce(refused(400, { code: 'date-taken' }))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    expect(toast).toHaveBeenCalledWith('There is already an assessment on this date.')
+    expect(field('Waist').value).toBe('90')
+    expect(host.querySelector('fieldset').disabled).toBe(false)
+  })
+
+  it('one gone meanwhile goes back to the student', async () => {
+    api.saveAssessment.mockRejectedValue(refused(404))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    api.listStudentAssessments.mockResolvedValue(listed())
+    await press('Save')
+    expect(toast).toHaveBeenCalledWith('This assessment is no longer available.')
+    expect(host.textContent).toContain('the summary')
+  })
+
+  it('the back arrow asks before dropping a change', async () => {
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    expect(host.querySelector('.iconbtn').dataset.back).toBe('')   // no swipe preview of a page it may not go to
+    await back()
+    expect(host.textContent).toContain('Discard changes?')
+    await press('Cancel', host)   // the question's own: the last Cancel on screen
+    expect(field('Waist').value).toBe('90')
+    await back()
+    await press('Discard')
+    expect(host.textContent).toContain('the summary')
+    expect(saves()).toEqual([])
+  })
+
+  it('the back arrow with nothing changed just leaves', async () => {
+    await open()
+    await correct()
+    expect(host.querySelector('.iconbtn').dataset.back).toBe('/students/b')
+    await back()
+    expect(host.textContent).toContain('the summary')
+  })
+
+  it('Delete asks, naming the student as losing it too, then goes back to them', async () => {
+    await open()
+    await press('Delete')
+    expect(host.textContent).toContain('It is deleted for good, for the student too.')
+    expect(api.deleteStudentAssessment).not.toHaveBeenCalled()
+    await press('Delete')
+    expect(api.deleteStudentAssessment).toHaveBeenCalledWith('b', 'a1')
+    expect(host.textContent).toContain('the summary')
+  })
+
+  it('a delete that fails says so and stays on the reading', async () => {
+    api.deleteStudentAssessment.mockRejectedValue(new Error('offline'))
+    await open()
+    await press('Delete')
+    await press('Delete')
+    expect(toast).toHaveBeenCalledWith('Could not delete. Try again.')
+    expect(reading()).toBe(true)
+    expect(assessmentDrafts.has(KEY)).toBe(false)
   })
 })

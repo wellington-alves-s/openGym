@@ -5,7 +5,8 @@ const made = vi.hoisted(() => ({}))
 const api = vi.hoisted(() => ({ listStudentAssessments: vi.fn(), saveAssessment: vi.fn() }))
 vi.mock('./assessments-api.js', () => api)
 vi.mock('./diet-draft.js', () => ({ createDietDrafts: opts => Object.assign(made, opts) }))
-await import('./assessment-draft.js')
+const { lastWeights, settled } = await import('./assessment-draft.js')
+const { useStore } = await import('../store/useStore.js')
 
 const rec = over => ({ id: 'a1', date: '2026-12-20', profile: { heightCm: 165 }, values: { waist: 80 }, note: 'x', concludedAt: null, _rev: 4, ...over })
 const content = { date: '2026-12-20', profile: { heightCm: 165 }, values: { waist: 80 }, note: 'x' }
@@ -27,6 +28,21 @@ describe('the session of a physical assessment', () => {
     await expect(made.load('b/a1')).rejects.toThrow()
     api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
     await expect(made.load('b/a1')).rejects.toThrow()
+  })
+
+  it('marks what may be stored all the same, not what was refused', async () => {
+    const refused = status => Promise.reject(Object.assign(new Error('x'), { status }))
+    for (const status of [400, 404]) await expect(settled(refused(status), content, false)).rejects.not.toHaveProperty('sent')
+    for (const status of [undefined, 500]) await expect(settled(refused(status), content, false)).rejects.toHaveProperty('sent', content)
+  })
+
+  it('forgets the weights of the students when the account changes', () => {
+    useStore.setState({ user: { id: 't1' } })
+    lastWeights.set('b', 80)
+    useStore.setState({ user: { id: 't1', name: 'Renamed' } })
+    expect(lastWeights.get('b')).toBe(80)
+    useStore.setState({ user: { id: 't2' } })
+    expect(lastWeights.size).toBe(0)
   })
 
   it('sends the valid content only', async () => {

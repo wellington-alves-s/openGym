@@ -1,33 +1,42 @@
-// One physical assessment on the trainer's side: a draft in the form, saved by itself until it is concluded. It
-// reads the student's name and the trainer's own assessments, never the student's data, so it opens without it.
+// One physical assessment on the trainer's side: a draft in the form, saved by itself until it is concluded, then
+// read, corrected on a copy that only Save sends, printed or deleted. It reads the student's name and the
+// trainer's own assessments, never the student's data, so it opens without it.
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { assessmentDrafts, assessmentKey, changedText, isDraft, settled } from '../../lib/assessment-draft.js'
+import { assessmentDrafts, assessmentKey, changedText, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
-import { prefillOf, resultSections, validContent } from '../../lib/assessments.js'
+import { assessmentPrintHTML } from '../../lib/assessment-print.js'
+import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
-import { fmtDate } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
+import { printDocument } from '../../lib/print-doc.js'
 import { listStudents } from '../../lib/trainer-api.js'
 import { confirmSheet } from '../../sheets.jsx'
 import AssessmentForm from '../../components/AssessmentForm.jsx'
+import AssessmentView, { AssessmentResults } from '../../components/AssessmentView.jsx'
 import { DraftState } from '../../components/DietEditor.jsx'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 
 const toast = text => useUI.getState().toast(text)
-
-export function AssessmentResults({ content, unit }) {
-  return resultSections(content, unit).map(s => <div className="card" key={s.title}>
-    <h2>{s.title}</h2>
-    {s.tables.map((rows, i) => <div key={i} style={i ? { borderTop: '1px solid var(--sep-op)', marginTop: 8, paddingTop: 8 } : undefined}>
-      {rows.map(([label, value]) => <div key={label} className="row between" style={{ padding: '4px 0' }}><span>{label}</span><b>{value}</b></div>)}
-    </div>)}
-  </div>)
+// What the server said of a save or a conclusion that did not go through, a 404 apart.
+const saveError = e => {
+  const code = e?.data?.code
+  if (code === 'date-taken') return t('There is already an assessment on this date.')
+  if (code === 'bad-date') return t('Choose a valid date')
+  return e?.status === 409 ? changedText() : t('Could not save. Try again.')
 }
+// → the marked field, its section open and the focus on it, or null
+const showMarked = box => {
+  const marked = box.querySelector('[aria-invalid="true"]')
+  if (marked) { marked.closest('details').open = true; marked.focus() }
+  return marked
+}
+// A tap on a button leaves the focus in the field on iPhone, and with it a date that has not gone out.
+const leaveField = box => { if (box?.contains(document.activeElement)) document.activeElement.blur() }
 
 export default function StudentAssessment() {
   const { sid, aid } = useParams()
@@ -36,10 +45,16 @@ export default function StudentAssessment() {
 
 function Assessment({ sid, aid }) {
   const nav = useNavigate()
-  const location = useLocation()
   const under = useContext(UnderPageContext)
   const base = '/students/' + sid
   const key = assessmentKey(sid, aid)
+  // A value out of range is not saved and goes with the page, which the arrow, a swipe or the system back can leave.
+  const typed = useRef(null)   // what the editor has on screen
+  const isUnder = useRef(under)
+  isUnder.current = under
+  useEffect(() => () => {
+    if (!isUnder.current && typed.current && assessmentDrafts.has(key) && outOfRange(typed.current).length) toast(t('The values out of range were not saved.'))
+  }, [key])
   // null while loading or when the list cannot be read, 'gone' when the student is not on it.
   const [student, setStudent] = useState(null)
   useEffect(() => { listStudents().then(list => setStudent(list.find(s => s.id === sid) || 'gone'), () => {}) }, [sid])
@@ -74,57 +89,158 @@ function Assessment({ sid, aid }) {
     assessmentDrafts.drop(key)
     return true
   }
+  const keep = record => setList(all => (Array.isArray(all) ? all.map(a => (a.id === aid ? record : a)) : [record]))
+  const gone = () => { toast(t('This assessment is no longer available.')); load() }
   // The editor goes first: dropped while it is up, the session would be opened again.
   const concluded = record => {
-    flushSync(() => { setList(all => (Array.isArray(all) ? all.map(a => (a.id === aid ? record : a)) : [record])); setEditing(false) })
+    flushSync(() => { keep(record); setEditing(false) })
     assessmentDrafts.drop(key)
     toast(t('Assessment concluded'))
   }
+  // → false after saying it could not be deleted
+  const destroy = () => deleteStudentAssessment(sid, aid).then(() => true, e => {
+    if (e?.status === 404) return true
+    toast(t('Could not delete. Try again.'))
+    return false
+  })
   const remove = () => confirmSheet({
     title: t('Delete the assessment?'), message: t('The draft is deleted for good.'), confirmText: t('Delete'), danger: true,
     onConfirm: async () => {
       // Dropped before the editor goes, or its leaving would save what is left.
       flushSync(() => { assessmentDrafts.drop(key); setEditing(false) })
-      try { await deleteStudentAssessment(sid, aid) } catch (e) {
-        if (e?.status !== 404) { toast(t('Could not save. Try again.')); setEditing(true); return }
-      }
-      nav(base, { replace: true })
+      if (await destroy()) nav(base, { replace: true })
+      else setEditing(true)
     },
   })
 
   const record = find(list)
-  return <div className="narrow">
-    <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
-      <button type="button" className="iconbtn" data-back={base} onClick={() => nav(base)} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{student?.name}</h2>
-        <div className="small dim">{t('Physical assessment')}</div>
-      </div>
+  // No path while there is something to lose: an edge swipe must not preview a page the question may not go to.
+  const header = (onBack = () => nav(base), dirty = false) => <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
+    <button type="button" className="iconbtn" data-back={dirty ? '' : base} onClick={onBack} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{student?.name}</h2>
+      <div className="small dim">{t('Physical assessment')}</div>
     </div>
-    {editing ? <Editor sid={sid} aid={aid} lastKg={location.state?.lastKg ?? prefillOf(null, Array.isArray(list) ? list : []).lastKg}
-      load={load} reload={reload} onConcluded={concluded} onDelete={remove} />
-      : list === 'failed' ? <div className="card" role="alert">
-        <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the assessment. Check your connection and try again.')}</div>
-        <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
-      </div>
-      : record && !isDraft(record) ? <div className="card">{t('Assessed on {0}', fmtDate(record.date, true, true))}</div>
-      : <div className="dim small" role="status">{t('Loading…')}</div>}
+  </div>
+  return <div className="narrow">
+    {!editing && record && !isDraft(record)
+      ? <Concluded sid={sid} aid={aid} record={record} owner={student?.name} header={header} onSaved={keep} onGone={gone} reload={load}
+        destroy={destroy} />
+      : <>
+        {header()}
+        {editing ? <Editor sid={sid} aid={aid} typed={typed} lastKg={lastWeights.get(sid) ?? prefillOf(null, Array.isArray(list) ? list : []).lastKg}
+          gone={gone} load={load} reload={reload} onConcluded={concluded} onDelete={remove} />
+          : list === 'failed' ? <div className="card" role="alert">
+            <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the assessment. Check your connection and try again.')}</div>
+            <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
+          </div>
+          : <div className="dim small" role="status">{t('Loading…')}</div>}
+      </>}
   </div>
 }
 
-function Editor({ sid, aid, lastKg, load, reload, onConcluded, onDelete }) {
+function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, destroy }) {
+  const nav = useNavigate()
+  const base = '/students/' + sid
+  const unit = useStore(s => s.S.unit)
+  // The correction under way, else null: { from: the record it started from, content }.
+  const [copy, setCopy] = useState(null)
+  const latest = useRef(null)   // the same, read right after the blur that changes it
+  const put = next => { latest.current = next; setCopy(next) }
+  const [saving, setSaving] = useState(false)
+  const locked = useRef(false)
+  const lost = useRef([])   // what was sent and may be stored all the same
+  const box = useRef(null)
+
+  const correct = () => {
+    const { date, profile, values, note } = record
+    put({ from: record, content: { date, profile, values, note } })
+  }
+  // Ignored once the copy is closed: the date field still gives its text on the way out.
+  const change = content => { if (!locked.current && latest.current) put({ ...latest.current, content }) }
+  const changed = () => {
+    const c = latest.current
+    return !!c && (outOfRange(c.content).length > 0 || JSON.stringify(validContent(c.content)) !== JSON.stringify(validContent(c.from)))
+  }
+
+  // A 409 that holds an earlier try of this page is that try, stored with its answer lost: send again over it.
+  const send = (content, rev) => settled(saveAssessment(sid, aid, content, rev), content, true).catch(e => {
+    const theirs = e?.status === 409 && e.data?.assessment
+    if (theirs && lost.current.includes(JSON.stringify(validContent(theirs)))) { lost.current = []; return send(content, theirs._rev) }
+    if (e?.status !== 409 && e?.sent) lost.current.push(JSON.stringify(e.sent))
+    throw e
+  })
+  const save = async () => {
+    if (locked.current) return
+    leaveField(box.current)
+    if (showMarked(box.current)) return toast(t('Correct the marked fields first.'))
+    const content = validContent(latest.current.content)
+    if (!Object.keys(content.values).length) return toast(t('Fill in at least one item'))
+    const { from } = latest.current
+    // Sent with nothing changed it would still say the record was changed.
+    if (!lost.current.length && JSON.stringify(content) === JSON.stringify(validContent(from))) return put(null)
+    locked.current = true
+    setSaving(true)
+    try {
+      onSaved(await send(content, from._rev))
+      put(null)
+    } catch (e) {
+      if (e?.status === 404) onGone()
+      else toast(saveError(e))
+      if (e?.status === 409) {
+        if (e.data?.assessment) onSaved(e.data.assessment)
+        else await reload()
+        put(null)
+      }
+    }
+    locked.current = false
+    setSaving(false)
+  }
+
+  const back = () => {
+    leaveField(box.current)
+    if (!changed() && !box.current?.querySelector('[aria-invalid="true"]')) return nav(base)
+    confirmSheet({
+      title: t('Discard changes?'), message: t('What you typed and did not save will be lost.'), confirmText: t('Discard'), danger: true,
+      onConfirm: () => nav(base),
+    })
+  }
+  const remove = () => confirmSheet({
+    title: t('Delete the assessment?'), message: t('It is deleted for good, for the student too.'), confirmText: t('Delete'), danger: true,
+    onConfirm: async () => { if (await destroy()) nav(base, { replace: true }) },
+  })
+  const print = () => printDocument(assessmentPrintHTML(record, { owner, unit }), t('Physical assessment'))
+
+  return <>
+    {header(back, changed())}
+    {copy ? <>
+      <fieldset ref={box} disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+        <AssessmentForm content={copy.content} onChange={change} unit={unit} />
+      </fieldset>
+      <AssessmentResults content={copy.content} unit={unit} />
+      <Button variant="primary" disabled={saving} onClick={save}>{t('Save')}</Button>
+      <Button variant="ghost" disabled={saving} style={{ marginTop: 8 }} onClick={() => put(null)}>{t('Cancel')}</Button>
+    </> : <>
+      <AssessmentView record={record} unit={unit} />
+      <Button variant="primary" onClick={correct}>{t('Correct')}</Button>
+      <Button icon="download" style={{ marginTop: 8 }} onClick={print}>{t('Create PDF')}</Button>
+      <Button variant="danger" style={{ marginTop: 8 }} onClick={remove}>{t('Delete')}</Button>
+    </>}
+  </>
+}
+
+function Editor({ sid, aid, typed, lastKg, gone, load, reload, onConcluded, onDelete }) {
   const key = assessmentKey(sid, aid)
   const unit = useStore(s => s.S.unit)
   const draft = assessmentDrafts.use(key)
   const { plan } = draft
   const latest = useRef(plan)
-  if (plan) latest.current = plan
+  if (plan) latest.current = typed.current = plan
   const box = useRef(null)
   const moving = useRef(null)   // the new date on its way: a promise of whether it was taken
   const locked = useRef(false)
   const [concluding, setConcluding] = useState(false)
 
-  const gone = () => { toast(t('This assessment is no longer available.')); load() }
   // Not with the other fields: a date the server refuses would hold back every save after it.
   const moveDate = date => {
     if (!assessmentDrafts.has(key)) return undefined   // deleted or reloaded: the form is on its way out
@@ -139,12 +255,10 @@ function Editor({ sid, aid, lastKg, load, reload, onConcluded, onDelete }) {
     })
     const task = moving.current = sent.then(() => true, () => false).finally(() => { if (moving.current === task) moving.current = null })
     return sent.catch(e => {
-      const code = e?.data?.code
-      if (code === 'date-taken') return toast(t('There is already an assessment on this date.'))
-      if (code === 'bad-date') return toast(t('Choose a valid date'))
       if (e?.status === 404) gone()
-      else toast(e?.status === 409 ? changedText() : t('Could not save. Try again.'))
-      throw e
+      else toast(saveError(e))
+      // A date the server refused: the field goes back to the one it has.
+      if (e?.data?.code !== 'date-taken' && e?.data?.code !== 'bad-date') throw e
     })
   }
   const change = next => {
@@ -155,8 +269,7 @@ function Editor({ sid, aid, lastKg, load, reload, onConcluded, onDelete }) {
   // → the record, or null after saying why not
   const tryConclude = async () => {
     if (await moving.current === false) return null
-    const marked = box.current.querySelector('[aria-invalid="true"]')
-    if (marked) { toast(t('Correct the marked fields first.')); return { marked } }
+    if (box.current.querySelector('[aria-invalid="true"]')) { toast(t('Correct the marked fields first.')); return { marked: true } }
     const content = validContent(latest.current)
     if (!Object.keys(content.values).length) { toast(t('Fill in at least one item')); return null }
     try {
@@ -166,14 +279,13 @@ function Editor({ sid, aid, lastKg, load, reload, onConcluded, onDelete }) {
       })
     } catch (e) {
       if (e?.status === 404) gone()
-      else toast(e?.status === 409 ? changedText() : t('Could not save. Try again.'))
+      else toast(saveError(e))
       return null
     }
   }
   const conclude = async () => {
     if (locked.current) return
-    // A tap on a button leaves the focus in the field on iPhone, and with it a date that has not gone out.
-    if (box.current.contains(document.activeElement)) document.activeElement.blur()
+    leaveField(box.current)
     // What is typed from here on would be saved into a concluded assessment.
     locked.current = true
     flushSync(() => setConcluding(true))
@@ -181,7 +293,7 @@ function Editor({ sid, aid, lastKg, load, reload, onConcluded, onDelete }) {
     if (record) return onConcluded(record)
     locked.current = false
     flushSync(() => setConcluding(false))
-    if (marked) { marked.closest('details').open = true; marked.focus() }
+    if (marked) showMarked(box.current)
   }
 
   // Trying again reads the list too: the assessment may be gone, or the student no longer allows it.

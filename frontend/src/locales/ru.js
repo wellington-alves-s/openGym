@@ -3685,4 +3685,10 @@ export default {
   'This assessment is no longer available.': 'This assessment is no longer available.',
   'Delete the assessment?': 'Delete the assessment?',
   'The draft is deleted for good.': 'The draft is deleted for good.',
+  'Correct': 'Correct',
+  'Last changed {0}': 'Last changed {0}',
+  'Value out of range': 'Value out of range',
+  'The values out of range were not saved.': 'The values out of range were not saved.',
+  'Could not delete. Try again.': 'Could not delete. Try again.',
+  'It is deleted for good, for the student too.': 'It is deleted for good, for the student too.',
 }
