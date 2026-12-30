@@ -26,6 +26,8 @@ const KEY = 'b/a1'
 const recOf = over => ({ id: 'a1', date: '2026-12-20', profile: { sex: 'f', birthDate: '1990-05-03', heightCm: 165 }, values: {}, note: '', concludedAt: null, _rev: 1, ...over })
 const listed = (...assessments) => ({ shared: true, assessments })
 const refused = (status, data = {}) => Object.assign(new Error('refused'), { status, data })
+// The API's own 404; one without this body is a proxy's.
+const missing = () => refused(404, { error: 'not found' })
 const conflict = assessment => refused(409, { code: 'conflict', assessment })
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 
@@ -271,8 +273,8 @@ describe('the connection', () => {
 describe('a draft gone while it was being filled in', () => {
   const GONE = 'This assessment is no longer available.'
   const vanish = () => {
-    api.saveAssessment.mockRejectedValue(refused(404))
-    api.concludeAssessment.mockRejectedValue(refused(404))
+    api.saveAssessment.mockRejectedValue(missing())
+    api.concludeAssessment.mockRejectedValue(missing())
     api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
   }
   const hide = async () => { act(() => { window.dispatchEvent(new Event('pagehide')) }); await wait(2000) }
@@ -353,6 +355,64 @@ describe('a draft gone while it was being filled in', () => {
     await wait(800)
     expect(field('Waist').value).toBe('80')
     expect(host.querySelector('[role="alert"]').textContent).toContain('Could not save. Try again.')
+  })
+})
+
+describe('a 404 that is not the API\'s, as from a proxy while the app restarts', () => {
+  const proxied = () => { for (const f of Object.values(api)) f.mockRejectedValue(refused(404)) }
+  const back = () => {
+    api.saveAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: recOf({ ...content, _rev: rev + 1 }) }))
+    api.listStudentAssessments.mockResolvedValue(listed(recOf()))
+  }
+
+  it('keeps the draft on screen, and sends it later', async () => {
+    await open()
+    proxied()
+    type(field('Waist'), '80')
+    await wait(800)
+    await press('Conclude')
+    expect(toast.mock.calls).toEqual([['Could not save. Try again.']])
+    expect(field('Waist').value).toBe('80')
+    back()
+    await press('Try again')
+    expect(saves().at(-1)[2].values).toEqual({ waist: 80 })
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('keeps the draft after the page was left', async () => {
+    await open()
+    proxied()
+    type(field('Waist'), '80')
+    await act(async () => go('/students/b')); await tick()
+    expect(assessmentDrafts.has(KEY)).toBe(true)
+    expect(toast).toHaveBeenLastCalledWith('Could not save. Try again.')
+    back()
+    await act(async () => go('/students/b/assessments/a1')); await tick()
+    expect(field('Waist').value).toBe('80')
+  })
+
+  it('keeps the correction, on saving and on coming back', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ values: { waist: 80 }, concludedAt: 9 })))
+    await open()
+    await press('Correct')
+    type(field('Waist'), '90')
+    proxied()
+    await press('Save')
+    expect(toast.mock.calls).toEqual([['Could not save. Try again.']])
+    expect(field('Waist').value).toBe('90')
+    await act(async () => go('/students/b')); await tick()
+    await act(async () => go('/students/b/assessments/a1')); await tick()
+    expect(host.textContent).toContain('Could not load the assessment.')
+    expect(corrections.get(KEY).content.values.waist).toBe(90)
+  })
+
+  it('does not pass for a delete', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ values: { waist: 80 }, concludedAt: 9 })))
+    await open()
+    proxied()
+    await press('Delete'); await press('Delete')
+    expect(toast).toHaveBeenLastCalledWith('Could not delete. Try again.')
+    expect(host.textContent).toContain('Assessed on')
   })
 })
 
@@ -679,6 +739,19 @@ describe('a concluded one', () => {
     expect(corrections.size).toBe(1)
   })
 
+  it('a Reload answered after Cancel does not drop the correction begun since', async () => {
+    const out = deferred()
+    await inConflict()
+    api.listStudentAssessments.mockReturnValue(out.promise)
+    await press('Reload')
+    await press('Cancel')
+    await correct()
+    type(field('Waist'), '71')
+    await act(async () => out.resolve(listed(theirs()))); await tick()
+    expect(field('Waist').value).toBe('71')
+    expect(corrections.get(KEY).content.values.waist).toBe(71)
+  })
+
   it('a correction in conflict is still so on coming back to the page', async () => {
     await inConflict()
     await leaveAndReturn()
@@ -725,7 +798,7 @@ describe('a concluded one', () => {
   })
 
   it('one gone meanwhile goes back to the student', async () => {
-    api.saveAssessment.mockRejectedValue(refused(404))
+    api.saveAssessment.mockRejectedValue(missing())
     await open()
     await correct()
     type(field('Waist'), '90')
@@ -763,7 +836,7 @@ describe('a concluded one', () => {
   })
 
   it('a 404 with the list out of reach keeps what was typed', async () => {
-    api.saveAssessment.mockRejectedValue(refused(404))
+    api.saveAssessment.mockRejectedValue(missing())
     await open()
     await correct()
     type(field('Waist'), '90')

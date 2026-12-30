@@ -32,6 +32,8 @@ useStore.subscribe((next, prev) => {
   corrections.clear()
 })
 
+// The API's own 404. One without its body is a proxy's, as while the app restarts, and says nothing of the record.
+export const isGone = e => e?.status === 404 && !!e.data?.error
 export const goneText = () => t('This assessment is no longer available.')
 // What an open page does when a save finds its record gone, by assessmentKey: it reads the record again.
 export const goneChecks = new Map()
@@ -49,7 +51,7 @@ export const assessmentDrafts = createDietDrafts({
     try { return { rev: (await saveAssessment(...key.split('/'), validContent(plan), rev)).assessment._rev } }
     catch (e) {
       // With no page open nobody else would drop the edits, and every hidden tab would send them again.
-      if (e?.status === 404) {
+      if (isGone(e)) {
         if (goneChecks.has(key)) goneChecks.get(key)()
         else if (assessmentDrafts.has(key)) { assessmentDrafts.drop(key); useUI.getState().toast(goneText()) }
       }

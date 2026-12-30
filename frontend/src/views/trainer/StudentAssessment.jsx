@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, goneChecks, goneText, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
+import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, goneChecks, goneText, isDraft, isGone, lastWeights, settled } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
 import { assessmentPrintHTML } from '../../lib/assessment-print.js'
 import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
@@ -101,7 +101,7 @@ function Assessment({ sid, aid }) {
     try {
       const { shared, assessments } = await listStudentAssessments(sid)
       return shared && assessments.some(a => a.id === aid) ? assessments : 'gone'
-    } catch (e) { return e?.status === 404 ? 'gone' : 'failed' }
+    } catch (e) { return isGone(e) ? 'gone' : 'failed' }
   }, [sid, aid])
   // → what was read
   const load = useCallback(async () => {
@@ -121,7 +121,7 @@ function Assessment({ sid, aid }) {
     return () => { if (goneChecks.get(key) === check) goneChecks.delete(key) }
   }, [key, check])
   const saveFailed = async e => {
-    if (e?.status === 404) check()
+    if (isGone(e)) check()
     if (await checking.current !== 'gone') toast(saveError(e))
   }
 
@@ -147,7 +147,7 @@ function Assessment({ sid, aid }) {
   }
   // → false after saying it could not be deleted
   const destroy = () => deleteStudentAssessment(sid, aid).then(() => (over.current = true), e => {
-    if (e?.status === 404) return (over.current = true)
+    if (isGone(e)) return (over.current = true)
     toast(t('Could not delete. Try again.'))
     return false
   })
@@ -252,7 +252,8 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
     locked.current = false
     setSaving(false)
   }
-  const takeTheirs = async () => { if (await reload()) put(null) }
+  // Only the copy in conflict: Cancel and Correct may have begun another before the answer.
+  const takeTheirs = async () => { if (await reload() && corrections.get(key)?.conflict) put(null) }
   // After a lost answer the server may hold what is being dropped here, and after a conflict another record: it is
   // read again.
   const cancel = () => {
@@ -308,7 +309,7 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
   const [concluding, setConcluding] = useState(false)
 
   // Without the session the draft was dropped, and what there was to say has been said.
-  const failed = async e => { if (e?.status === 404 || assessmentDrafts.has(key)) await onFailed(e) }
+  const failed = async e => { if (isGone(e) || assessmentDrafts.has(key)) await onFailed(e) }
 
   // Not with the other fields: a date the server refuses would hold back every save after it.
   const moveDate = date => {

@@ -6,7 +6,7 @@ import { useUI } from '../../store/useUI.js'
 import { t } from '../../lib/i18n.js'
 import { ASSESSMENT_LIMITS, prefillOf, validContent } from '../../lib/assessments.js'
 import { createAssessment, listStudentAssessments } from '../../lib/assessments-api.js'
-import { assessmentKey, corrections, goneText, isDraft, lastWeights } from '../../lib/assessment-draft.js'
+import { assessmentKey, corrections, goneText, isDraft, isGone, lastWeights } from '../../lib/assessment-draft.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { closeThenNav } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
@@ -34,7 +34,7 @@ function NewAssessmentSheet({ sid, start, onGone, close }) {
       if (open.current) { lastWeights.set(sid, start.lastKg); closeThenNav(close, pathOf(sid, assessment.id)) }
       else onGone()   // put away meanwhile: the list shows it
     } catch (e) {
-      if (e?.status === 404) { close(); useUI.getState().toast(t('The physical assessments of this student are no longer available.')); onGone(); return }
+      if (isGone(e)) { close(); useUI.getState().toast(t('The physical assessments of this student are no longer available.')); onGone(); return }
       setErr(e?.data?.code === 'too-many-assessments' ? t('You can keep up to {0} assessments of one student.', ASSESSMENT_LIMITS.records)
         : e?.data?.code === 'bad-date' ? t('Choose a valid date') : t('Could not save. Try again.'))
     }

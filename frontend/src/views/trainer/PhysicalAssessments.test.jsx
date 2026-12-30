@@ -119,7 +119,7 @@ describe('the physical assessments of a student', () => {
   })
 
   it('no longer allowed on creating: closes, says so and reads again', async () => {
-    api.createAssessment.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }))
+    api.createAssessment.mockRejectedValue(Object.assign(new Error('x'), { status: 404, data: { error: 'not found' } }))
     await mount()
     await press('New physical assessment')
     api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
@@ -127,6 +127,19 @@ describe('the physical assessments of a student', () => {
     expect(sheet()).toBeNull()
     expect(useUI.getState().toast).toHaveBeenCalledWith('The physical assessments of this student are no longer available.')
     expect(host.textContent).toContain('has not authorised')
+  })
+
+  it('a 404 that is not the API\'s keeps the sheet open and the corrections', async () => {
+    corrections.set('b/gone', { from: {}, content: {}, lost: [] })
+    const proxied = Object.assign(new Error('x'), { status: 404, data: {} })
+    api.listStudentAssessments.mockResolvedValue(listed(recOf('gone', '2026-10-01')))
+    await mount()
+    await press('New physical assessment')
+    api.createAssessment.mockRejectedValue(proxied)
+    api.listStudentAssessments.mockRejectedValue(proxied)
+    await submit()
+    expect(sheet().querySelector('[role="alert"]').textContent).toBe('Could not save. Try again.')
+    expect(corrections.size).toBe(1)
   })
 
   it('a kept correction of an assessment no longer there goes, and only that one', async () => {
