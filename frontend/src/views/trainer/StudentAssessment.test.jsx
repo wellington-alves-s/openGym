@@ -16,7 +16,7 @@ vi.mock('../../lib/print-doc.js', async load => ({ ...(await load()), ...paper }
 
 const { default: StudentAssessment } = await import('./StudentAssessment.jsx')
 const { default: Modals } = await import('../../components/Modals.jsx')
-const { assessmentDrafts, lastWeights } = await import('../../lib/assessment-draft.js')
+const { assessmentDrafts, corrections, lastWeights } = await import('../../lib/assessment-draft.js')
 const { DEF, useStore } = await import('../../store/useStore.js')
 const { useUI } = await import('../../store/useUI.js')
 
@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-29T12:00:00'))
   for (const f of [...Object.values(api), people.listStudents, paper.printDocument]) f.mockReset()
   lastWeights.clear()
+  corrections.clear()
   api.listStudentAssessments.mockResolvedValue(listed(recOf()))
   api.saveAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: recOf({ ...content, _rev: rev + 1 }) }))
   api.concludeAssessment.mockImplementation(async (sid, aid, content, rev) => ({ assessment: recOf({ ...content, _rev: rev + 1, concludedAt: 9 }) }))
@@ -623,6 +624,126 @@ describe('a concluded one', () => {
     expect(host.querySelector('.iconbtn').dataset.back).toBe('/students/b')
     await back()
     expect(host.textContent).toContain('the summary')
+  })
+
+  const goTo = async path => { await act(async () => go(path)); await tick() }
+  const leaveAndReturn = async () => {
+    await goTo('/students/b')   // the tab bar, or the system back
+    await goTo('/students/b/assessments/a1')
+  }
+  const unloadAsks = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+
+  it('leaving by another way than the arrow keeps the correction, and sends nothing', async () => {
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    act(() => field('Date').focus())
+    type(field('Date'), '2026-12-10')
+    await leaveAndReturn()
+    expect(field('Waist').value).toBe('90')
+    expect(field('Date').value).toBe('2026-12-10')
+    await wait(5000)
+    expect(saves()).toEqual([])
+  })
+
+  it('a correction come back to keeps its revision: a record changed meanwhile is not overwritten', async () => {
+    api.saveAssessment.mockRejectedValue(conflict(done({ values: { waist: 70 }, _rev: 5 })))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await goTo('/students/b')
+    api.listStudentAssessments.mockResolvedValue(listed(done({ values: { waist: 70 }, _rev: 5 })))
+    await goTo('/students/b/assessments/a1')
+    await press('Save')
+    expect(saves().map(c => c[3])).toEqual([3])
+    expect(toast).toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(host.textContent).toContain('Waist70 cm')
+  })
+
+  it.each(['Save', 'Cancel', 'Discard'])('%s ends the correction for good', async how => {
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    if (how === 'Discard') { await back(); await press('Discard'); await goTo('/students/b/assessments/a1') } else { await press(how); await leaveAndReturn() }
+    expect(reading()).toBe(true)
+    expect(corrections.size).toBe(0)
+  })
+
+  it('a save still out when the page is left and opened again does not take what is typed there', async () => {
+    const out = deferred()
+    api.saveAssessment.mockReturnValueOnce(out.promise).mockRejectedValueOnce(conflict(done({ values: { waist: 90 }, _rev: 4 })))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    await leaveAndReturn()
+    type(field('Waist'), '95')
+    await act(async () => out.resolve({ assessment: done({ values: { waist: 90 }, _rev: 4 }) })); await tick()
+    expect(corrections.size).toBe(1)
+    await press('Save')
+    expect(saves().map(c => c[3])).toEqual([3, 3, 4])
+    expect(host.textContent).toContain('Waist95 cm')
+  })
+
+  it('a resend whose answer is lost too is still not a conflict', async () => {
+    const kept = done({ values: { waist: 90 }, _rev: 4 })
+    api.saveAssessment.mockRejectedValueOnce(new Error('lost'))
+      .mockRejectedValueOnce(conflict(kept)).mockRejectedValueOnce(new Error('lost'))
+      .mockRejectedValueOnce(conflict(kept))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    type(field('Waist'), '95')
+    await press('Save')
+    await press('Save')
+    expect(toast).not.toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(saves().map(c => c[3])).toEqual([3, 3, 4, 3, 4])
+    expect(host.textContent).toContain('Waist95 cm')
+  })
+
+  it('a conflict at the revision just sent is not sent again', async () => {
+    api.saveAssessment.mockRejectedValueOnce(new Error('lost')).mockRejectedValueOnce(conflict(done({ values: { waist: 90 } })))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    type(field('Waist'), '95')
+    await press('Save')
+    expect(saves()).toHaveLength(2)
+    expect(toast).toHaveBeenLastCalledWith('The assessment changed somewhere else')
+  })
+
+  it('Cancel after a lost answer reads the record again', async () => {
+    api.saveAssessment.mockRejectedValueOnce(new Error('lost'))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    api.listStudentAssessments.mockResolvedValue(listed(done({ values: { waist: 90 }, _rev: 4 })))
+    await press('Cancel')
+    expect(host.textContent).toContain('Waist90 cm')
+  })
+
+  it('the back arrow does nothing while a save is out', async () => {
+    api.saveAssessment.mockReturnValue(deferred().promise)
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await press('Save')
+    await back()
+    expect(host.textContent).not.toContain('Discard changes?')
+    expect(field('Waist').value).toBe('90')
+  })
+
+  it('closing the tab asks only while a correction has a change', async () => {
+    await open()
+    await correct()
+    expect(unloadAsks()).toBe(false)
+    type(field('Waist'), '90')
+    expect(unloadAsks()).toBe(true)
+    await press('Cancel')
+    expect(unloadAsks()).toBe(false)
   })
 
   it('Delete asks, naming the student as losing it too, then goes back to them', async () => {

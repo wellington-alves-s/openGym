@@ -2,7 +2,7 @@
 // is the record's content as typed, out of range values included; only validContent of it is sent. A concluded
 // record never opens as a draft: the student reads it, and the server would take the save.
 import { useStore } from '../store/useStore.js'
-import { validContent } from './assessments.js'
+import { outOfRange, validContent } from './assessments.js'
 import { listStudentAssessments, saveAssessment } from './assessments-api.js'
 import { createDietDrafts } from './diet-draft.js'
 import { t } from './i18n.js'
@@ -14,7 +14,22 @@ export const changedText = () => t('The assessment changed somewhere else')
 // Each student's last known weight in kg, from the student's page to the assessment's. In memory only, never in
 // the router's state: the browser may write history to disk.
 export const lastWeights = new Map()
-useStore.subscribe((next, prev) => { if (next.user?.id !== prev.user?.id) lastWeights.clear() })
+// A correction of a concluded assessment not yet saved, by assessmentKey: { from: the record it started from,
+// content, lost: what was sent and may be stored all the same }. In memory too, so that leaving the page does not
+// drop it. Only Save on its page sends it.
+export const corrections = new Map()
+export const correctionChanged = ({ from, content }) =>
+  outOfRange(content).length > 0 || JSON.stringify(validContent(content)) !== JSON.stringify(validContent(from))
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => {
+  if (![...corrections.values()].some(correctionChanged)) return
+  e.preventDefault()
+  e.returnValue = ''
+})
+useStore.subscribe((next, prev) => {
+  if (next.user?.id === prev.user?.id) return
+  lastWeights.clear()
+  corrections.clear()
+})
 
 export const assessmentDrafts = createDietDrafts({
   load: async key => {

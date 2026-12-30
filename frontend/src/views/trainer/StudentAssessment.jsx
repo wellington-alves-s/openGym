@@ -1,12 +1,12 @@
 // One physical assessment on the trainer's side: a draft in the form, saved by itself until it is concluded, then
-// read, corrected on a copy that only Save sends, printed or deleted. It reads the student's name and the
-// trainer's own assessments, never the student's data, so it opens without it.
+// read, printed, deleted, or corrected on a copy that only Save sends and that leaving the page keeps. It reads the
+// student's name and the trainer's own assessments, never the student's data, so it opens without it.
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { assessmentDrafts, assessmentKey, changedText, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
+import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
 import { assessmentPrintHTML } from '../../lib/assessment-print.js'
 import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
@@ -144,68 +144,84 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
   const nav = useNavigate()
   const base = '/students/' + sid
   const unit = useStore(s => s.S.unit)
-  // The correction under way, else null: { from: the record it started from, content }.
-  const [copy, setCopy] = useState(null)
-  const latest = useRef(null)   // the same, read right after the blur that changes it
-  const put = next => { latest.current = next; setCopy(next) }
+  const key = assessmentKey(sid, aid)
+  // The correction under way, else null, as `corrections` keeps it.
+  const [copy, setCopy] = useState(() => corrections.get(key) ?? null)
+  const latest = useRef(copy)   // the same, read right after the blur that changes it
+  const put = next => {
+    latest.current = next
+    setCopy(next)
+    if (next) corrections.set(key, next)
+    else corrections.delete(key)
+  }
   const [saving, setSaving] = useState(false)
   const locked = useRef(false)
-  const lost = useRef([])   // what was sent and may be stored all the same
   const box = useRef(null)
 
   const correct = () => {
     const { date, profile, values, note } = record
-    put({ from: record, content: { date, profile, values, note } })
+    put({ from: record, content: { date, profile, values, note }, lost: [] })
   }
   // Ignored once the copy is closed: the date field still gives its text on the way out.
   const change = content => { if (!locked.current && latest.current) put({ ...latest.current, content }) }
-  const changed = () => {
-    const c = latest.current
-    return !!c && (outOfRange(c.content).length > 0 || JSON.stringify(validContent(c.content)) !== JSON.stringify(validContent(c.from)))
-  }
+  const changed = () => !!latest.current && correctionChanged(latest.current)
 
-  // A 409 that holds an earlier try of this page is that try, stored with its answer lost: send again over it.
-  const send = (content, rev) => settled(saveAssessment(sid, aid, content, rev), content, true).catch(e => {
-    const theirs = e?.status === 409 && e.data?.assessment
-    if (theirs && lost.current.includes(JSON.stringify(validContent(theirs)))) { lost.current = []; return send(content, theirs._rev) }
-    if (e?.status !== 409 && e?.sent) lost.current.push(JSON.stringify(e.sent))
-    throw e
-  })
+  // A try is in `lost` from before it goes out, as the page may be left meanwhile, until it is surely not stored.
+  // A 409 that holds one is that try, its answer lost: send again over it, if its revision is another, or this
+  // would not end.
+  const send = (content, rev, lost) => {
+    const tried = JSON.stringify(content)
+    lost.push(tried)
+    return settled(saveAssessment(sid, aid, content, rev), content, true).catch(e => {
+      if ([400, 404, 409].includes(e?.status)) lost.splice(lost.lastIndexOf(tried), 1)
+      const theirs = e?.status === 409 && e.data?.assessment
+      if (theirs && theirs._rev !== rev && lost.includes(JSON.stringify(validContent(theirs)))) return send(content, theirs._rev, lost)
+      throw e
+    })
+  }
   const save = async () => {
     if (locked.current) return
     leaveField(box.current)
     if (showMarked(box.current)) return toast(t('Correct the marked fields first.'))
-    const content = validContent(latest.current.content)
+    const sent = latest.current
+    const content = validContent(sent.content)
     if (!Object.keys(content.values).length) return toast(t('Fill in at least one item'))
-    const { from } = latest.current
     // Sent with nothing changed it would still say the record was changed.
-    if (!lost.current.length && JSON.stringify(content) === JSON.stringify(validContent(from))) return put(null)
+    if (!sent.lost.length && JSON.stringify(content) === JSON.stringify(validContent(sent.from))) return put(null)
+    // Not what was typed on coming back to this page while the save was still out.
+    const close = () => { if ((corrections.get(key) ?? sent) === sent) put(null) }
     locked.current = true
     setSaving(true)
     try {
-      onSaved(await send(content, from._rev))
-      lost.current = []
-      put(null)
+      onSaved(await send(content, sent.from._rev, sent.lost))
+      close()
     } catch (e) {
       if (e?.status === 404) onGone()
       else toast(saveError(e))
       if (e?.status === 409) {
         if (e.data?.assessment) onSaved(e.data.assessment)
         else await reload()
-        lost.current = []
-        put(null)
+        close()
       }
     }
     locked.current = false
     setSaving(false)
   }
+  // After a lost answer the server may hold what is being dropped here: the record is read again.
+  const cancel = () => {
+    const { lost } = latest.current
+    put(null)
+    if (lost.length) reload()
+  }
 
   const back = () => {
+    if (locked.current) return
     leaveField(box.current)
-    if (!changed() && !box.current?.querySelector('[aria-invalid="true"]')) return nav(base)
+    const leave = () => { put(null); nav(base) }
+    if (!changed() && !box.current?.querySelector('[aria-invalid="true"]')) return leave()
     confirmSheet({
       title: t('Discard changes?'), message: t('What you typed and did not save will be lost.'), confirmText: t('Discard'), danger: true,
-      onConfirm: () => nav(base),
+      onConfirm: leave,
     })
   }
   const remove = () => confirmSheet({
@@ -222,7 +238,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
       </fieldset>
       <AssessmentResults content={copy.content} unit={unit} />
       <Button variant="primary" disabled={saving} onClick={save}>{t('Save')}</Button>
-      <Button variant="ghost" disabled={saving} style={{ marginTop: 8 }} onClick={() => put(null)}>{t('Cancel')}</Button>
+      <Button variant="ghost" disabled={saving} style={{ marginTop: 8 }} onClick={cancel}>{t('Cancel')}</Button>
     </> : <>
       <AssessmentView record={record} unit={unit} />
       <Button variant="primary" onClick={correct}>{t('Correct')}</Button>
