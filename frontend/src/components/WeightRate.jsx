@@ -35,15 +35,15 @@ export default function WeightRate({ S, view }) {
     {status && <b style={{ color: STATUS[status].color }}>{STATUS[status].text(corridor.dir)}</b>}
   </>
   if (view) return <div className="bw-rate small" style={{ cursor: 'auto' }}>{body}</div>
-  return <button type="button" className="bw-rate small" onClick={rateGoalSheet} aria-label={t('Weekly rate')}>
+  return <button type="button" className="bw-rate small" onClick={() => rateGoalSheet(S.bodyweight)} aria-label={t('Weekly rate')}>
     {body}
     <Icon name="chevronRight" className="dim" style={{ fontSize: 11, marginInlineStart: 'auto' }} />
   </button>
 }
 
-function RateGoalSheet({ close }) {
+function RateGoalSheet({ close, bodyweight }) {
   const S = useStore(s => s.S)
-  const rate = weightRate(S.bodyweight)
+  const rate = weightRate(bodyweight || S.bodyweight)
   const had = rateCorridor(S.rateGoal)
   const [dir, setDir] = useState(had?.dir || 'lose')
   const [by, setBy] = useState(had?.by || '%')
@@ -91,4 +91,5 @@ function RateGoalSheet({ close }) {
   </>
 }
 
-export const rateGoalSheet = () => useUI.getState().openSheet(close => <RateGoalSheet close={close} />)
+/** `bodyweight`: the weigh-ins the trend is read from, when not the profile's own (Body joins the trainer's). */
+export const rateGoalSheet = bodyweight => useUI.getState().openSheet(close => <RateGoalSheet close={close} bodyweight={bodyweight} />)

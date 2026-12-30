@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { openStudentView, studentView } from './student-view.js'
 import { getStudentData, listStudents } from './trainer-api.js'
+import { listStudentAssessments } from './assessments-api.js'
 
 const READ_PAGES = [undefined, 'activity', 'history', 'body', 'photos', 'files']
 const LOADING = Object.freeze({ status: 'loading', student: null, view: null })
@@ -27,6 +28,13 @@ function shut() {
 }
 const end = (status, student = snap.student) => { shut(); put({ status, student, view: null }) }
 
+// The physical assessments that Body joins in, where it may. Without them the page still opens.
+async function assessmentsOf(sid, shares) {
+  if (!shares.measures || !shares.assessments) return { assessments: [], assessmentsFailed: false }
+  try { return { assessments: (await listStudentAssessments(sid)).assessments, assessmentsFailed: false } }
+  catch { return { assessments: [], assessmentsFailed: true } }
+}
+
 async function load(sid) {
   const mine = request = {}
   const late = () => request !== mine
@@ -41,8 +49,10 @@ async function load(sid) {
     put({ student })
     const answer = await getStudentData(sid)
     if (late()) return
+    const joined = await assessmentsOf(sid, answer.shares)
+    if (late()) return
     const base = '/students/' + sid
-    const view = { ...studentView(sid, answer), paths: { body: base + '/body', photos: base + '/photos' } }
+    const view = { ...studentView(sid, answer), ...joined, paths: { body: base + '/body', photos: base + '/photos' } }
     closeView = openStudentView(view)   // before anything draws it; the view it replaces needs no close
     put({ status: 'ready', view })
   } catch (e) {

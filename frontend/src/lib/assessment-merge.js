@@ -29,6 +29,12 @@ export function mergeAssessments(S, records) {
   return { ...S, bodyweight: over(S.bodyweight, weighIns), measurements: over(S.measurements, entries), sheets, own: S }
 }
 
+/** The id of the sheet that one of `keys` on date `d` came from; null when they are the student's own. */
+export const sheetIdOf = (S, d, keys) => {
+  const rec = S.sheets?.[d]
+  return rec && keys.some(k => rec.values[k] != null) ? rec.id : null
+}
+
 /** [{ t, d, y }] of one value of the sheets, by date, masses in the unit of the profile. */
 export function sheetSeries(S, key) {
   return Object.values(S.sheets || {})

@@ -1,6 +1,7 @@
 // The Measurements tab of the Body screen, and the sheet that chooses which measurements to
 // track. A check-in is logged or edited through the Register sheet (BodyCheckinSheet.jsx).
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import {
@@ -10,8 +11,11 @@ import {
 } from '../lib/measurements.js'
 import { fmtDate, fmtNum, uid } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { useViewS } from '../lib/student-view.js'
+import { sheetIdOf } from '../lib/assessment-merge.js'
+import { assessmentLink } from '../lib/use-body-state.js'
+import { tappable } from '../lib/use-sheet-keyboard.js'
 import LineChart from '../components/LineChart.jsx'
+import SheetValuesCard from '../components/SheetValuesCard.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, Section, Segmented, SelectRow, Switch, TextField } from '../components/ui.jsx'
 import { confirmSheet } from '../sheets.jsx'
@@ -96,11 +100,12 @@ export function manageMeasurementsSheet() {
   return useUI.getState().openSheet(close => <ManageMeasurements close={close} />)
 }
 
-// With a `view` (lib/student-view.js) they are a student's, read by the trainer. Nothing the trainer
-// does here writes that document into its usual shape, so a copy is put in it first.
-export default function MeasurementsTab({ view }) {
-  const raw = useViewS(view)
-  const S = useMemo(() => (view ? normalizeMeasurementsState({ ...raw }) : raw), [raw, view])
+// With a `view` (lib/student-view.js) they are a student's, read by the trainer. `data` is what Body
+// shows, the trainer's assessments joined in (lib/use-body-state.js); what is written is the store's own.
+export default function MeasurementsTab({ view, data }) {
+  const nav = useNavigate()
+  const own = useStore(s => s.S)
+  const S = data || own
   const [range, setRange] = useState(90)
   const available = useMemo(() => {
     const out = enabledMeasurementFields(S)
@@ -117,7 +122,7 @@ export default function MeasurementsTab({ view }) {
   const [selected, setSelected] = useState(fallback)
   const key = available.some(f => f.key === selected) ? selected : fallback
   const field = available.find(f => f.key === key)
-  const points = key ? measurementSeries(S, key, range) : []
+  const points = key ? measurementSeries(S, key, range).map(p => (sheetIdOf(S, p.d, [key]) ? { ...p, note: t('Trainer assessment') } : p)) : []
   const unit = fieldUnit(field, S.unit)
   const all = key ? measurementSeries(S, key) : []
   const latest = all.at(-1)
@@ -156,17 +161,21 @@ export default function MeasurementsTab({ view }) {
       <div style={{ height: 10 }} /><Button onClick={manageMeasurementsSheet}>{t('Choose measurements')}</Button>
     </div>}
 
+    <SheetValuesCard S={S} />
+
     <div className="row between" style={{ margin: '18px 2px 10px' }}>
       <h4 className="sec" style={{ margin: 0 }}>{t('Measurement history')}</h4>
       {!view && <Button size="sm" variant="ghost" icon="gear" onClick={manageMeasurementsSheet}>{t('Fields')}</Button>}
     </div>
     {recent.length ? <div className="list">{recent.map(entry => {
       const count = MEASUREMENT_KEYS.filter(k => entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
-      const previewFields = enabledMeasurementFields(S).map(f => ({ field: f, value: shownValue(entry, f, S.unit) })).filter(x => x.value != null).slice(0, 3)
-      return <div className="card measure-history" key={entry.d}>
+      // From a trainer's assessment: read there, with no edit or delete, and shown whatever fields are on.
+      const sheet = sheetIdOf(S, entry.d, MEASUREMENT_KEYS)
+      const previewFields = (sheet ? available : enabledMeasurementFields(S)).map(f => ({ field: f, value: shownValue(entry, f, S.unit) })).filter(x => x.value != null).slice(0, 3)
+      return <div className="card measure-history" key={entry.d} {...tappable(sheet && (() => nav(...assessmentLink(view, sheet))))}>
         <div className="row between">
-          <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}</div></div>
-          {!view && <div className="row" style={{ gap: 4 }}>
+          <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}{sheet && ' · ' + t('Trainer assessment')}</div></div>
+          {sheet ? <Icon name="chevronRight" className="chev" /> : !view && <div className="row" style={{ gap: 4 }}>
             <button className="iconbtn" onClick={() => bodyCheckinSheet(entry.d)} aria-label={t('Edit')}><Icon name="pencil" /></button>
             <button className="iconbtn" style={{ color: 'var(--red)' }} onClick={() => remove(entry)} aria-label={t('Delete')}><Icon name="trash" /></button>
           </div>}

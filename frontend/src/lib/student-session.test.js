@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ listStudents: vi.fn(), getStudentData: vi.fn() }))
 vi.mock('./trainer-api.js', async load => ({ ...(await load()), ...api }))
+const listStudentAssessments = vi.hoisted(() => vi.fn())
+vi.mock('./assessments-api.js', async load => ({ ...(await load()), listStudentAssessments }))
 
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -38,6 +40,7 @@ beforeEach(() => {
   useUI.setState({ sheets: [] })
   api.listStudents.mockReset().mockResolvedValue([rec('a'), rec('b')])
   api.getStudentData.mockReset().mockImplementation(async id => answer(id))
+  listStudentAssessments.mockReset().mockResolvedValue({ shared: true, assessments: [{ id: 'x' }] })
   root = createRoot(document.createElement('div'))
   act(() => root.render(['a', 'b'].map(sid => createElement(Probe, { key: sid, sid }))))
 })
@@ -54,6 +57,40 @@ describe('the session of a student', () => {
     expect(seen.a.filter(x => x.status === 'ready').every(x => x.index.includes('guest:c-a'))).toBe(true)
     expect(open).toBe(now('a').view)
     expect(weightDecimals()).toBe(2)
+  })
+
+  describe('the physical assessments', () => {
+    const share = shares => api.getStudentData.mockImplementation(async id => ({ ...answer(id), shares }))
+
+    it('come with the view when both shares are on', async () => {
+      share({ measures: true, assessments: true })
+      await go('/students/a')
+      expect(listStudentAssessments).toHaveBeenCalledWith('a')
+      expect(now('a')).toMatchObject({ status: 'ready', view: { assessments: [{ id: 'x' }], assessmentsFailed: false } })
+    })
+
+    it.each([{ measures: false, assessments: true }, { measures: true, assessments: false }])('are not asked for with %o', async shares => {
+      share(shares)
+      await go('/students/a')
+      expect(listStudentAssessments).not.toHaveBeenCalled()
+      expect(now('a')).toMatchObject({ status: 'ready', view: { assessments: [], assessmentsFailed: false } })
+    })
+
+    it.each([404, 500])('a failure (%s) leaves the page up, saying so', async status => {
+      share({ measures: true, assessments: true })
+      listStudentAssessments.mockRejectedValue(fail(status))
+      await go('/students/a')
+      expect(now('a')).toMatchObject({ status: 'ready', view: { assessments: [], assessmentsFailed: true } })
+    })
+
+    it('arriving after the page was left open nothing', async () => {
+      share({ measures: true, assessments: true })
+      const late = defer()
+      listStudentAssessments.mockReturnValueOnce(late.p)
+      await go('/students/a'); await go('/students')
+      late.resolve({ shared: true, assessments: [] }); await settle()
+      expect([open, guests()]).toEqual([null, []])
+    })
   })
 
   it('has the record before the data is in', async () => {

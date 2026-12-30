@@ -4,7 +4,8 @@ import { useMemo } from 'react'
 import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { fmtDate, fmtNum, todayISO } from '../lib/format.js'
-import { assessmentSeries, latestAssessment } from '../lib/body-assessment.js'
+import { assessmentOf, assessmentSeries, latestAssessment } from '../lib/body-assessment.js'
+import { sheetSeries } from '../lib/assessment-merge.js'
 import { ADVANCED_MEASUREMENT_KEYS, normalizeMeasurementsState } from '../lib/measurements.js'
 import { latestWeighIn } from '../lib/bmi.js'
 import LineChart from '../components/LineChart.jsx'
@@ -19,7 +20,7 @@ const MISSING = {
   'needs-weight': () => t('Log your weight'),
   'needs-bones': () => t('Log your wrist and femur diameters for the advanced composition'),
 }
-// Indigo is no preset accent's --acc, so the two lines never share a colour.
+// Indigo is no preset accent's --acc, so the two lines never share a colour. Bioimpedance is teal.
 const COLORS = ['var(--acc)', 'var(--indigo)']
 
 function Row({ label, value, extra }) {
@@ -30,18 +31,33 @@ function Row({ label, value, extra }) {
 }
 
 // With a `view` (lib/student-view.js) `S` is a student's: nothing to turn on, and no line telling the
-// reader what to log.
+// reader what to log. `S` may have the trainer's assessments joined in (lib/use-body-state.js).
 export default function BodyAdvanced({ S, view }) {
   const a = latestAssessment(S, todayISO())
+  const bio = useMemo(() => sheetSeries(S, 'bioFat'), [S])
   // Memoised: LineChart drops its hover on a new points array.
   const chart = useMemo(() => {
     const series = assessmentSeries(S)
     const pt = (p, y) => ({ t: new Date(p.d + 'T12:00:00').getTime(), y, d: p.d })
     const lines = ['jp7', 'jp3'].map((k, i) => ({ points: series.filter(p => p[k] !== null).map(p => pt(p, p[k])), color: COLORS[i] }))
+      .concat({ points: bio, color: 'var(--teal)' })
       .filter(s => s.points.length)
-    const anchors = series.map(p => ({ ...pt(p, p.jp7 ?? p.jp3), note: [p.jp7, p.jp3].map((v, i) => v === null ? null : (i ? '3: ' : '7: ') + fmtNum(v) + '%').filter(Boolean).join(' · ') }))
+    // One per date of any line: the chart takes its span and its hover from these.
+    const folds = new Map(series.map(p => [p.d, p])), bioAt = new Map(bio.map(p => [p.d, p.y]))
+    const mark = t('Trainer assessment')
+    const anchors = [...new Set([...folds.keys(), ...bioAt.keys()])].sort().map(d => {
+      const p = folds.get(d), b = bioAt.get(d)
+      const own = !!p && !assessmentOf(S, d).sheet   // the skinfolds are the student's own
+      const note = [
+        p && p.jp7 !== null && '7: ' + fmtNum(p.jp7) + '%',
+        p && p.jp3 !== null && '3: ' + fmtNum(p.jp3) + '%',
+        b !== undefined && t('Bioimpedance') + (own ? ` (${mark})` : '') + ': ' + fmtNum(b) + '%',
+        !own && mark,
+      ]
+      return { ...pt({ d }, p ? p.jp7 ?? p.jp3 : b), note: note.filter(Boolean).join(' · ') }
+    })
     return { lines, anchors }
-  }, [S])
+  }, [S, bio])
   const inUnit = v => (S.unit === 'lb' ? v * 2.2046226218 : v)
   const kg = v => fmtNum(inUnit(v)) + ' ' + S.unit
   const part = (label, v) => <Row key={label} label={label} value={kg(v)} extra={fmtNum(v / a.weightKg * 100) + '%'} />
@@ -54,23 +70,30 @@ export default function BodyAdvanced({ S, view }) {
   const switchButton = !view && offKeys.length > 0 && <Button size="sm" variant="tinted" onClick={turnOn}>{t('Turn on skinfolds and bones')}</Button>
   const { jp7, jp3 } = a.fat
   const hasFat = jp7 !== null || jp3 !== null
-  const missing = view ? a.missing.filter(m => m === 'age-out-of-range') : a.missing
-  if (view && !missing.length && !hasFat && !a.ideal) return <div className="card muted small">{t('No data yet')}</div>
+  const lastBio = bio.at(-1)
+  // What a sheet lacks is not the student's to fill in.
+  const missing = view || a.sheet ? a.missing.filter(m => m === 'age-out-of-range') : a.missing
+  if (!missing.length && !hasFat && !a.ideal && !lastBio) return <div className="card">
+    <div className="muted small" style={switchButton ? { marginBottom: 10 } : undefined}>{t('No data yet')}</div>
+    {switchButton}
+  </div>
   // The invitation only when nothing is logged; logged skinfolds get the list of what is missing.
-  if (!view && a.missing.includes('needs-skinfolds') && !hasFat && !a.simple && !a.ideal) return <div className="card">
+  if (!view && missing.includes('needs-skinfolds') && !hasFat && !a.simple && !a.ideal && !lastBio) return <div className="card">
     <div className="muted small" style={{ marginBottom: 10 }}>{t('Log your skinfolds to estimate your body fat and body composition.')}</div>
     {switchButton}
   </div>
   const last = latestWeighIn(S)
+  const fatDay = hasFat ? a.d : lastBio?.d
   // Compared with the bounds as shown: 175 cm gives 125.002 lb, shown as 125, and 125 is within.
   const shownBound = kgv => Math.round(inUnit(kgv) * 10) / 10
   return <>
-    {hasFat && <div className="card">
-      <div className="row between"><h2 style={{ margin: 0 }}>{t('Body fat')}</h2><span className="muted small">{fmtDate(a.d, true)}</span></div>
+    {fatDay && <div className="card">
+      <div className="row between"><h2 style={{ margin: 0 }}>{t('Body fat')}</h2><span className="muted small">{fmtDate(fatDay, true)}</span></div>
       {jp7 !== null && <Row label={t('Jackson and Pollock 7 skinfolds')} value={fmtNum(jp7) + '%'} />}
       {jp3 !== null && <Row label={t('Jackson and Pollock 3 skinfolds')} value={fmtNum(jp3) + '%'} />}
+      {lastBio && <Row label={t('Bioimpedance')} value={fmtNum(lastBio.y) + '%'} extra={lastBio.d !== fatDay && fmtDate(lastBio.d, true)} />}
       {chart.lines.length > 0 && <div className="chart"><LineChart points={chart.anchors} series={chart.lines} h={150} unit="%" /></div>}
-      <div className="muted small" style={{ marginTop: 6 }}>{t('Estimates for adults from 18 to 61. They depend on how the skinfolds are measured.')}</div>
+      {hasFat && <div className="muted small" style={{ marginTop: 6 }}>{t('Estimates for adults from 18 to 61. They depend on how the skinfolds are measured.')}</div>}
     </div>}
     {a.simple && <div className="card">
       <h2>{t('Body composition')}</h2>

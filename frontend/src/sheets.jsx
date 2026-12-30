@@ -76,6 +76,8 @@ import { messageOf } from './lib/trainer-message.js'
 import { useViewS } from './lib/student-view.js'
 import { hrLabel } from './lib/heart-rate.js'
 import { weeklyWeights, bodyWeightMax as bwMax } from './lib/bodyweight.js'
+import { sheetIdOf } from './lib/assessment-merge.js'
+import { assessmentLink, useBodyS } from './lib/use-body-state.js'
 import { workoutText } from './lib/workout-text.js'
 import { numbersOf } from './lib/activity.js'
 import { profileBodyweightKg } from './lib/recovery.js'
@@ -381,7 +383,9 @@ export function bwSheet(opts = {}) {
 // sheet's three are the ones just typed, where taking back a typo in one tap is the point.
 // Either way the toast offers Undo (#756): the weigh-in comes back as it was, and the store
 // records it as added back (stampDeletions), so a device that synced the removal keeps it too.
-function WeighInRow({ b, unit, confirm = false, readOnly = false }) {
+// `openSheet`: the weigh-in is from a trainer's assessment, which a tap opens. It has no delete: that
+// goes by the date, and would take the student's own weigh-in hidden under it.
+function WeighInRow({ b, unit, confirm = false, readOnly = false, openSheet }) {
   const delEntry = () => {
     const kept = { ...b }
     update(s => { s.bodyweight = s.bodyweight.filter(x => x.d !== b.d) })
@@ -399,10 +403,10 @@ function WeighInRow({ b, unit, confirm = false, readOnly = false }) {
     title: t('Delete weigh-in?'), message: `${fmtDate(b.d, true)} · ${fmtNum(b.w)} ${unit}`,
     confirmText: t('Delete'), danger: true, onConfirm: delEntry,
   })
-  return <div className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
-    <span className="small muted">{fmtDate(b.d, true)}</span>
+  return <div className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }} {...tappable(openSheet)}>
+    <span className="small muted">{fmtDate(b.d, true)}{openSheet && <span className="dim" style={{ display: 'block' }}>{t('Trainer assessment')}</span>}</span>
     <span className="row" style={{ gap: 12 }}><b>{fmtNum(b.w)} {unit}</b>
-      {!readOnly && <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button>}</span>
+      {openSheet ? <Icon name="chevronRight" className="chev" /> : !readOnly && <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button>}</span>
   </div>
 }
 
@@ -411,8 +415,9 @@ function WeighInRow({ b, unit, confirm = false, readOnly = false }) {
 // moved from the week before, the numbers behind the curve on the card. The chart plots the
 // weekly means, since the swing from one morning to the next is what makes a single weigh-in
 // hard to read. The weeks start on the profile's first day of the week.
-function WeighIns({ view }) {
-  const st = useViewS(view)
+function WeighIns({ view, merged, close }) {
+  const own = useViewS(view), joined = useBodyS(view)
+  const st = merged ? joined : own
   const ws = weekStartOf(st)
   const weeks = useMemo(() => weeklyWeights(st.bodyweight, ws), [st.bodyweight, ws])
   const points = useMemo(() => [...weeks].reverse()
@@ -441,13 +446,16 @@ function WeighIns({ view }) {
             <span className="muted" style={{ whiteSpace: 'nowrap' }}>{t('Average {0}', fmtNum(w.avg) + ' ' + st.unit)}</span>
           </span>
         </div>
-        <div className="list" style={{ gap: 0 }}>{w.entries.map(b => <WeighInRow key={b.d} b={b} unit={st.unit} confirm readOnly={!!view} />)}</div>
+        <div className="list" style={{ gap: 0 }}>{w.entries.map(b => {
+          const id = sheetIdOf(st, b.d, ['weightKg'])
+          return <WeighInRow key={b.d} b={b} unit={st.unit} confirm readOnly={!!view} openSheet={id ? () => closeThenNav(close, ...assessmentLink(view, id)) : undefined} />
+        })}</div>
       </div>
     })}
   </>
 }
-/** `view` (lib/student-view.js): the weigh-ins are a student's, shown read only. */
-export const weighInsSheet = view => ui().openSheet(close => <WeighIns close={close} view={view} />)
+/** `view` (lib/student-view.js): the weigh-ins are a student's, shown read only. `merged`: with the trainer's, as Body shows them. */
+export const weighInsSheet = (view, { merged = false } = {}) => ui().openSheet(close => <WeighIns close={close} view={view} merged={merged} />)
 
 /* ============================ import from another app ============================ */
 // "12 sets bring an RPE with them": the file rated its sets. The column is off by default, so

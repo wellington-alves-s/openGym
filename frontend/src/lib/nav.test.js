@@ -33,6 +33,14 @@ describe('nav', () => {
     expect(calls).toEqual([['/home']])
   })
 
+  it('hands on the options, with a sheet entry and without', () => {
+    const state = { from: '/body' }
+    closeThenNav(() => {}, '/assessments/a', { state })
+    history.pushState({ openGymSheet: true }, '')
+    closeThenNav(() => {}, '/assessments/a', { state })
+    expect(calls).toEqual([['/assessments/a', { state }], ['/assessments/a', { state, replace: true }]])
+  })
+
   it('starting from the routine chooser replaces its #/workout', () => {
     history.replaceState(null, '', '#/workout')
     navToWorkout()

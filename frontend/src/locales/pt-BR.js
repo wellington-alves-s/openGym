@@ -2585,6 +2585,7 @@ export const PT_BR_OVERRIDES = {
   'Could not export your assessments. Check your connection and try again.': 'Não foi possível exportar suas avaliações. Verifique sua conexão e tente de novo.',
   'Your physical assessments are deleted too. The backup does not include them.': 'Suas avaliações físicas também são apagadas. O backup não as inclui.',
   'The assessment is deleted for good, also from what your trainer sees.': 'A avaliação é excluída de vez, também do que o seu personal vê.',
+  'Trainer assessment': 'Avaliação do personal',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

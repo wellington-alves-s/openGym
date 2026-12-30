@@ -1,11 +1,13 @@
 // The Body screen: the latest progress photos, then Weight, Measurements and Advanced tabs (the tab
 // kept in ?tab=, so /measurements can land on its tab), and the Diagnosis card under all three.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
-import { useViewS } from '../lib/student-view.js'
+import { sheetIdOf } from '../lib/assessment-merge.js'
+import { refreshAssessments } from '../lib/assessment-sync.js'
+import { assessmentLink, useAssessmentsUid, useBodyS } from '../lib/use-body-state.js'
 import { fmtDate, fmtNum, todayISO } from '../lib/format.js'
 import { normalizeBirthDate, normalizeSex } from '../lib/body-profile.js'
 import { weighInAt } from '../lib/bodyweight.js'
@@ -59,16 +61,20 @@ function Photos({ S, view }) {
 }
 
 function WeightTab({ S, view }) {
+  const nav = useNavigate()
   const [range, setRange] = useState(90)
   const bws = S.bodyweight
   const last = bws.at(-1), prev = bws.at(-2)
   const delta = last && prev ? last.w - prev.w : null
+  const lastSheet = last && sheetIdOf(S, last.d, ['weightKg'])
   const gap = last ? goalGap(last.w, S.targetW, prev?.w) : null
   // Memoised with the range start captured once, as in Stats: LineChart drops its hover on a new array.
   const pts = useMemo(() => {
     const from = Date.now() - range * 86400000
-    return bws.filter(b => range === 0 || weighInAt(b) > from).map(b => ({ t: weighInAt(b), y: b.w, d: b.d }))
-  }, [bws, range])
+    return bws.filter(b => range === 0 || weighInAt(b) > from).map(b => ({
+      t: weighInAt(b), y: b.w, d: b.d, note: sheetIdOf(S, b.d, ['weightKg']) ? t('Trainer assessment') : undefined,
+    }))
+  }, [bws, S.sheets, range])
   return <div className="card">
     <div className="row between bw-head" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
       {last ? <div>
@@ -76,6 +82,7 @@ function WeightTab({ S, view }) {
         {delta != null && <div className="small" style={{ color: bwDeltaColor(delta, last.w, S.targetW) }}>{(delta > 0 ? '+' : '') + fmtNum(delta) + ' ' + S.unit}</div>}
         {/* diff can be -0 (body-goal.js); a falsy one means the goal is reached */}
         {gap && gap.diff ? <div className="small muted">{t('{0} to go', fmtNum(Math.abs(gap.diff)) + ' ' + S.unit)}</div> : null}
+        {lastSheet && <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav(...assessmentLink(view, lastSheet))}>{t('Trainer assessment')}</Button>}
       </div> : <div className="muted">{view ? t('No data yet') : t('Log your weight')}</div>}
       {view ? S.targetW ? <span className="small muted">{t('Goal')} {fmtNum(S.targetW) + ' ' + S.unit}</span> : null
         : <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>}
@@ -85,7 +92,7 @@ function WeightTab({ S, view }) {
       <div className="chart"><LineChart points={pts} h={160} unit={S.unit} goal={S.targetW} /></div>
       <WeightRate S={S} view={view} />
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => weighInsSheet(view)}>{t('All weigh-ins')}</Button>
+        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => weighInsSheet(view, { merged: true })}>{t('All weigh-ins')}</Button>
       </div>
     </>}
   </div>
@@ -177,8 +184,11 @@ function StudentDiagnosis({ S, shares }) {
 
 // With a `view` (lib/student-view.js) it is a student's body, read by the trainer. The Advanced tab
 // works everything out from the sex, birth date or height, which have a consent of their own.
+// `S` has the trainer's assessments joined in, to be shown: what writes here goes through the store.
 export default function Body({ view }) {
-  const S = useViewS(view)
+  const S = useBodyS(view)
+  const uid = useAssessmentsUid(view)
+  useEffect(() => { if (uid) refreshAssessments(uid) }, [uid])
   const [params, setParams] = useSearchParams()
   const tab = ['measurements', 'advanced'].includes(params.get('tab')) ? params.get('tab') : 'weight'
   const withheld = view && tab !== 'weight' && !(view.shares.measures && (tab === 'measurements' || view.shares.extras))
@@ -190,13 +200,14 @@ export default function Body({ view }) {
       </div>
       <ActivityTabs />
     </>}
+    {view?.assessmentsFailed && <div className="card small muted" role="status">{t('Could not load the physical assessments. Their values are missing here.')}</div>}
     <Photos S={S} view={view} />
     <Segmented value={tab} onChange={v => setParams({ tab: v }, { replace: true })}
       options={[{ value: 'weight', label: t('Weight') }, { value: 'measurements', label: t('Measurements') }, { value: 'advanced', label: t('Advanced') }]} />
     <div style={{ height: 12 }} />
     {withheld ? <div className="card"><NotShared /></div>
       : tab === 'weight' ? <WeightTab S={S} view={view} />
-        : tab === 'advanced' ? <BodyAdvanced S={S} view={view} /> : <MeasurementsTab view={view} />}
+        : tab === 'advanced' ? <BodyAdvanced S={S} view={view} /> : <MeasurementsTab view={view} data={S} />}
     {view ? <StudentDiagnosis S={S} shares={view.shares} /> : <Diagnosis S={S} />}
   </>
 }

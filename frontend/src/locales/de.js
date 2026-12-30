@@ -3713,4 +3713,7 @@ export default {
   'Could not export your assessments. Check your connection and try again.': 'Could not export your assessments. Check your connection and try again.',
   'Your physical assessments are deleted too. The backup does not include them.': 'Your physical assessments are deleted too. The backup does not include them.',
   'The assessment is deleted for good, also from what your trainer sees.': 'The assessment is deleted for good, also from what your trainer sees.',
+  'Trainer assessment': 'Trainer assessment',
+  'Assessment': 'Assessment',
+  'Could not load the physical assessments. Their values are missing here.': 'Could not load the physical assessments. Their values are missing here.',
 }
