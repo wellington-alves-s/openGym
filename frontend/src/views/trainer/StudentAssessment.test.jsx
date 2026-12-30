@@ -768,11 +768,13 @@ describe('a concluded one', () => {
       await press('Cancel', host)
       expect(field('Waist').value).toBe('90')
       await back()
-      const rewound = []   // where the page was as the question's entry went
-      window.addEventListener('popstate', () => rewound.push(atBody()), { once: true })
+      const rewind = vi.spyOn(history, 'go').mockImplementation(() => {})   // on its way
       await press('Discard')
+      expect(rewind).toHaveBeenCalledWith(-1)
       expect(corrections.size).toBe(0)
-      expect(rewound).toEqual([false])
+      expect(atBody()).toBe(false)
+      rewind.mockRestore()
+      act(() => { window.dispatchEvent(new Event('popstate')) }); await tick()
       expect(atBody()).toBe(true)
     })
 
