@@ -168,10 +168,12 @@ export default function MeasurementsTab({ view, data }) {
       {!view && <Button size="sm" variant="ghost" icon="gear" onClick={manageMeasurementsSheet}>{t('Fields')}</Button>}
     </div>
     {recent.length ? <div className="list">{recent.map(entry => {
-      const count = MEASUREMENT_KEYS.filter(k => entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
-      // From a trainer's assessment: read there, with no edit or delete, and shown whatever fields are on.
+      // From a trainer's assessment: only its own values, whatever fields are on, with no edit or delete. What the
+      // student logged that day stays in the charts and in Check-in.
       const sheet = sheetIdOf(S, entry.d, MEASUREMENT_KEYS)
-      const previewFields = (sheet ? available : enabledMeasurementFields(S)).map(f => ({ field: f, value: shownValue(entry, f, S.unit) })).filter(x => x.value != null).slice(0, 3)
+      const read = sheet && MEASUREMENT_FIELDS.filter(f => sheetIdOf(S, entry.d, [f.key]))
+      const count = read ? read.length : MEASUREMENT_KEYS.filter(k => entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
+      const previewFields = (read || enabledMeasurementFields(S)).map(f => ({ field: f, value: shownValue(entry, f, S.unit) })).filter(x => x.value != null).slice(0, 3)
       return <div className="card measure-history" key={entry.d} {...tappable(sheet && (() => nav(...assessmentLink(view, sheet))))}>
         <div className="row between">
           <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}{sheet && ' · ' + t('Trainer assessment')}</div></div>

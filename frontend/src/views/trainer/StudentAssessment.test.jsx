@@ -2,7 +2,7 @@
 // A physical assessment being filled in by the trainer, with the real draft session, form and sheets.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
@@ -33,11 +33,13 @@ let host, root, toast, go
 const tick = () => act(async () => { for (let i = 0; i < 25; i++) await Promise.resolve() })
 const wait = async ms => { act(() => { vi.advanceTimersByTime(ms) }); await tick() }
 const Nav = () => { go = useNavigate(); return null }
-async function open() {
-  act(() => root.render(<MemoryRouter initialEntries={['/students/b/assessments/a1']}><Nav /><Routes>
+const Body = () => <p>the body {useLocation().search}</p>
+async function open(entries = ['/students/b/assessments/a1']) {
+  act(() => root.render(<MemoryRouter initialEntries={entries}><Nav /><Routes>
     <Route path="/students/:sid/assessments/:aid" element={<StudentAssessment />} />
     <Route path="/students" element={<p>the list</p>} />
     <Route path="/students/:sid" element={<p>the summary</p>} />
+    <Route path="/students/:sid/body" element={<Body />} />
   </Routes><Modals /></MemoryRouter>))
   await tick()
 }
@@ -744,6 +746,62 @@ describe('a concluded one', () => {
     expect(unloadAsks()).toBe(true)
     await press('Cancel')
     expect(unloadAsks()).toBe(false)
+  })
+
+  describe('opened from Body', () => {
+    const fromBody = () => open(['/students/b', '/students/b/body?tab=advanced', { pathname: '/students/b/assessments/a1', state: { from: '/students/b/body' } }])
+    const atBody = () => host.textContent.includes('the body ?tab=advanced')
+
+    it('the arrow goes back there, on its tab', async () => {
+      await fromBody()
+      expect(host.querySelector('.iconbtn').dataset.back).toBe('/students/b/body')
+      await back()
+      expect(atBody()).toBe(true)
+    })
+
+    it('Discard does too, once the question has left the history; Cancel keeps the correction', async () => {
+      await fromBody()
+      await correct()
+      type(field('Waist'), '90')
+      expect(host.querySelector('.iconbtn').dataset.back).toBe('')
+      await back()
+      await press('Cancel', host)
+      expect(field('Waist').value).toBe('90')
+      await back()
+      const rewound = []   // where the page was as the question's entry went
+      window.addEventListener('popstate', () => rewound.push(atBody()), { once: true })
+      await press('Discard')
+      expect(corrections.size).toBe(0)
+      expect(rewound).toEqual([false])
+      expect(atBody()).toBe(true)
+    })
+
+    it('leaving another way keeps the correction', async () => {
+      await fromBody()
+      await correct()
+      type(field('Waist'), '90')
+      await act(async () => go(-1)); await tick()
+      expect(atBody()).toBe(true)
+      expect(corrections.get(KEY).content.values.waist).toBe(90)
+    })
+
+    it.each([['a concluded one', () => done()], ['a draft', () => recOf()]])('deleting %s goes back there', async (_, record) => {
+      api.listStudentAssessments.mockResolvedValue(listed(record()))
+      await fromBody()
+      await press('Delete'); await press('Delete')
+      expect(api.deleteStudentAssessment).toHaveBeenCalled()
+      expect(atBody()).toBe(true)
+    })
+
+    it('a delete answered after the page was left moves nothing', async () => {
+      const out = deferred()
+      api.deleteStudentAssessment.mockReturnValueOnce(out.promise)
+      await fromBody()
+      await press('Delete'); await press('Delete')
+      await act(async () => go(-1)); await tick()
+      await act(async () => out.resolve({ ok: true })); await tick()
+      expect(atBody()).toBe(true)
+    })
   })
 
   it('Delete asks, naming the student as losing it too, then goes back to them', async () => {

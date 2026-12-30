@@ -3,7 +3,7 @@
 // student's name and the trainer's own assessments, never the student's data, so it opens without it.
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
 import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
@@ -12,6 +12,7 @@ import { assessmentPrintHTML } from '../../lib/assessment-print.js'
 import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { t } from '../../lib/i18n.js'
+import { closeAllThen } from '../../lib/nav.js'
 import { printDocument } from '../../lib/print-doc.js'
 import { listStudents } from '../../lib/trainer-api.js'
 import { confirmSheet } from '../../sheets.jsx'
@@ -39,13 +40,30 @@ const showMarked = box => {
 // what that date makes wrong is marked before anyone looks.
 const leaveField = box => { if (box?.contains(document.activeElement)) flushSync(() => document.activeElement.blur()) }
 
+// The ways off the page. `from` is set by the screen that opened this one, whose entry is then the one before.
+function useLeave(sid) {
+  const nav = useNavigate()
+  const from = useLocation().state?.from
+  const base = '/students/' + sid
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  return {
+    home: from || base,
+    leave: () => nav(from ? -1 : base),
+    // From a question just answered: its own history entry goes first, or going back would only spend that.
+    leaveSheet: () => (from ? closeAllThen(() => {}, () => nav(-1)) : nav(base)),
+    // Once deleted. The page may have been left while the server answered.
+    leaveDeleted: () => { if (!from) nav(base, { replace: true }); else if (alive.current) nav(-1) },
+  }
+}
+
 export default function StudentAssessment() {
   const { sid, aid } = useParams()
   return <Assessment key={assessmentKey(sid, aid)} sid={sid} aid={aid} />
 }
 
 function Assessment({ sid, aid }) {
-  const nav = useNavigate()
+  const { home, leave, leaveDeleted } = useLeave(sid)
   const under = useContext(UnderPageContext)
   const base = '/students/' + sid
   const key = assessmentKey(sid, aid)
@@ -109,15 +127,15 @@ function Assessment({ sid, aid }) {
     onConfirm: async () => {
       // Dropped before the editor goes, or its leaving would save what is left.
       flushSync(() => { assessmentDrafts.drop(key); setEditing(false) })
-      if (await destroy()) nav(base, { replace: true })
+      if (await destroy()) leaveDeleted()
       else setEditing(true)
     },
   })
 
   const record = find(list)
   // No path while there is something to lose: an edge swipe must not preview a page the question may not go to.
-  const header = (onBack = () => nav(base), dirty = false) => <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
-    <button type="button" className="iconbtn" data-back={dirty ? '' : base} onClick={onBack} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
+  const header = (onBack = leave, dirty = false) => <div className="row" style={{ margin: '8px 0 16px', gap: 8 }}>
+    <button type="button" className="iconbtn" data-back={dirty ? '' : home} onClick={onBack} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
     <div style={{ flex: 1, minWidth: 0 }}>
       <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{student?.name}</h2>
       <div className="small dim">{t('Physical assessment')}</div>
@@ -141,8 +159,7 @@ function Assessment({ sid, aid }) {
 }
 
 function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, destroy }) {
-  const nav = useNavigate()
-  const base = '/students/' + sid
+  const { leave, leaveSheet, leaveDeleted } = useLeave(sid)
   const unit = useStore(s => s.S.unit)
   const key = assessmentKey(sid, aid)
   // The correction under way, else null, as `corrections` keeps it.
@@ -217,16 +234,15 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
   const back = () => {
     if (locked.current) return
     leaveField(box.current)
-    const leave = () => { put(null); nav(base) }
-    if (!changed() && !box.current?.querySelector('[aria-invalid="true"]')) return leave()
+    if (!changed() && !box.current?.querySelector('[aria-invalid="true"]')) { put(null); return leave() }
     confirmSheet({
       title: t('Discard changes?'), message: t('What you typed and did not save will be lost.'), confirmText: t('Discard'), danger: true,
-      onConfirm: leave,
+      onConfirm: () => { put(null); leaveSheet() },
     })
   }
   const remove = () => confirmSheet({
     title: t('Delete the assessment?'), message: t('It is deleted for good, for the student too.'), confirmText: t('Delete'), danger: true,
-    onConfirm: async () => { if (await destroy()) nav(base, { replace: true }) },
+    onConfirm: async () => { if (await destroy()) leaveDeleted() },
   })
   const print = () => printDocument(assessmentPrintHTML(record, { owner, unit }), t('Physical assessment'))
 

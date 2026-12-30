@@ -129,6 +129,22 @@ describe('the weight', () => {
     expect(topSheet().textContent).toContain(trend)
   })
 
+  it('saving a goal says the distance from the weight on the card', () => {
+    both()
+    click(button(render(<Body />), 'Goal'))
+    const sheet = topSheet()
+    const input = sheet.querySelector('.bw-read input')
+    expect(input.value).toBe('80')
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '75')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    click(button(sheet, 'Save goal'))
+    expect(useUI.getState().toastMsg).toBe('Goal set: 75 kg (5 to go)')
+    expect(S().targetW).toBe(75)
+    expect(S().bodyweight.map(b => b.w)).toEqual([82, 70])
+  })
+
   it('the photo of a day shows the weight of that day', () => {
     const m = { kind: 'image', hash: '1'.repeat(64), mime: 'image/jpeg', size: 10, width: 4, height: 3, at: 1 }
     seed({ workouts: [{ id: 'w', d: D3, start: 1, entries: [], media: [m] }] }, [rec('a1', D3, { weightKg: 80 })])
@@ -155,6 +171,15 @@ describe('the measurements', () => {
     expect(chart(170).points.map(p => [p.y, p.note])).toEqual([[90, undefined], [85, MARK]])
     click(top)
     expect([where.pathname, where.state]).toEqual(['/assessments/a1', { from: '/body' }])
+  })
+
+  it('a marked row counts and shows only what the sheet has, not the student\'s of that day', () => {
+    seed({ measurementEnabled: ['chest', 'waist', 'hips'], measurements: [{ d: D3, chest: 100, waist: 90, hips: 99, upperArmLeft: 35 }] },
+      [rec('a1', D3, { thighLeft: 55, weightKg: 80 })])
+    const text = render(<Body />, url).querySelector('.measure-history').textContent
+    expect(text).toContain('1 measurement · ' + MARK)
+    expect(text).toContain('Left thigh 55 cm')
+    expect(text).not.toMatch(/Chest|Waist|Hips|arm/)
   })
 
   it('the Assessment card shows what only a sheet has, and is not there without it', () => {
@@ -196,6 +221,16 @@ describe('the Advanced tab', () => {
     expect(points.map(p => p.d)).toEqual([D1, D2, D3])
     expect(points[1].note).toMatch(new RegExp(`^7: .+ · 3: .+ · Bioimpedance \\(${MARK}\\): 20%$`))
     expect(points[2].note).toMatch(new RegExp(`^7: .+ · 3: .+% · ${MARK}$`))
+  })
+
+  it.each([['no height', undefined], ['another height', 190]])('the ideal weight goes by the height of the profile, with a sheet of %s', (_, heightCm) => {
+    seed(MAN, [rec('a1', D3, { skChest: 10 }, { profile: { ...MAN, heightCm } })])
+    expect(card(render(<Body />, url), 'Ideal weight').textContent).toContain('56.7 kg – 76.3 kg')
+  })
+
+  it('the ideal weight takes the height of the sheet when the profile has none', () => {
+    seed({}, [rec('a1', D3, FOLDS, { profile: MAN })])
+    expect(card(render(<Body />, url), 'Ideal weight').textContent).toContain('56.7 kg – 76.3 kg')
   })
 
   it('a result from a sheet asks the student for nothing but the age range', () => {

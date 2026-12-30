@@ -8,6 +8,7 @@ import { assessmentOf, assessmentSeries, latestAssessment } from '../lib/body-as
 import { sheetSeries } from '../lib/assessment-merge.js'
 import { ADVANCED_MEASUREMENT_KEYS, normalizeMeasurementsState } from '../lib/measurements.js'
 import { latestWeighIn } from '../lib/bmi.js'
+import { idealWeightRange } from '../lib/ideal-weight.js'
 import LineChart from '../components/LineChart.jsx'
 import { Button } from '../components/ui.jsx'
 
@@ -34,6 +35,8 @@ function Row({ label, value, extra }) {
 // reader what to log. `S` may have the trainer's assessments joined in (lib/use-body-state.js).
 export default function BodyAdvanced({ S, view }) {
   const a = latestAssessment(S, todayISO())
+  // Undated, like the BMI card below it: the height of the profile, a sheet's only without one.
+  const ideal = idealWeightRange(S.heightCm) ?? a.ideal
   const bio = useMemo(() => sheetSeries(S, 'bioFat'), [S])
   // Memoised: LineChart drops its hover on a new points array.
   const chart = useMemo(() => {
@@ -73,12 +76,12 @@ export default function BodyAdvanced({ S, view }) {
   const lastBio = bio.at(-1)
   // What a sheet lacks is not the student's to fill in.
   const missing = view || a.sheet ? a.missing.filter(m => m === 'age-out-of-range') : a.missing
-  if (!missing.length && !hasFat && !a.ideal && !lastBio) return <div className="card">
+  if (!missing.length && !hasFat && !ideal && !lastBio) return <div className="card">
     <div className="muted small" style={switchButton ? { marginBottom: 10 } : undefined}>{t('No data yet')}</div>
     {switchButton}
   </div>
   // The invitation only when nothing is logged; logged skinfolds get the list of what is missing.
-  if (!view && missing.includes('needs-skinfolds') && !hasFat && !a.simple && !a.ideal && !lastBio) return <div className="card">
+  if (!view && missing.includes('needs-skinfolds') && !hasFat && !a.simple && !ideal && !lastBio) return <div className="card">
     <div className="muted small" style={{ marginBottom: 10 }}>{t('Log your skinfolds to estimate your body fat and body composition.')}</div>
     {switchButton}
   </div>
@@ -106,11 +109,11 @@ export default function BodyAdvanced({ S, view }) {
         {part(t('Muscle mass'), a.advanced.muscle)}
       </div>}
     </div>}
-    {a.ideal && <div className="card">
+    {ideal && <div className="card">
       <h2>{t('Ideal weight')}</h2>
-      <div style={{ fontSize: 22, fontWeight: 700 }}>{kg(a.ideal.minKg) + ' – ' + kg(a.ideal.maxKg)}</div>
-      {!view && last && <div className="muted small" style={{ marginTop: 4 }}>{Number(last.w) < shownBound(a.ideal.minKg) ? t('Your latest weight is below this range')
-        : Number(last.w) > shownBound(a.ideal.maxKg) ? t('Your latest weight is above this range') : t('Your latest weight is within this range')}</div>}
+      <div style={{ fontSize: 22, fontWeight: 700 }}>{kg(ideal.minKg) + ' – ' + kg(ideal.maxKg)}</div>
+      {!view && last && <div className="muted small" style={{ marginTop: 4 }}>{Number(last.w) < shownBound(ideal.minKg) ? t('Your latest weight is below this range')
+        : Number(last.w) > shownBound(ideal.maxKg) ? t('Your latest weight is above this range') : t('Your latest weight is within this range')}</div>}
     </div>}
     {(missing.length > 0 || switchButton) && <div className="card">
       {missing.map(m => <div key={m} className="muted small" style={{ marginBottom: 6 }}>{MISSING[m]()}</div>)}

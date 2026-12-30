@@ -85,7 +85,7 @@ function WeightTab({ S, view }) {
         {lastSheet && <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav(...assessmentLink(view, lastSheet))}>{t('Trainer assessment')}</Button>}
       </div> : <div className="muted">{view ? t('No data yet') : t('Log your weight')}</div>}
       {view ? S.targetW ? <span className="small muted">{t('Goal')} {fmtNum(S.targetW) + ' ' + S.unit}</span> : null
-        : <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>}
+        : <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--yellow)' } : undefined} onClick={() => goalSheet(bws)}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>}
     </div>
     {last && <>
       <Segmented className="seg-range" value={range} onChange={setRange} options={rangeOptions()} />
