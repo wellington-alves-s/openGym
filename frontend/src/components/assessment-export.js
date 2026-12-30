@@ -29,7 +29,7 @@ export async function exportAssessments() {
 }
 
 /** For the delete-account sheet: the export once there is a record, on the server or, when it cannot be asked, on
- *  the device; `assessmentsUnread` when neither could say; no `uid`, neither. */
+ *  the device. When neither could say, `assessmentsUnread` and the export too, which asks again; no `uid`, neither. */
 export function useAssessmentsExport(uid) {
   const [read, setRead] = useState(null)   // { uid, has }
   useEffect(() => {
@@ -42,5 +42,5 @@ export function useAssessmentsExport(uid) {
     )
   }, [uid])
   const mine = uid && read?.uid === uid ? read : null
-  return { exportAssessments: mine?.has ? exportAssessments : undefined, assessmentsUnread: !!mine && mine.has === undefined }
+  return { exportAssessments: mine && mine.has !== false ? exportAssessments : undefined, assessmentsUnread: !!mine && mine.has === undefined }
 }

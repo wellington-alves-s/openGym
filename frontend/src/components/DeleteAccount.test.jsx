@@ -356,7 +356,7 @@ describe('DeleteAccountRow', () => {
   it.each([
     ['a student with only assessments', 's1', kept, [], true, true],
     ['a student with none', 's1', [], [], false, false],
-    ['a list the network lost', 's1', new TypeError('Failed to fetch'), [], true, false],
+    ['a list the network lost', 's1', new TypeError('Failed to fetch'), [], true, true],
     ['a list the network lost, with a copy on the device', 's1', new TypeError('Failed to fetch'), kept, true, true],
     ['trainer mode off', 's1', status(404), [], false, false],
     ['trainer mode off, with a copy on the device', 's1', status(404), kept, true, true],
