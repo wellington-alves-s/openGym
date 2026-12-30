@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
+import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, goneChecks, goneText, isDraft, lastWeights, settled } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
 import { assessmentPrintHTML } from '../../lib/assessment-print.js'
 import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
@@ -74,9 +74,24 @@ function Assessment({ sid, aid }) {
   useEffect(() => () => {
     if (!isUnder.current && typed.current && assessmentDrafts.has(key) && outOfRange(typed.current).length) toast(t('The values out of range were not saved.'))
   }, [key])
+  const over = useRef(false)   // deleted here, or already said to be gone
+  // Every way of learning that the record is out of reach ends here. The draft goes with the editor, whose leaving
+  // would send it once more; the correction after its form, whose date field writes to it on the way out.
+  const gone = useCallback(mark => {
+    flushSync(() => { assessmentDrafts.drop(key); mark() })
+    corrections.delete(key)
+    if (!over.current) toast(goneText())
+    over.current = true
+  }, [key])
   // null while loading or when the list cannot be read, 'gone' when the student is not on it.
   const [student, setStudent] = useState(null)
-  useEffect(() => { listStudents().then(list => setStudent(list.find(s => s.id === sid) || 'gone'), () => {}) }, [sid])
+  useEffect(() => {
+    listStudents().then(list => {
+      const found = list.find(s => s.id === sid) || 'gone'
+      if (found.status === 'active') setStudent(found)
+      else gone(() => setStudent(found))
+    }, () => {})
+  }, [sid, gone])
   // This trainer's assessments of the student. null while loading, 'failed', or 'gone' when this one is not there.
   const [list, setList] = useState(null)
   // The editor is up for a draft, and for edits that did not go up last time, even with no connection.
@@ -88,13 +103,27 @@ function Assessment({ sid, aid }) {
       return shared && assessments.some(a => a.id === aid) ? assessments : 'gone'
     } catch (e) { return e?.status === 404 ? 'gone' : 'failed' }
   }, [sid, aid])
+  // → what was read
   const load = useCallback(async () => {
     const next = await read()
+    if (next === 'gone') { gone(() => setList(next)); return next }
     setList(prev => (next === 'failed' && Array.isArray(prev) ? prev : next))
     const rec = find(next)
     if (rec && isDraft(rec)) setEditing(true)
-  }, [read])
+    return next
+  }, [read, gone])
   useEffect(() => { load() }, [load])
+  // A 404 on a save: the record is read again before anything is dropped.
+  const checking = useRef(null)
+  const check = useCallback(() => (checking.current = load()), [load])
+  useEffect(() => {
+    goneChecks.set(key, check)
+    return () => { if (goneChecks.get(key) === check) goneChecks.delete(key) }
+  }, [key, check])
+  const saveFailed = async e => {
+    if (e?.status === 404) check()
+    if (await checking.current !== 'gone') toast(saveError(e))
+  }
 
   if (student === 'gone') return under ? null : <Navigate to="/students" replace />
   if ((student && student.status !== 'active') || list === 'gone') return under ? null : <Navigate to={base} replace />
@@ -103,13 +132,13 @@ function Assessment({ sid, aid }) {
   const reload = async () => {
     const next = await read()
     if (next === 'failed') { toast(t('Could not load')); return false }
+    if (next === 'gone') { gone(() => setList(next)); return false }
     const rec = find(next)
     flushSync(() => { setList(next); setEditing(!!rec && isDraft(rec)) })
     assessmentDrafts.drop(key)
     return true
   }
   const keep = record => setList(all => (Array.isArray(all) ? all.map(a => (a.id === aid ? record : a)) : [record]))
-  const gone = () => { toast(t('This assessment is no longer available.')); load() }
   // The editor goes first: dropped while it is up, the session would be opened again.
   const concluded = record => {
     flushSync(() => { keep(record); setEditing(false) })
@@ -117,8 +146,8 @@ function Assessment({ sid, aid }) {
     toast(t('Assessment concluded'))
   }
   // → false after saying it could not be deleted
-  const destroy = () => deleteStudentAssessment(sid, aid).then(() => true, e => {
-    if (e?.status === 404) return true
+  const destroy = () => deleteStudentAssessment(sid, aid).then(() => (over.current = true), e => {
+    if (e?.status === 404) return (over.current = true)
     toast(t('Could not delete. Try again.'))
     return false
   })
@@ -143,12 +172,12 @@ function Assessment({ sid, aid }) {
   </div>
   return <div className="narrow">
     {!editing && record && !isDraft(record)
-      ? <Concluded sid={sid} aid={aid} record={record} owner={student?.name} header={header} onSaved={keep} onGone={gone} reload={load}
+      ? <Concluded sid={sid} aid={aid} record={record} owner={student?.name} header={header} onSaved={keep} onFailed={saveFailed} load={load} reload={reload}
         destroy={destroy} />
       : <>
         {header()}
         {editing ? <Editor sid={sid} aid={aid} typed={typed} lastKg={lastWeights.get(sid) ?? prefillOf(null, Array.isArray(list) ? list : []).lastKg}
-          gone={gone} load={load} reload={reload} onConcluded={concluded} onDelete={remove} />
+          onFailed={saveFailed} load={load} reload={reload} onConcluded={concluded} onDelete={remove} />
           : list === 'failed' ? <div className="card" role="alert">
             <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the assessment. Check your connection and try again.')}</div>
             <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
@@ -158,7 +187,7 @@ function Assessment({ sid, aid }) {
   </div>
 }
 
-function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, destroy }) {
+function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, reload, destroy }) {
   const { leave, leaveSheet, leaveDeleted } = useLeave(sid)
   const unit = useStore(s => s.S.unit)
   const key = assessmentKey(sid, aid)
@@ -213,22 +242,23 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
       onSaved(await send(content, sent.from._rev, sent.lost))
       close()
     } catch (e) {
-      if (e?.status === 404) onGone()
-      else toast(saveError(e))
       if (e?.status === 409) {
+        // What was typed stays for the trainer to look at until Reload. Not over an entry dropped or changed meanwhile.
         if (e.data?.assessment) onSaved(e.data.assessment)
-        else await reload()
-        close()
+        if (corrections.get(key) === sent) put({ ...sent, conflict: true })
       }
+      await onFailed(e)
     }
     locked.current = false
     setSaving(false)
   }
-  // After a lost answer the server may hold what is being dropped here: the record is read again.
+  const takeTheirs = async () => { if (await reload()) put(null) }
+  // After a lost answer the server may hold what is being dropped here, and after a conflict another record: it is
+  // read again.
   const cancel = () => {
-    const { lost } = latest.current
+    const { lost, conflict } = latest.current
     put(null)
-    if (lost.length) reload()
+    if (lost.length || conflict) load()
   }
 
   const back = () => {
@@ -249,11 +279,12 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
   return <>
     {header(back, changed())}
     {copy ? <>
+      {copy.conflict && <DraftState draft={{ status: 'conflict', reload: takeTheirs }} changedText={changedText()} />}
       <fieldset ref={box} disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
         <AssessmentForm content={copy.content} onChange={change} unit={unit} />
       </fieldset>
       <AssessmentResults content={copy.content} unit={unit} />
-      <Button variant="primary" disabled={saving} onClick={save}>{t('Save')}</Button>
+      <Button variant="primary" disabled={saving || !!copy.conflict} onClick={save}>{t('Save')}</Button>
       <Button variant="ghost" disabled={saving} style={{ marginTop: 8 }} onClick={cancel}>{t('Cancel')}</Button>
     </> : <>
       <AssessmentView record={record} unit={unit} />
@@ -264,7 +295,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
   </>
 }
 
-function Editor({ sid, aid, typed, lastKg, gone, load, reload, onConcluded, onDelete }) {
+function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, onDelete }) {
   const key = assessmentKey(sid, aid)
   const unit = useStore(s => s.S.unit)
   const draft = assessmentDrafts.use(key)
@@ -275,6 +306,9 @@ function Editor({ sid, aid, typed, lastKg, gone, load, reload, onConcluded, onDe
   const moving = useRef(null)   // the new date on its way: a promise of whether it was taken
   const locked = useRef(false)
   const [concluding, setConcluding] = useState(false)
+
+  // Without the session the draft was dropped, and what there was to say has been said.
+  const failed = async e => { if (e?.status === 404 || assessmentDrafts.has(key)) await onFailed(e) }
 
   // Not with the other fields: a date the server refuses would hold back every save after it.
   const moveDate = date => {
@@ -289,9 +323,8 @@ function Editor({ sid, aid, typed, lastKg, gone, load, reload, onConcluded, onDe
       return { rev: _rev }
     })
     const task = moving.current = sent.then(() => true, () => false).finally(() => { if (moving.current === task) moving.current = null })
-    return sent.catch(e => {
-      if (e?.status === 404) gone()
-      else toast(saveError(e))
+    return sent.catch(async e => {
+      await failed(e)
       // A date the server refused: the field goes back to the one it has.
       if (e?.data?.code !== 'date-taken' && e?.data?.code !== 'bad-date') throw e
     })
@@ -313,8 +346,7 @@ function Editor({ sid, aid, typed, lastKg, gone, load, reload, onConcluded, onDe
         return { rev: record._rev, record }
       })
     } catch (e) {
-      if (e?.status === 404) gone()
-      else toast(saveError(e))
+      await failed(e)
       return null
     }
   }

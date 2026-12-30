@@ -268,6 +268,94 @@ describe('the connection', () => {
   })
 })
 
+describe('a draft gone while it was being filled in', () => {
+  const GONE = 'This assessment is no longer available.'
+  const vanish = () => {
+    api.saveAssessment.mockRejectedValue(refused(404))
+    api.concludeAssessment.mockRejectedValue(refused(404))
+    api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
+  }
+  const hide = async () => { act(() => { window.dispatchEvent(new Event('pagehide')) }); await wait(2000) }
+  const settledGone = async sent => {
+    expect(toast).toHaveBeenLastCalledWith(GONE)
+    expect(assessmentDrafts.has(KEY)).toBe(false)
+    await hide()
+    expect(saves()).toHaveLength(sent)
+  }
+
+  it('its own save finds out: says so, leaves, and sends nothing more', async () => {
+    await open()
+    vanish()
+    type(field('Waist'), '80')
+    await wait(800)
+    expect(host.textContent).toContain('the summary')
+    expect(toast.mock.calls).toEqual([[GONE]])
+    await settledGone(1)
+  })
+
+  it('found out after a save that failed offline', async () => {
+    api.saveAssessment.mockRejectedValueOnce(new Error('offline'))
+    await open()
+    type(field('Waist'), '80')
+    await wait(800)
+    vanish()
+    await press('Try again')
+    expect(host.textContent).toContain('the summary')
+    await settledGone(2)
+  })
+
+  it.each([['with something typed', true], ['with everything saved', false]])('Conclude %s does not say to try again', async (_, typed) => {
+    await open()
+    type(field('Waist'), '80')
+    if (!typed) await wait(800)
+    vanish()
+    await press('Conclude')
+    expect(host.textContent).toContain('the summary')
+    expect(toast.mock.calls).toEqual([[GONE]])
+    await settledGone(1)
+  })
+
+  it('a new date finds out too', async () => {
+    await open()
+    vanish()
+    type(field('Date'), '2026-12-10')
+    await leave(field('Date'))
+    expect(host.textContent).toContain('the summary')
+    expect(toast.mock.calls).toEqual([[GONE]])
+    await settledGone(1)
+  })
+
+  it.each(['Waist', 'Date'])('found out by the save on leaving the page, with %s typed', async what => {
+    await open()
+    vanish()
+    type(field(what), what === 'Date' ? '2026-12-10' : '80')
+    await act(async () => go('/students/b')); await tick()
+    await settledGone(1)
+  })
+
+  it('the link ended: dropped without sending it', async () => {
+    await open()
+    api.saveAssessment.mockRejectedValue(new Error('offline'))
+    type(field('Waist'), '80')
+    await act(async () => go('/students/b')); await tick()
+    const sent = saves().length
+    people.listStudents.mockResolvedValue([])
+    await act(async () => go('/students/b/assessments/a1')); await tick()
+    expect(host.textContent).toContain('the list')
+    await settledGone(sent)
+  })
+
+  it('a 404 with the list out of reach keeps the draft on screen', async () => {
+    await open()
+    vanish()
+    api.listStudentAssessments.mockRejectedValue(new Error('offline'))
+    type(field('Waist'), '80')
+    await wait(800)
+    expect(field('Waist').value).toBe('80')
+    expect(host.querySelector('[role="alert"]').textContent).toContain('Could not save. Try again.')
+  })
+})
+
 describe('the date', () => {
   it('goes up once the field is left, never halfway nor in the future', async () => {
     await open()
@@ -551,17 +639,59 @@ describe('a concluded one', () => {
     expect(saves()).toEqual([])
   })
 
-  it('a conflict says so and shows what the server has', async () => {
-    api.saveAssessment.mockRejectedValue(conflict(done({ values: { waist: 70 }, _rev: 5 })))
+  const theirs = () => done({ values: { waist: 70 }, _rev: 5 })
+  const inConflict = async () => {
+    api.saveAssessment.mockRejectedValue(conflict(theirs()))
     await open()
     await correct()
     type(field('Waist'), '90')
     await press('Save')
+  }
+
+  it('a conflict says so and keeps what was typed until Reload, which shows what the server has', async () => {
+    await inConflict()
     expect(toast).toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(host.querySelector('[role="alert"]').textContent).toContain('The assessment changed somewhere else')
+    expect(field('Waist').value).toBe('90')
+    type(field('Hips'), '95')
+    expect(button('Save').disabled).toBe(true)
+    api.listStudentAssessments.mockResolvedValue(listed(theirs()))
+    await press('Reload')
+    expect(saves()).toHaveLength(1)
+    expect(corrections.size).toBe(0)
     expect(reading()).toBe(true)
     expect(host.textContent).toContain('Waist70 cm')
-    await press('Correct')
+    await correct()
     expect(field('Waist').value).toBe('70')
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    api.saveAssessment.mockClear()
+    type(field('Waist'), '71')
+    await press('Save')
+    expect(saves().map(c => c[3])).toEqual([5])
+  })
+
+  it('a Reload that cannot read keeps the correction', async () => {
+    await inConflict()
+    api.listStudentAssessments.mockRejectedValue(new Error('offline'))
+    await press('Reload')
+    expect(toast).toHaveBeenLastCalledWith('Could not load')
+    expect(field('Waist').value).toBe('90')
+    expect(corrections.size).toBe(1)
+  })
+
+  it('a correction in conflict is still so on coming back to the page', async () => {
+    await inConflict()
+    await leaveAndReturn()
+    expect(field('Waist').value).toBe('90')
+    expect(host.querySelector('[role="alert"]').textContent).toContain('The assessment changed somewhere else')
+    expect(button('Save').disabled).toBe(true)
+  })
+
+  it('Cancel after a conflict shows what the server has', async () => {
+    await inConflict()
+    api.listStudentAssessments.mockResolvedValue(listed(theirs()))
+    await press('Cancel')
+    expect(host.textContent).toContain('Waist70 cm')
   })
 
   it.each([['the same', '90', [3, 3]], ['changed since', '95', [3, 3, 4]]])('a save whose answer was lost, sent again %s, is not a conflict', async (what, again, revs) => {
@@ -601,8 +731,46 @@ describe('a concluded one', () => {
     type(field('Waist'), '90')
     api.listStudentAssessments.mockResolvedValue(listed())
     await press('Save')
-    expect(toast).toHaveBeenCalledWith('This assessment is no longer available.')
+    expect(toast.mock.calls).toEqual([['This assessment is no longer available.']])
     expect(host.textContent).toContain('the summary')
+    expect(corrections.size).toBe(0)
+    expect(unloadAsks()).toBe(false)
+  })
+
+  it.each([['deleted', () => api.listStudentAssessments.mockResolvedValue(listed())],
+    ['with the share off', () => api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })],
+    ['with the link ended', () => people.listStudents.mockResolvedValue([])]])('come back to %s, the kept correction is dropped', async (what, change) => {
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    await goTo('/students/b')
+    change()
+    await goTo('/students/b/assessments/a1')
+    expect(toast.mock.calls).toEqual([['This assessment is no longer available.']])
+    expect(corrections.size).toBe(0)
+    expect(unloadAsks()).toBe(false)
+  })
+
+  it('gone after a conflict, a date still in its field does not bring the correction back', async () => {
+    await inConflict()
+    act(() => field('Date').focus())
+    type(field('Date'), '2026-12-10')
+    api.listStudentAssessments.mockResolvedValue(listed())
+    await press('Reload')
+    expect(toast).toHaveBeenLastCalledWith('This assessment is no longer available.')
+    expect(host.textContent).toContain('the summary')
+    expect(corrections.size).toBe(0)
+  })
+
+  it('a 404 with the list out of reach keeps what was typed', async () => {
+    api.saveAssessment.mockRejectedValue(refused(404))
+    await open()
+    await correct()
+    type(field('Waist'), '90')
+    api.listStudentAssessments.mockRejectedValue(new Error('offline'))
+    await press('Save')
+    expect(toast).toHaveBeenLastCalledWith('Could not save. Try again.')
+    expect(field('Waist').value).toBe('90')
   })
 
   it('the back arrow asks before dropping a change', async () => {
@@ -659,6 +827,8 @@ describe('a concluded one', () => {
     await press('Save')
     expect(saves().map(c => c[3])).toEqual([3])
     expect(toast).toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(field('Waist').value).toBe('90')
+    await press('Reload')
     expect(host.textContent).toContain('Waist70 cm')
   })
 
