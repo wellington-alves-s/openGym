@@ -148,11 +148,10 @@ export function measuredSections(content, unit, day) {
     profile.heightCm !== undefined && [fieldLabel('heightCm'), showValue('heightCm', profile.heightCm, unit)],
     ...rowsOf(['weightKg']),
   ].filter(Boolean)
-  return [{ title: t('Data'), tables: [data] }, ...assessmentGroups().map(g => ({ title: g.title, tables: [rowsOf(g.keys)] }))]
-    .filter(s => s.tables[0].length)
+  return [{ title: t('Data'), rows: data }, ...assessmentGroups().map(g => ({ title: g.title, rows: rowsOf(g.keys) }))].filter(s => s.rows.length)
 }
 
-/** resultsOf as text: [{ title, tables: [[[label, value], ...], ...] }], without what has nothing to show. */
+/** resultsOf as text: [{ title, rows: [[label, value], ...] }], without what has nothing to show. */
 export function resultSections(content, unit) {
   const r = resultsOf(content)
   const mass = (label, kg) => [label, showValue('weightKg', kg, unit)]
@@ -173,8 +172,12 @@ export function resultSections(content, unit) {
     mass(t('Fat mass'), r.advanced.fat), mass(t('Bone mass'), r.advanced.bone),
     mass(t('Residual mass'), r.advanced.residual), mass(t('Muscle mass'), r.advanced.muscle),
   ] : []
-  return [{ title: t('Results'), tables: [results] }, { title: t('Body composition'), tables: [simple, advanced] }]
-    .map(s => ({ ...s, tables: s.tables.filter(rows => rows.length) })).filter(s => s.tables.length)
+  // Each says it is calculated: the bioimpedance has a muscle mass too, as the device gave it.
+  return [
+    { title: t('Results'), rows: results },
+    { title: t('Simple composition, calculated from skinfolds'), rows: simple },
+    { title: t('Advanced composition, calculated from skinfolds and bones'), rows: advanced },
+  ].filter(s => s.rows.length)
 }
 
 /** What a new assessment starts from: the student's profile, else the newest concluded one. `lastKg` is a hint, never sent. */

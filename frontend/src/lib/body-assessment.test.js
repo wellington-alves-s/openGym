@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { assessmentOf, assessmentSeries, latestAssessment, sheetSource } from './body-assessment.js'
+import { mergeAssessments } from './assessment-merge.js'
 
 const D = '2026-11-01'
 const FOLDS = { skChest: 20, skMidaxillary: 15, skTriceps: 10, skSubscapular: 15, skAbdominal: 20, skSuprailiac: 10, skThigh: 10 }
@@ -151,6 +152,14 @@ describe('latestAssessment', () => {
     const a = latestAssessment(S, '2026-11-11')
     expect(a.d).toBe('2026-10-20')
     expect(a.missing).toContain('needs-skinfolds')
+  })
+
+  it('a sheet without a skinfold does not hide an older partial entry of the student', () => {
+    const S = base({ measurements: [{ d: '2026-10-20', skChest: 20 }] })
+    const rec = values => ({ id: 'a', date: '2026-11-05', profile: { sex: 'm' }, values, note: '', concludedAt: 1 })
+    expect(latestAssessment(mergeAssessments(S, [rec({ bnWrist: 5.6 })]), '2026-11-11').d).toBe('2026-10-20')
+    const folded = latestAssessment(mergeAssessments(S, [rec({ skThigh: 12 })]), '2026-11-11')
+    expect(folded).toMatchObject({ d: '2026-11-05', sheet: 'a' })
   })
 
   it('without any measurement assesses today', () => {

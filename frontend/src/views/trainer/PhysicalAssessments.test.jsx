@@ -9,7 +9,7 @@ import { fmtDate } from '../../lib/format.js'
 import { setNav } from '../../lib/nav.js'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { lastWeights } from '../../lib/assessment-draft.js'
+import { corrections, lastWeights } from '../../lib/assessment-draft.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -46,8 +46,9 @@ beforeEach(() => {
   api.listStudentAssessments.mockResolvedValue(listed())
   api.createAssessment.mockResolvedValue({ assessment: recOf('n', '2026-12-29') })
   nav = vi.fn(); setNav(nav)
-  useUI.setState({ sheets: [] })
+  useUI.setState({ sheets: [], toast: vi.fn() })
   lastWeights.clear()
+  corrections.clear()
   useStore.setState({ user: { id: 't1' } })
   host = document.createElement('div'); document.body.appendChild(host)
   root = createRoot(host)
@@ -59,6 +60,7 @@ describe('the physical assessments of a student', () => {
     api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
     await mount(bia)
     expect(host.textContent).toContain('The student has not authorised physical assessments yet.')
+    expect(host.textContent).toContain('The student turns it on in My trainer.')
     expect(host.querySelector('button')).toBeNull()
   })
 
@@ -116,14 +118,25 @@ describe('the physical assessments of a student', () => {
     expect(sheet().querySelector('[role="alert"]').textContent).toBe('You can keep up to 100 assessments of one student.')
   })
 
-  it('no longer allowed on creating: closes and reads again', async () => {
+  it('no longer allowed on creating: closes, says so and reads again', async () => {
     api.createAssessment.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }))
     await mount()
     await press('New physical assessment')
     api.listStudentAssessments.mockResolvedValue({ shared: false, assessments: [] })
     await submit()
     expect(sheet()).toBeNull()
+    expect(useUI.getState().toast).toHaveBeenCalledWith('The physical assessments of this student are no longer available.')
     expect(host.textContent).toContain('has not authorised')
+  })
+
+  it('a kept correction of an assessment no longer there goes, and only that one', async () => {
+    for (const key of ['b/a', 'b/gone', 'c/other']) corrections.set(key, { from: {}, content: {}, lost: [] })
+    api.listStudentAssessments.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(listed(recOf('a', '2026-10-01', { concludedAt: 5 })))
+    await mount()
+    expect(corrections.size).toBe(3)
+    await press('Try again')
+    expect([...corrections.keys()]).toEqual(['b/a', 'c/other'])
+    expect(useUI.getState().toast).toHaveBeenCalledWith('This assessment is no longer available.')
   })
 
   it('a sheet put away before the answer opens nothing; the list has the draft', async () => {

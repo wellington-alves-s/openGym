@@ -15,7 +15,7 @@ describe('assessmentPrintHTML', () => {
   it('has the data, the values and the results', () => {
     for (const x of ['Physical assessment', 'Ana &lt;A&gt;', paperDate('2026-12-20'), 'Male', paperDate('1990-01-01'), '175 cm', '80 kg',
       'Chest skinfold', '20 mm', 'Waist', '90.04 cm', 'Body fat (bioimpedance)', '18.5%', '42 ml/kg/min',
-      'Sum of skinfolds (7)', '100 mm', 'Jackson and Pollock 7 skinfolds', 'Jackson and Pollock 3 skinfolds', 'Fat mass', 'Muscle mass',
+      'Sum of skinfolds (7)', '100 mm', 'Jackson and Pollock 7 skinfolds', 'Jackson and Pollock 3 skinfolds', 'Simple composition, calculated from skinfolds', 'Advanced composition, calculated from skinfolds and bones', 'Fat mass', 'Muscle mass',
       'Ideal weight', '56.7 – 76.3 kg', 'BMI', '26.1', 'Estimated maximum heart rate', '184 bpm', '110 – 138 bpm', '166 bpm']) {
       expect(html, x).toContain(x)
     }
@@ -42,6 +42,6 @@ describe('assessmentPrintHTML', () => {
   it('leaves out what has nothing to show', () => {
     const out = assessmentPrintHTML({ id: 'a2', date: '2026-12-20', profile: {}, values: { waist: 80 }, note: '' })
     expect(out).toContain('Waist')
-    for (const x of ['Skinfolds', 'Results', 'Body composition', 'Note', '>Data<']) expect(out, x).not.toContain(x)
+    for (const x of ['Skinfolds', 'Results', 'composition', 'Note', '>Data<']) expect(out, x).not.toContain(x)
   })
 })

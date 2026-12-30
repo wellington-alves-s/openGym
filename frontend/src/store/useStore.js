@@ -1016,9 +1016,10 @@ export const useStore = create((set, get) => {
   // it sees the new copy, or it joins its own copy of the account into it (QA 2026-10-06).
   const clearLocalSession = ({ uid = get().user?.id, dropDiary = forgetDiary } = {}) => {
     const hadMedia = referencedHashes(get().S).size > 0
-    clearRxCache(get().user?.id)   // the trainer's program cached for this account: nobody else's to read
-    clearDietCache(get().user?.id)
-    clearAssessmentCache(uid)   // the account's own `uid`: a deletion may have lost the user by now
+    // The account's own `uid`: a sign-out or a deletion may have lost the user by now.
+    clearRxCache(uid)   // the trainer's program cached for this account: nobody else's to read
+    clearDietCache(uid)
+    clearAssessmentCache(uid)
     get().setUser(null)
     localStorage.removeItem('gym_guest')
     forgetSync()
@@ -1898,6 +1899,7 @@ export const useStore = create((set, get) => {
        Otherwise { owed: false } or { owed: true, count, stashed: true }, signed out. A workout
        running here is kept aside either way (stashActive), and the rest and hold timers stop. */
     async signOut({ force = false } = {}) {
+      const uid = get().user?.id
       await settle()
       const left = await leaving()
       if (left.owed && !force) return owedResult(left)
@@ -1907,7 +1909,7 @@ export const useStore = create((set, get) => {
       // The device is signed out either way. A request that did not get through leaves the cookie
       // behind, still valid, so the logout is owed until the server answers it (see boot).
       try { await api('/api/logout', { method: 'POST', body: '{}' }) } catch (e) { if (!MOBILE) logoutOwed(true) }
-      await clearLocalSession()
+      await clearLocalSession({ uid })
       return left.owed ? owedResult(left, { stashed: true }) : { owed: false }
     },
 
@@ -1957,6 +1959,7 @@ export const useStore = create((set, get) => {
     // valid, and wiping this device's copy of the data would sign the user out of the one place
     // the bump didn't reach. Caller reports the error.
     async signOutAll({ force = false } = {}) {
+      const uid = get().user?.id
       await settle()
       const left = await leaving()
       if (left.owed && !force) return owedResult(left)
@@ -1964,7 +1967,7 @@ export const useStore = create((set, get) => {
       await api('/api/logout/all', { method: 'POST', body: '{}' })
       if (stateOwed(left) && !(await stashOwed())) return owedResult(left, { stashed: false })
       if (!stateOwed(left) && !(await stashActive())) return { owed: true, count: 0, stashed: false }
-      await clearLocalSession()
+      await clearLocalSession({ uid })
       return left.owed ? owedResult(left, { stashed: true }) : { owed: false }
     },
 

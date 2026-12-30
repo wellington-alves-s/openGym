@@ -63,9 +63,9 @@ describe('the /forms screen', () => {
   it('says there are none, and offers to try again when the list cannot be read', async () => {
     myForms.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([])
     await open()
-    expect(host.textContent).toContain('Could not load')
+    expect(host.textContent).toContain('Could not load the questionnaires')
     await click([...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Try again'))
-    expect(host.textContent).toContain('No questionnaires yet')
+    expect(host.textContent).toContain('No questionnaires or physical assessments yet')
   })
 
   it('goes back to Settings, or to where it came from', async () => {
@@ -126,7 +126,7 @@ describe('the /forms screen', () => {
 
   it.each([
     ['still loading', () => new Promise(() => {}), 'Loading…'],
-    ['failed', () => Promise.reject(new TypeError('Failed to fetch')), 'Could not load'],
+    ['failed', () => Promise.reject(new TypeError('Failed to fetch')), 'Could not load the questionnaires'],
   ])('shows the device copy of the assessments with the questionnaires %s', async (_, answer, said) => {
     writeAssessmentCache('s1', [assessment('x', '2026-02-01')])
     myForms.mockImplementation(answer)
@@ -137,11 +137,23 @@ describe('the /forms screen', () => {
     expect(exportButton()).toBeUndefined()
   })
 
+  it('does not say there are none while the assessments are being read', async () => {
+    let answer
+    myForms.mockResolvedValue([])
+    myAssessments.mockReturnValue(new Promise(r => { answer = r }))
+    await open()
+    expect(host.textContent).toContain('Loading…')
+    expect(host.textContent).not.toContain('No questionnaires')
+    await act(async () => answer([]))
+    expect(host.textContent).toContain('No questionnaires or physical assessments yet')
+    expect(host.textContent).not.toContain('Loading…')
+  })
+
   it('is not empty with only physical assessments', async () => {
     myForms.mockResolvedValue([])
     myAssessments.mockResolvedValue([assessment('x', '2026-02-01')])
     await open()
-    expect(host.textContent).not.toContain('No questionnaires yet')
+    expect(host.textContent).not.toContain('No questionnaires or physical assessments yet')
     expect(rows()).toHaveLength(1)
     expect(exportButton()).toBeUndefined()
   })

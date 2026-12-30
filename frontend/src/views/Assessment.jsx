@@ -31,16 +31,17 @@ export default function Assessment() {
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   // Set while a delete is on its way, and kept once it went: the record leaves the copy before the screen does.
   const deleting = useRef(false)
+  const [busy, setBusy] = useState(false)
 
   const remove = () => confirmSheet({
-    title: t('Delete the assessment?'), message: t('The assessment is deleted for good, also from what your trainer sees.'),
+    title: t('Delete the assessment?'), message: user?.trainer ? t('The assessment is deleted for good, also from what your trainer sees.') : t('The assessment is deleted for good.'),
     confirmText: t('Delete'), danger: true,
     // The sheet can outlive this screen and be confirmed twice.
     onConfirm: async () => {
       if (deleting.current || !alive.current || useStore.getState().user?.id !== uid) return
-      deleting.current = true
+      deleting.current = true; setBusy(true)
       try { await deleteMyAssessment(aid) } catch {
-        deleting.current = false
+        deleting.current = false; setBusy(false)
         useUI.getState().toast(t('Could not delete. Try again.'))
         return
       }
@@ -62,7 +63,7 @@ export default function Assessment() {
     {record ? <>
       <AssessmentView record={record} unit={unit} />
       <Button icon="download" onClick={() => printDocument(assessmentPrintHTML(record, { owner: user.name, unit }), t('Physical assessment'))}>{t('Create PDF')}</Button>
-      <Button variant="danger" style={{ marginTop: 8 }} onClick={remove}>{t('Delete')}</Button>
+      <Button variant="danger" disabled={busy} style={{ marginTop: 8 }} onClick={remove}>{t('Delete')}</Button>
     </> : !asked && <div className="dim small" role="status">{t('Loading…')}</div>}
   </div>
 }

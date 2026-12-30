@@ -123,6 +123,28 @@ describe('the student reads an assessment', () => {
     expect(deleteMyAssessment).toHaveBeenCalledTimes(1)
   })
 
+  it('Delete is off while the request is out, and on again when it fails', async () => {
+    let fail
+    deleteMyAssessment.mockReturnValue(new Promise((_, r) => { fail = r }))
+    writeAssessmentCache('s1', [record('a')])
+    await open()
+    await click(button('Delete'))
+    act(() => { confirmSheet.mock.calls.at(-1)[0].onConfirm() })
+    expect(button('Delete').disabled).toBe(true)
+    await act(async () => fail(new TypeError('Failed to fetch')))
+    expect(button('Delete').disabled).toBe(false)
+  })
+
+  it('names the trainer in the question only when there is one', async () => {
+    writeAssessmentCache('s1', [record('a')])
+    await open()
+    await click(button('Delete'))
+    expect(confirmSheet.mock.calls.at(-1)[0].message).toBe('The assessment is deleted for good.')
+    await act(async () => useStore.setState({ user: { id: 's1', name: 'Ana', role: 'student', trainer: { id: 't1', name: 'Tina' } } }))
+    await click(button('Delete'))
+    expect(confirmSheet.mock.calls.at(-1)[0].message).toBe('The assessment is deleted for good, also from what your trainer sees.')
+  })
+
   it('leaving while it deletes still drops the copy, and moves nowhere else', async () => {
     let done
     deleteMyAssessment.mockReturnValue(new Promise(r => { done = r }))

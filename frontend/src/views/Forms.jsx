@@ -22,7 +22,9 @@ function List() {
   const nav = useNavigate()
   const uid = useStore(s => s.user?.id)
   const assessments = useSyncExternalStore(subscribeAssessments, () => readAssessmentCache(uid))
-  useEffect(() => { refreshAssessments(uid) }, [uid])
+  // Whether the server has been asked for them: until then the device copy says nothing of there being none.
+  const [refreshed, setRefreshed] = useState(false)
+  useEffect(() => { refreshAssessments(uid).then(() => setRefreshed(true)) }, [uid])
   // null while loading, 'failed', else the server's list.
   const [forms, setForms] = useState(null)
   const load = useCallback(() => {
@@ -39,12 +41,12 @@ function List() {
   ].sort((a, b) => b.day.localeCompare(a.day))
 
   return <>
-    {forms === null ? <div className="dim small" role="status">{t('Loading…')}</div>
+    {forms === null || (forms !== 'failed' && !rows.length && !refreshed) ? <div className="dim small" role="status">{t('Loading…')}</div>
       : forms === 'failed' ? <div className="card" role="alert">
-        <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load')}</div>
+        <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the questionnaires')}</div>
         <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
       </div>
-      : !rows.length && <div className="card muted">{t('No questionnaires yet')}</div>}
+      : !rows.length && <div className="card muted">{t('No questionnaires or physical assessments yet')}</div>}
     {rows.length > 0 && <Section>
       {rows.map(r => <Row key={r.to} icon="clipboard" title={r.title} subtitle={r.subtitle} accessory="chevron"
         onClick={() => nav(r.to, { state: { from: '/forms' } })} />)}

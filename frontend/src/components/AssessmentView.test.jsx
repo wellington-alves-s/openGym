@@ -35,6 +35,16 @@ describe('a physical assessment as read', () => {
     expect(host.textContent).not.toContain('Last changed')
   })
 
+  it('names the two calculated compositions, apart from the bioimpedance', () => {
+    show({ ...record, note: '', profile: { sex: 'm', birthDate: '1990-01-01', heightCm: 175 },
+      values: { weightKg: 80, skChest: 20, skAbdominal: 20, skThigh: 10, bnWrist: 5.6, bnFemur: 9.5, bioMuscle: 36.5 } })
+    const cards = Object.fromEntries([...host.querySelectorAll('.card')].filter(c => c.querySelector('h2')).map(c => [c.querySelector('h2').textContent, c.textContent]))
+    expect(cards['Simple composition, calculated from skinfolds']).toMatch(/Fat mass.*Lean mass/)
+    expect(cards['Advanced composition, calculated from skinfolds and bones']).toMatch(/Fat mass.*Bone mass.*Residual mass.*Muscle mass/)
+    expect(cards.Bioimpedance).toContain('Muscle mass36.5 kg')
+    expect(titles()).not.toContain('Body composition')
+  })
+
   it('is in the reader\'s unit', () => {
     show(record, 'lb')
     expect(host.textContent).toContain('Weight154.32 lb')

@@ -2569,7 +2569,7 @@ export const PT_BR_OVERRIDES = {
   'Sum of skinfolds ({0})': 'Soma das dobras ({0})',
   'Ideal heart rate range': 'Faixa ideal de frequência cardíaca',
   'Deleted a physical assessment': 'Excluiu uma avaliação física',
-  'The student has not authorised physical assessments yet. It is turned on in My trainer.': 'O aluno ainda não autorizou avaliações físicas. Dá para ligar em Meu personal.',
+  'The student has not authorised physical assessments yet. The student turns it on in My trainer.': 'O aluno ainda não autorizou avaliações físicas. É o aluno que ativa isso em Meu personal trainer.',
   'You can keep up to {0} assessments of one student.': 'Você pode guardar até {0} avaliações de um aluno.',
   'Between {0} and {1}. Not saved.': 'Entre {0} e {1}. Não foi salvo.',
   'Correct the marked fields first.': 'Corrija primeiro os campos marcados.',
@@ -2585,6 +2585,8 @@ export const PT_BR_OVERRIDES = {
   'Could not export your assessments. Check your connection and try again.': 'Não foi possível exportar suas avaliações. Verifique sua conexão e tente de novo.',
   'Your physical assessments are deleted too. The backup does not include them.': 'Suas avaliações físicas também são apagadas. O backup não as inclui.',
   'The assessment is deleted for good, also from what your trainer sees.': 'A avaliação é excluída de vez, também do que o seu personal vê.',
+  'The assessment is deleted for good.': 'A avaliação é excluída de vez.',
+  'The physical assessments of this student are no longer available.': 'As avaliações físicas deste aluno não estão mais disponíveis.',
   'Trainer assessment': 'Avaliação do personal',
 }
 

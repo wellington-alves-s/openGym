@@ -37,6 +37,8 @@ export const sheetSource = ({ date, profile = {}, values = {} }) => ({
   measurements: [{ ...values, d: date }],
 })
 
+const hasSkinfold = rec => Object.entries(rec.values).some(([k, v]) => k.startsWith('sk') && v != null)
+
 /**
  * { d, age, sex, weightKg, fat: { jp7, jp3 }, simple, advanced, ideal, missing } for date `d`. On data joined with
  * the trainer's assessments (lib/assessment-merge.js), a date whose sheet has a skinfold comes from the sheet alone,
@@ -44,7 +46,7 @@ export const sheetSource = ({ date, profile = {}, values = {} }) => ({
  */
 export function assessmentOf(S, d) {
   const rec = S?.sheets?.[d]
-  if (rec && Object.entries(rec.values).some(([k, v]) => k.startsWith('sk') && v != null)) {
+  if (rec && hasSkinfold(rec)) {
     return { ...assessmentOf(sheetSource(rec), d), sheet: rec.id }
   }
   if (S?.own) return assessmentOf(S.own, d)
@@ -82,12 +84,17 @@ export function assessmentSeries(S) {
     .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
 }
 
-/** The assessment of the newest date with a body fat; else the newest with any skinfold or diameter; else of `today`. */
+/**
+ * The assessment of the newest date with a body fat; else the newest with any skinfold or diameter of the student's
+ * own, or a sheet with a skinfold; else of `today`.
+ */
 export function latestAssessment(S, today) {
   const series = assessmentSeries(S)
   if (series.length) return assessmentOf(S, series[series.length - 1].d)
-  const withReading = entries(S)
-    .filter(e => ADVANCED_MEASUREMENT_KEYS.some(k => measurementValue(e, k) !== null))
-    .map(e => e.d).sort()
+  // assessmentOf reads any other sheet's date from the own data, which may have nothing there.
+  const withReading = [
+    ...entries(S?.own ?? S).filter(e => ADVANCED_MEASUREMENT_KEYS.some(k => measurementValue(e, k) !== null)).map(e => e.d),
+    ...Object.values(S?.sheets ?? {}).filter(hasSkinfold).map(r => r.date),
+  ].sort()
   return assessmentOf(S, withReading.length ? withReading[withReading.length - 1] : today)
 }

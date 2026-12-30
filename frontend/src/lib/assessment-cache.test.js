@@ -54,6 +54,13 @@ describe('assessment cache', () => {
     expect(readAssessmentCache('u1').map(r => r.id)).toEqual(['a2'])
   })
 
+  it('taking out a record that is not there writes no copy', () => {
+    const before = assessmentStamp('u1')
+    removeFromAssessmentCache('u1', 'a1')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(assessmentStamp('u1')).not.toBe(before)
+  })
+
   it('changes the stamp on every removal and clear, even of nothing', () => {
     const seen = [assessmentStamp('u1')]
     removeFromAssessmentCache('u1', 'not-there')

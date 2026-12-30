@@ -6,7 +6,7 @@ import { useUI } from '../../store/useUI.js'
 import { t } from '../../lib/i18n.js'
 import { ASSESSMENT_LIMITS, prefillOf, validContent } from '../../lib/assessments.js'
 import { createAssessment, listStudentAssessments } from '../../lib/assessments-api.js'
-import { isDraft, lastWeights } from '../../lib/assessment-draft.js'
+import { assessmentKey, corrections, goneText, isDraft, lastWeights } from '../../lib/assessment-draft.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { closeThenNav } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
@@ -34,7 +34,7 @@ function NewAssessmentSheet({ sid, start, onGone, close }) {
       if (open.current) { lastWeights.set(sid, start.lastKg); closeThenNav(close, pathOf(sid, assessment.id)) }
       else onGone()   // put away meanwhile: the list shows it
     } catch (e) {
-      if (e?.status === 404) { close(); onGone(); return }
+      if (e?.status === 404) { close(); useUI.getState().toast(t('The physical assessments of this student are no longer available.')); onGone(); return }
       setErr(e?.data?.code === 'too-many-assessments' ? t('You can keep up to {0} assessments of one student.', ASSESSMENT_LIMITS.records)
         : e?.data?.code === 'bad-date' ? t('Choose a valid date') : t('Could not save. Try again.'))
     }
@@ -57,7 +57,13 @@ export default function PhysicalAssessments({ sid, view }) {
   // null while loading, 'failed', else { shared, assessments }.
   const [data, setData] = useState(null)
   const load = useCallback(() => {
-    listStudentAssessments(sid).then(setData, () => setData(prev => (prev?.assessments ? prev : 'failed')))
+    listStudentAssessments(sid).then(next => {
+      // A kept correction whose record is gone has no page left to be saved or dropped on.
+      const lost = [...corrections.keys()].filter(key => key.startsWith(sid + '/') && !next.assessments.some(a => assessmentKey(sid, a.id) === key))
+      lost.forEach(key => corrections.delete(key))
+      if (lost.length) useUI.getState().toast(goneText())
+      setData(next)
+    }, () => setData(prev => (prev?.assessments ? prev : 'failed')))
   }, [sid])
   useEffect(load, [load])
 
@@ -71,7 +77,7 @@ export default function PhysicalAssessments({ sid, view }) {
       <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('Could not load')}</div>
       <Button size="sm" icon="reset" onClick={load}>{t('Try again')}</Button>
     </div>
-      : !data.shared ? <div className="small muted" style={{ marginTop: 4 }}>{t('The student has not authorised physical assessments yet. It is turned on in My trainer.')}</div>
+      : !data.shared ? <div className="small muted" style={{ marginTop: 4 }}>{t('The student has not authorised physical assessments yet. The student turns it on in My trainer.')}</div>
       : <>
         {!!data.assessments.length && <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
           {[...data.assessments].sort((a, b) => (a.date < b.date ? 1 : -1)).map(a => <li key={a.id}>

@@ -51,7 +51,8 @@ const count = () => {
 
 export function removeFromAssessmentCache(uid, id) {
   if (!uid) return
-  writeAssessmentCache(uid, readAssessmentCache(uid).filter(r => r.id !== id))
+  const list = readAssessmentCache(uid)
+  if (list.some(r => r.id === id)) writeAssessmentCache(uid, list.filter(r => r.id !== id))
   count()
 }
 
