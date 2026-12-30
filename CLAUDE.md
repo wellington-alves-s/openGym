@@ -298,6 +298,32 @@ exports (`components/forms-export.js`): a phone keeps it in `Cache/shared-files/
 an account switch or the account's deletion from that phone. The trainer's Home gets the questionnaires sent in the last
 7 days from `/api/trainer/engagement`.
 
+Physical assessments (what a trainer measures on a student) are `api/assessments.js` (limits, ranges, content checks and
+state changes; pure, draft or concluded is read from `concludedAt`), `assessments-store.js` and `assessment-routes.js`.
+One file per record, `DATA_DIR/assessments/<studentId>/<id>.json`, stamped with `trainerId`, never under the trainer,
+and only a missing file reads as empty. Values are kept in kg, cm, mm and three decimals; one record per date (a new one
+for a used date answers the existing one), 100 per student for one trainer, and a stale `_rev` gets 409. They need the
+student's `assessments` share and consent text 5 (`sharesOf`; a consent PUT without the key, from an older app, keeps the
+stored answer). The trainer reaches only their own records of an actively linked student who consented; anything else
+is 404, except the list of a linked student without consent, which answers `{ shared: false }`. The student reads the
+concluded ones and deletes them with or without a link, and never sees a draft. Ending a link removes that trainer's
+drafts (`unlinkStudent`); deleting the account removes the folder, `TRAINER_MODE` on or not. Values and notes are health
+data: none goes to the log, the audit (events carry no `msg`; a draft's own saves are not audited) or the push notice
+sent on concluding.
+
+On the app, `lib/assessments.js` has the fields, units, results and CSV, and `lib/assessment-print.js` the PDF. The
+trainer's list is in the Assessments card of the student's page and the record is `views/trainer/StudentAssessment.jsx`
+(`/students/:sid/assessments/:aid`): a draft saves itself (`lib/assessment-draft.js`), a correction of a concluded one
+goes only on Save, and all of it stays in memory. The student opens them from `/forms` (`views/Assessment.jsx`,
+`/assessments/:aid`) and from Body, out of a copy per account in `localStorage` (`lib/assessment-cache.js`, refreshed by
+`lib/assessment-sync.js`), cleared on sign-out, account switch and account deletion but not on leaving the trainer;
+never in `useStore`, IndexedDB or a backup. Body joins the concluded ones in on read only (`lib/assessment-merge.js`,
+`lib/use-body-state.js`): nothing merged is written, saved or synced, and whatever writes takes the store's own state.
+On a shared date the trainer's value shows over the student's (of two records on one date the last concluded counts,
+whole). Origin is per field (`sheetIdOf`): a row is marked, and loses its delete, only where the record has that value.
+A date whose record has a skinfold is worked out from the record alone (`assessmentOf`). On the trainer's view of a
+student, Body joins them only while measurements are shared too.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;
@@ -317,7 +343,10 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `components/ShareChoices.jsx` and `api/student-projection.js` (and what `views/MyTrainer.jsx` says still waits for
 each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
 the measurement keys of `lib/measurements.js` in `api/student-projection.js`, `FORM_LIMITS`, the question types and the
-model checks of `api/forms.js` in `lib/forms.js` (`forms.test.js` compares them), the food
+model checks of `api/forms.js` in `lib/forms.js` (`forms.test.js` compares them), the limits,
+ranges, circumference keys and key order of `api/assessments.js` and its content checks (`contentOf`, `validContent` in
+`lib/assessments.js`; `assessments.test.js` compares them, but nothing compares the circumference keys with
+`lib/measurements.js`), the food
 diary's merge rule (`applyToMonth` and `applyToFoods` in `api/diary.js`, `mergeMonth` and `mergeFoods` in
 `lib/diary-queue.js`; nothing compares them), and the food
 diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares

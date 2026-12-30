@@ -500,7 +500,9 @@ TRAINER_MODE=1             # personal trainers and their students
   [Password sign-in](#password-sign-in-optional)); without it, passkeys are the only way in.
 - **Ending a link.** Either side can unlink at any time. The student keeps their account and data,
   and the trainer loses access to them. Deleting or disabling a trainer unlinks all their students,
-  and enabling the account again does not bring the links back. Deleting a trainer account also
+  and enabling the account again does not bring the links back. The trainer's unfinished physical
+  assessments of the student are deleted; the concluded ones stay with the student, and a new
+  trainer sees none of them. Deleting a trainer account also
   deletes the trainer's folder of student records, invoices and billing history included, and their
   cash book. Unlinking
   ends the student's billing plan; the invoices already issued stay with the trainer, and their
@@ -527,7 +529,10 @@ TRAINER_MODE=1             # personal trainers and their students
   to the goal only from version 4. A student who joined before confirms it under
   **Settings → My trainer**; while they are on version 3 the trainer is told that water and goal
   changes are not shared, and the goal the trainer prescribed shows as usual. Turning the switch
-  off closes all of it at once. The
+  off closes all of it at once. A fourth switch, **Physical assessment**, lets the trainer record
+  physical assessments of the student (below). It is off until the student turns it
+  on and counts only with version 5 of the consent text; it does not depend on the measurements
+  switch. The
   student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
   workouts, routines and weight, linked or not. It shows no amounts, invoice list or Pix keys, but
   its [activity log](#the-activity-log) records billing settings changes, invoice changes and payment
@@ -563,6 +568,21 @@ TRAINER_MODE=1             # personal trainers and their students
   withdrawn, read by the trainer or deleted, and that a template was made, changed or deleted, with
   who did it and for whom, never a name of a questionnaire, a question or an answer. Whoever can
   open `./data` or a backup of it can read everything.
+- **Physical assessments.** A trainer records what they measure on a linked student: weight, height,
+  sex, birth date, skinfolds, circumferences, bone diameters, bioimpedance, heart rate, VO2 max and
+  a note. All of it is health data, one file per assessment in `assessments/<student id>/`,
+  unencrypted and never in the trainer's folder. It needs the student's **Physical assessment**
+  switch under **My trainer**. The student reads the concluded ones only, sees their numbers on the
+  Body screen, and can make a PDF, export them all as CSV under **Settings → Assessments** (the JSON
+  backup does not include them) and delete any of them at any time, which removes it for both. The
+  student's device keeps a copy of the concluded ones so they open without a network; it is never
+  uploaded back, and signing out or switching accounts clears it. The trainer sees only the
+  assessments they made, while linked and while the switch is on, and can correct and delete them.
+  Turning the switch off closes that at once and keeps the files. Deleting the student's account
+  deletes the folder, with trainer mode on or off. The admin dashboard shows none of it. The activity
+  log records that an assessment was started, concluded, corrected, read by the trainer or deleted,
+  by whom and for whom, never a value or a note. The notification the student gets when one is
+  concluded carries no value either. Whoever can open `./data` or a backup of it can read everything.
 - **Prescribing training.** A trainer opens a student and edits that student's plan with the usual
   routine editor. The edits are a draft that only the trainer sees. **Publish** turns the draft into a
   numbered version (with an optional note), and the trainer can look at older versions and restore one
@@ -604,8 +624,9 @@ TRAINER_MODE=1             # personal trainers and their students
   `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json`,
   `trainers/<id>/billing/` (the invoices), `trainers/<id>/cashbook.json` (the cash book),
   `trainers/<id>/form-models.json` (the questionnaire templates), `forms/<student id>/` (the
-  questionnaires and their answers) and `diary/<student id>/` (the students' food diaries), the last
-  two kept apart from any trainer, with the rest of `./data`.
+  questionnaires and their answers), `assessments/<student id>/` (the physical assessments) and
+  `diary/<student id>/` (the students' food diaries), the last three kept apart from any trainer, with
+  the rest of `./data`.
 - **Updating and switching off.** Update the api before the web image. Turning `TRAINER_MODE` off,
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
@@ -924,6 +945,9 @@ data and unencrypted too; a device keeps only the latest months of one. `data/fo
 students' questionnaire answers, health data as well, unencrypted, and the app keeps no copy on any device,
 except a CSV the student exports: a phone keeps it in the app's cache until the next diary or assessments
 export or file download there, a sign-out, an account switch or the account's deletion from that phone.
+`data/assessments/` holds the physical assessments, health data too and unencrypted; a student's device
+keeps a copy of their concluded ones, which is never uploaded back, and a CSV exported on a phone
+stays in the app's cache as above.
 Worth knowing before you ship the
 archive to a backup service you don't run. Restore by unpacking it back into the project folder. (Individual
 users can also export their own data as JSON from Settings → Data & backup.)
