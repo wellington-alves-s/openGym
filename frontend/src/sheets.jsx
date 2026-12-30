@@ -768,7 +768,8 @@ export function bwDeltaColor(delta, currentW, targetW = S().targetW) {
 }
 function GoalSheet({ close, bodyweight }) {
   const st = S()
-  const bw = lastBW(bodyweight ? { bodyweight } : st)
+  const bw = lastBW(st)   // the field is saved as it stands, so it starts from the person's own
+  const shown = bodyweight ? lastBW({ bodyweight }) : bw
   const [v, setV] = useState(st.targetW || (bw ? bw.w : 70))
   return <>
     <h3>{t('Target weight')}</h3>
@@ -780,12 +781,12 @@ function GoalSheet({ close, bodyweight }) {
       if (!n || n <= 0) { toast(t('Enter a valid weight')); return }
       if (bwTooHeavy(n, st.unit)) return
       update(s => { s.targetW = n }); close()
-      toast(t('Goal set: {0}', fmtNum(n) + ' ' + st.unit) + (bw ? ' (' + t('{0} to go', fmtNum(Math.abs(n - bw.w))) + ')' : ''))
+      toast(t('Goal set: {0}', fmtNum(n) + ' ' + st.unit) + (shown ? ' (' + t('{0} to go', fmtNum(Math.abs(n - shown.w))) + ')' : ''))
     }}>{t('Save goal')}</Button>
     {st.targetW && <><div style={{ height: 8 }} /><Button variant="danger" onClick={() => { update(s => { s.targetW = null }); close(); toast(t('Goal removed')) }}>{t('Remove goal')}</Button></>}
   </>
 }
-/** `bodyweight`: the weigh-ins the distance is read from, when not the profile's own (Body joins the trainer's). */
+/** `bodyweight`: the weigh-ins the distance to go is read from, never the field, when not the profile's own (Body joins the trainer's). */
 export const goalSheet = bodyweight => ui().openSheet(close => <GoalSheet close={close} bodyweight={bodyweight} />)
 
 /* ============================ plate loading ============================ */

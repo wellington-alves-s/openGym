@@ -134,7 +134,7 @@ describe('the weight', () => {
     click(button(render(<Body />), 'Goal'))
     const sheet = topSheet()
     const input = sheet.querySelector('.bw-read input')
-    expect(input.value).toBe('80')
+    expect(input.value).toBe('70')   // it is saved as it stands: the student's own, never the trainer's
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '75')
       input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -143,6 +143,19 @@ describe('the weight', () => {
     expect(useUI.getState().toastMsg).toBe('Goal set: 75 kg (5 to go)')
     expect(S().targetW).toBe(75)
     expect(S().bodyweight.map(b => b.w)).toEqual([82, 70])
+  })
+
+  it('a goal saved without editing is the student\'s own weight, or 70 with none, not the trainer\'s', () => {
+    both()
+    click(button(render(<Body />), 'Goal'))
+    click(button(topSheet(), 'Save goal'))
+    expect(S().targetW).toBe(70)
+    expect(useUI.getState().toastMsg).toBe('Goal set: 70 kg (10 to go)')
+
+    seed({}, [rec('a1', D3, { weightKg: 80 })])
+    click(button(render(<Body />), 'Goal'))
+    click(button(topSheet(), 'Save goal'))
+    expect(S().targetW).toBe(70)
   })
 
   it('the photo of a day shows the weight of that day', () => {
