@@ -525,6 +525,16 @@ describe('a concluded one', () => {
     expect(saves().map(c => c[2].date)).toEqual(['2026-12-10'])
   })
 
+  it('a date still in the field that drops the birth date is marked before anything is sent', async () => {
+    await open()
+    await correct()
+    act(() => field('Date').focus())
+    type(field('Date'), '1985-01-01')
+    await press('Save')
+    expect(toast).toHaveBeenCalledWith('Correct the marked fields first.')
+    expect(saves()).toEqual([])
+  })
+
   it('a marked field or no measure does not save', async () => {
     await open()
     await correct()
@@ -564,6 +574,10 @@ describe('a concluded one', () => {
     expect(saves().map(c => c[3])).toEqual(revs)
     expect(reading()).toBe(true)
     expect(host.textContent).toContain(`Waist${again} cm`)
+    // What was lost is settled: Save with nothing changed sends nothing again.
+    await correct()
+    await press('Save')
+    expect(saves()).toHaveLength(revs.length)
   })
 
   it('one refused keeps what was typed', async () => {

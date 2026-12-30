@@ -31,8 +31,7 @@ function NewAssessmentSheet({ sid, start, onGone, close }) {
     try {
       // A date already used opens the assessment it has. The weight is only a hint: it is measured on the day.
       const { assessment } = await createAssessment(sid, validContent({ date, profile: start.profile, values: {}, note: '' }))
-      lastWeights.set(sid, start.lastKg)
-      if (open.current) closeThenNav(close, pathOf(sid, assessment.id))
+      if (open.current) { lastWeights.set(sid, start.lastKg); closeThenNav(close, pathOf(sid, assessment.id)) }
       else onGone()   // put away meanwhile: the list shows it
     } catch (e) {
       if (e?.status === 404) { close(); onGone(); return }

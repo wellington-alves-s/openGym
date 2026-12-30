@@ -35,8 +35,9 @@ const showMarked = box => {
   if (marked) { marked.closest('details').open = true; marked.focus() }
   return marked
 }
-// A tap on a button leaves the focus in the field on iPhone, and with it a date that has not gone out.
-const leaveField = box => { if (box?.contains(document.activeElement)) document.activeElement.blur() }
+// A tap on a button leaves the focus in the field on iPhone, and with it a date that has not gone out. Flushed, so
+// what that date makes wrong is marked before anyone looks.
+const leaveField = box => { if (box?.contains(document.activeElement)) flushSync(() => document.activeElement.blur()) }
 
 export default function StudentAssessment() {
   const { sid, aid } = useParams()
@@ -183,6 +184,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
     setSaving(true)
     try {
       onSaved(await send(content, from._rev))
+      lost.current = []
       put(null)
     } catch (e) {
       if (e?.status === 404) onGone()
@@ -190,6 +192,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onGone, reload, d
       if (e?.status === 409) {
         if (e.data?.assessment) onSaved(e.data.assessment)
         else await reload()
+        lost.current = []
         put(null)
       }
     }
