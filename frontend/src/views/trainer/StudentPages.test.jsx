@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   getRx: vi.fn(), publishRx: vi.fn(), getEngagement: vi.fn(), getDiet: vi.fn(), getFoods: vi.fn(),
 }))
 const money = vi.hoisted(() => ({ getBilling: vi.fn(), invoiceAction: vi.fn() }))
+const agenda = vi.hoisted(() => ({ getAgenda: vi.fn(), putAppointment: vi.fn() }))
+vi.mock('../../lib/agenda-api.js', async load => ({ ...(await load()), ...agenda }))
 vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), ...money }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...mocks }))
 vi.mock('../../lib/api.js', async load => ({ ...(await load()), api: vi.fn(async () => ({})), apiBlob: vi.fn(async () => { throw new Error('offline') }), beacon: vi.fn() }))
@@ -93,6 +95,8 @@ beforeEach(() => {
   window.scrollTo = vi.fn()
   for (const f of [...Object.values(mocks), ...Object.values(money)]) f.mockReset()
   money.getBilling.mockResolvedValue(billing(...[ana, bia, caio, dora].map(s => billed(s))))
+  agenda.getAgenda.mockReset().mockResolvedValue({ items: [], due: [] })
+  agenda.putAppointment.mockReset().mockResolvedValue({ ok: true, clash: false })
   mocks.listStudents.mockResolvedValue([ana, bia, caio])
   mocks.getStudentData.mockImplementation(async id => answer(id === 'c' ? 'Caio' : 'Bia'))
   mocks.getNotes.mockResolvedValue({ text: 'bad knee', _rev: 2 })
@@ -208,6 +212,27 @@ describe('the files', () => {
     await start('/students/b/files')
     await until(addFile)
     expect(page().querySelector('h2').textContent).toBe('Bia')
+  })
+})
+
+describe('booking', () => {
+  it.each([['/students/b', 'b'], ['/students/a', 'a']])('%s books a time with that student', async (to, id) => {
+    await start(to)
+    await until(() => card('Appointments'))
+    await press('Book appointment')
+    const sheet = host.querySelector('#modal-root')
+    type(sheet.querySelector('[aria-label="Start time"]'), '10:00')
+    await act(async () => sheet.querySelector('button[type="submit"]').click())
+    await settle()
+    expect(agenda.putAppointment.mock.calls[0][1]).toMatchObject({ kind: 'session', studentId: id, date: '2026-09-16', time: '10:00' })
+  })
+
+  it('has no button for an inactive student', async () => {
+    mocks.listStudents.mockResolvedValue([{ ...bia, inactive: true }])
+    await start('/students/b')
+    await until(() => card('Options'))
+    expect(card('Appointments')).toBeUndefined()
+    expect(button('Book appointment')).toBeUndefined()
   })
 })
 

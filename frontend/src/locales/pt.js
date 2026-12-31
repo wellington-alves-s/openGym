@@ -3840,5 +3840,7 @@ export default {
   'This student is inactive. Reactivate them to book or move a time.': 'Este aluno está inativo. Reativa-o para marcar ou mudar um horário.',
   'This student is no longer linked to you.': 'Este aluno já não está vinculado a ti.',
   'Title': 'Título',
+  'Open agenda': 'Abrir agenda',
+  'Nothing today': 'Nada hoje',
   'Cancel appointment': 'Cancelar horário',
 }

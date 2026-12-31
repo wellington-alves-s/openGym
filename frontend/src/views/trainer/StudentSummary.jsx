@@ -19,6 +19,7 @@ import { workoutDetailSheet } from '../../sheets.jsx'
 import { Button, TextArea } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import DietCard from '../../components/DietCard.jsx'
+import AgendaSheet from '../../components/AgendaSheet.jsx'
 import StudentDetail from './StudentDetail.jsx'
 import StudentFinance from './StudentFinance.jsx'
 import StudentForms from './StudentForms.jsx'
@@ -92,6 +93,15 @@ function Files({ sid }) {
   </div>
 }
 
+// The sheet closes once the time is saved; the agenda is read again when it is next opened.
+function Appointments({ student }) {
+  const book = () => useUI.getState().openSheet(close => <AgendaSheet students={[student]} studentId={student.id} onSaved={() => {}} close={close} />)
+  return <div className="card">
+    <h2>{t('Appointments')}</h2>
+    <Button size="sm" icon="calendar" onClick={book}>{t('Book appointment')}</Button>
+  </div>
+}
+
 function Options({ student, onSaved }) {
   const nav = useNavigate()
   const [phone, setPhone] = useState(student.phone || '')
@@ -144,7 +154,8 @@ export default function StudentSummary({ student, view, input, engagement }) {
   </>
   // Reactivating a student may issue the invoice that is due.
   const options = <Options student={student} onSaved={billing.load} />
-  if (!view) return <>{overdue}{plan}{finance}{options}<PrivateNotes sid={student.id} /></>
+  const appointments = !student.inactive && <Appointments student={student} />
+  if (!view) return <>{overdue}{plan}{finance}{appointments}{options}<PrivateNotes sid={student.id} /></>
   return <>
     {overdue}
     <Week input={input} engagement={engagement} />
@@ -153,6 +164,7 @@ export default function StudentSummary({ student, view, input, engagement }) {
     {plan}
     {finance}
     {student.status === 'active' && <Files sid={student.id} />}
+    {appointments}
     {options}
   </>
 }

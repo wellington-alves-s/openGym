@@ -15,6 +15,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const api = vi.hoisted(() => ({ listStudents: vi.fn(), getEngagement: vi.fn() }))
 const getBilling = vi.hoisted(() => vi.fn())
+const getAgenda = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/agenda-api.js', async load => ({ ...(await load()), getAgenda }))
 vi.mock('../../lib/billing-api.js', async load => ({ ...(await load()), getBilling }))
 vi.mock('../../lib/trainer-api.js', async load => ({ ...(await load()), ...api }))
 
@@ -53,6 +55,7 @@ beforeEach(() => {
   for (const id of Object.keys(people)) delete people[id]
   api.listStudents.mockReset(); api.getEngagement.mockReset()
   getBilling.mockReset().mockRejectedValue(new Error('offline'))   // Home is the same without it
+  getAgenda.mockReset().mockResolvedValue({ items: [], due: [] })
   useUI.setState({ sheets: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -193,4 +196,34 @@ it.each(['listStudents', 'getEngagement'])('says when %s failed, with no counts,
   await act(async () => button('Try again').click())
   expect(host.querySelector('[role="alert"]')).toBeNull()
   expect(tiles()[0]).toEqual(['Dropped off', '1'])
+})
+
+describe('the card of today', () => {
+  it('is there with no students', async () => {
+    answer()
+    await mount()
+    expect(card('Today').textContent).toContain('Nothing today')
+    act(() => button('Open agenda').click())
+    expect(where()).toBe('/agenda')
+  })
+
+  it('is there while the students are on the way, and when they could not be read, asking once', async () => {
+    let fail
+    api.listStudents.mockReturnValue(new Promise((_, r) => { fail = r }))
+    api.getEngagement.mockResolvedValue({ students: [] })
+    await mount()
+    expect(card('Today')).toBeTruthy()
+    await act(async () => fail(new Error('offline')))
+    expect(card('Today')).toBeTruthy()
+    expect(button('Try again')).toBeTruthy()
+    expect(getAgenda).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failed agenda leaves the rest of Home', async () => {
+    person('Gone', [60]); answer()
+    getAgenda.mockRejectedValue(new Error('offline'))
+    await mount()
+    expect(card('Today').querySelector('[role="alert"]')).toBeTruthy()
+    expect(tiles()[0]).toEqual(['Dropped off', '1'])
+  })
 })

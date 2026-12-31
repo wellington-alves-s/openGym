@@ -1,0 +1,58 @@
+// What the trainer's week and the Home card of today share: the rows, the read and its failure.
+import { useEffect, useState } from 'react'
+import { KINDS, MARKS, endTime, itemName } from '../lib/agenda.js'
+import { t } from '../lib/i18n.js'
+import { tappable } from '../lib/use-sheet-keyboard.js'
+import { Button } from './ui.jsx'
+import Icon from './Icon.jsx'
+import { Tag } from './LevelChip.jsx'
+
+/** What `read()` answers for the period starting at `from`. `shown` is null while on the way and has no
+    `items` when it failed. A sheet keeps what it was opened with, so `reload` only bumps a number: it
+    reads whatever period is shown by then. */
+export function useAgenda(from, read) {
+  const [data, setData] = useState(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let live = true
+    read().then(
+      answer => { if (live) setData({ from, ...answer }) },
+      // A reload that failed leaves what is shown of the same period.
+      () => { if (live) setData(prev => (prev?.from === from && prev.items ? prev : { from })) })
+    return () => { live = false }
+  }, [from, tick])
+  const reload = () => setTick(n => n + 1)
+  return { shown: data?.from === from ? data : null, reload, retry: () => { setData(null); reload() } }
+}
+
+export function AppointmentRow({ item, onOpen }) {
+  const struck = item.st === 'cancelled' ? { textDecoration: 'line-through' } : undefined
+  return <div data-appt="" className="row" style={{ padding: '8px 0' }} {...tappable(onOpen)}>
+    <span className="small" style={{ ...struck, whiteSpace: 'nowrap' }}>{item.time}–{endTime(item.time, item.minutes)}</span>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <strong style={{ ...struck, overflowWrap: 'anywhere' }}>{itemName(item)}</strong>
+      <div className="row small dim" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <span>{KINDS[item.kind]()}</span>
+        {item.st && <Tag>{MARKS[item.st]()}</Tag>}
+        {item.clash && <Tag color="var(--orange)">{t('Overlaps')}</Tag>}
+        {item.repeats && <span role="img" aria-label={t('Repeats')}><Icon name="repeat" /></span>}
+      </div>
+    </div>
+    <Icon name="chevronRight" className="chev" />
+  </div>
+}
+
+/** The reminder of a next assessment; `onBook` opens the form filled in. */
+export function DueRow({ due, onBook, disabled }) {
+  return <div className="row" style={{ padding: '8px 0' }}>
+    <div className="small" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{t('Next assessment: {0}', due.name || t('A student'))}</div>
+    <Button size="sm" disabled={disabled} onClick={onBook}>{t('Book a time')}</Button>
+  </div>
+}
+
+export function AgendaFailed({ retry }) {
+  return <div role="alert">
+    <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the agenda. Check your connection and try again.')}</div>
+    <Button size="sm" icon="reset" onClick={retry}>{t('Try again')}</Button>
+  </div>
+}

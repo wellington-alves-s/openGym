@@ -11,6 +11,7 @@ import { tappable } from '../../lib/use-sheet-keyboard.js'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import LevelChip from '../../components/LevelChip.jsx'
+import TodayAgenda from '../../components/TodayAgenda.jsx'
 import { formAnswersSheet } from '../../components/FormAnswers.jsx'
 import { dateOf } from '../../components/VersionsSheet.jsx'
 import { BillingTags, LoadFailed, lastWorkoutText, newStudentSheet, useStudents } from './Students.jsx'
@@ -48,6 +49,7 @@ export default function TrainerHome() {
 
   return <div className="narrow">
     <h2 style={{ margin: '8px 0 16px' }}>{t('Home')}</h2>
+    <TodayAgenda students={Array.isArray(list) ? list : []} />
     {list === null ? null
       : list === 'failed' ? <LoadFailed load={load} />
       : !list.length ? <div className="card">
