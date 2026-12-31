@@ -1,7 +1,7 @@
 // What only a trainer's assessment has, over time, on the Measurements tab: the values (muscle mass, resting heart
 // rate...) and the physical tests. `S` is the joined data (lib/use-body-state.js); nothing shows without any.
 import { useMemo, useState } from 'react'
-import { t } from '../lib/i18n.js'
+import { t, useLang } from '../lib/i18n.js'
 import { sheetSeries } from '../lib/assessment-merge.js'
 import { exact, testSeries } from '../lib/assessment-tests.js'
 import { VALUE_RANGES, fieldLabel, fieldUnit, showValue } from '../lib/assessments.js'
@@ -28,8 +28,9 @@ const wrapped = text => <span style={{ display: 'block', whiteSpace: 'normal', o
 
 export default function SheetValuesCard({ S }) {
   const [selected, setSelected] = useState(null)
-  // Memoised: LineChart drops its hover on a new points array.
-  const entries = useMemo(() => entriesOf(S), [S])
+  // Memoised: LineChart drops its hover on a new points array. The words come with a language pack, which may load later.
+  const lang = useLang()
+  const entries = useMemo(() => entriesOf(S), [S, lang])
   const entry = entries.find(e => e.id === selected) ?? entries[0]
   if (!entry) return null
   return <div className="card">

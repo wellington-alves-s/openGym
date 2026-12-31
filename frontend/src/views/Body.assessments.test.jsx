@@ -15,6 +15,7 @@ import { useUI } from '../store/useUI.js'
 import { bindUI } from '../components/ui.jsx'
 import { writeAssessmentCache } from '../lib/assessment-cache.js'
 import { isoOf } from '../lib/format.js'
+import { setLang, t } from '../lib/i18n.js'
 import { ADVANCED_MEASUREMENT_KEYS, normalizeMeasurementsState } from '../lib/measurements.js'
 import { setNav } from '../lib/nav.js'
 import { studentView } from '../lib/student-view.js'
@@ -255,6 +256,19 @@ describe('the test charts', () => {
     pick(box, '1RM: Sled')
     expect(big(box)).toBe('220.74 lb')
     expect(chart(150).unit).toBe('lb')
+  })
+
+  it('takes the words of a language that finishes loading after the card', async () => {
+    seed({}, all)
+    const host = render(<Body />, url)
+    const label = () => card(host, t('Assessment')).querySelector('.lrow-v').textContent
+    try {
+      await act(() => setLang('pt'))
+      // As App.jsx does: the shell renders the page again, with the same state.
+      act(() => mounted.at(-1)[0].render(<MemoryRouter initialEntries={[url]}><Body /><Where /></MemoryRouter>))
+      expect(label()).toBe(t('Sit and reach (zero at 26 cm)'))
+      expect(label()).not.toBe('Sit and reach (zero at 26 cm)')
+    } finally { await act(() => setLang('en')) }
   })
 
   it('a draft does not count', () => {
