@@ -8,6 +8,7 @@ import path from 'node:path';
 import { agendaKey, agendaRoutes } from '../agenda-routes.js';
 import { agendaTrainers, changeAgenda, readAgenda, removeAgendaEverywhere, writeAgenda } from '../agenda-store.js';
 import { emptyAgenda } from '../agenda.js';
+import { trainerRoutes, trainerStudentKey } from '../trainer-routes.js';
 import { writeStudent } from '../trainer-store.js';
 
 const EVERY = [0, 1, 2, 3, 4, 5, 6];
@@ -155,4 +156,68 @@ test('the store: only a missing file is empty, and a student leaves every agenda
   assert.throws(() => removeAgendaEverywhere(dir, 'stud0001'), /malformed/);
   assert.equal(fs.readFileSync(of('coachAAA'), 'utf8'), '{nope');
   for (const id of ['coachBBB', 'coachCCC']) assert.deepEqual(readAgenda(dir, id).entries, []);
+});
+
+// The trainer's own routes over the same DATA, for the notice that follows a link or a pause.
+function students(s) {
+  const routes = trainerRoutes({
+    DATA: s.DATA, db: s.db,
+    json: (res, status, body) => Object.assign(res, { status, body }),
+    readBody: async req => req.body,
+    readSession: req => req.user,
+    saveDb: () => {}, audit: () => {},
+    billing: { update: () => {} },
+    sendPush: async (to, payload) => { s.pushes.push([to, payload]); },
+    langOf: () => 'en'
+  });
+  return async (method, url, body, user = COACH) => {
+    const req = { method, url, body, user };
+    const res = {};
+    await routes[trainerStudentKey(req, url) || `${method} ${url}`](req, res);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    await new Promise(setImmediate);
+  };
+}
+
+test('lifecycle: one notice on inactivate or trainer unlink with sessions ahead, none otherwise', async t => {
+  const s = setup(t, '2027-03-10T12:00Z');
+  const call = students(s);
+  const put = (id, body) => call('PUT', `/api/trainer/students/${id}`, body);
+  const unlink = id => call('POST', `/api/trainer/students/${id}/unlink`);
+  const told = () => s.pushes.splice(0).map(([to, p]) => [to, p.body]);
+  const one = id => [[id, 'Ana changed your schedule']];
+  for (const id of ['stud0001', 'stud0002', 'stud0004']) await s.put('s-' + id, slot({ studentId: id, date: '2027-03-20' }));
+  await s.put('today0001', slot({ studentId: 'stud0003' }));   // today only: nothing ahead
+  told();
+
+  await put('stud0001', { inactive: true });
+  assert.deepEqual(told(), one('stud0001'));
+  await put('stud0001', { inactive: true });
+  await put('stud0001', { phone: '123' });
+  await put('stud0001', { inactive: false });
+  await put('stud0003', { inactive: true });
+  await put('stud0002', { inactive: true });   // invited
+  assert.deepEqual(told(), []);
+
+  await unlink('stud0001');
+  assert.deepEqual(told(), one('stud0001'));
+  await unlink('stud0001');   // already unlinked
+  await unlink('stud0002');   // never joined
+  await unlink('stud0003');   // nothing ahead
+  assert.deepEqual(told(), []);
+
+  // The record still says active, but the account is another trainer's by now.
+  s.db.users.find(u => u.id === 'stud0004').trainerId = 'coachBBB';
+  await unlink('stud0004');
+  assert.deepEqual(told(), []);
+});
+
+test('lifecycle: none when the student leaves, and the cut is on the trainer\'s "today"', async t => {
+  const s = setup(t, '2027-03-10T01:00Z');   // still the 9th in São Paulo
+  const call = students(s);
+  await s.put('serie0001', slot({ date: '2027-03-01', days: EVERY, tz: 'America/Sao_Paulo' }));
+  s.pushes.splice(0);
+  await call('POST', '/api/student/unlink', {}, s.db.users.find(u => u.id === 'stud0001'));
+  assert.deepEqual(s.pushes, []);
+  assert.equal(readAgenda(s.DATA, COACH.id).entries[0].cut, '2027-03-09');
 });

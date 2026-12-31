@@ -22,6 +22,12 @@ export function agendaKey(req, pathname) {
   return `${req.method} /api/trainer/agenda/{id}/on/{date}`;
 }
 
+// The one notice of a change. Not awaited: a notice that fails never fails what is saved.
+export function tellChange(sendPush, langOf, studentId, trainerName) {
+  (async () => sendPush(studentId, agendaPush(langOf(studentId), 'changed', trainerName)))()
+    .catch(e => console.error('agenda: could not notify', e.message));
+}
+
 export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAndTrainer, sendPush, langOf }) {
   const hidden = res => json(res, 404, { error: 'not found' });
   const refuse = (res, code) => (code === 'not-found' ? hidden(res) : json(res, 400, { error: code.replace(/-/g, ' '), code }));
@@ -45,14 +51,13 @@ export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAn
     return false;
   };
 
-  // Writes what an edit answered and tells the student. Not awaited: a notice that fails never fails what is saved.
+  // Writes what an edit answered and tells the student.
   const commit = (trainer, agenda, out) => {
     if (out.agenda !== agenda) writeAgenda(DATA, trainer.id, out.agenda);
     const id = out.notify;
     const rec = id && readStudent(DATA, trainer.id, id);
     if (rec?.status !== 'active' || rec.inactive === true || !canAccessStudent(db, trainer, id)) return;
-    (async () => sendPush(id, agendaPush(langOf(id), 'changed', trainer.name)))()
-      .catch(e => console.error('agenda: could not notify', e.message));
+    tellChange(sendPush, langOf, id, trainer.name);
   };
 
   // The next assessment asked for by the latest one concluded of a student who shares them, in a list.

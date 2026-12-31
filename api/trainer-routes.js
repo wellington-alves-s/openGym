@@ -13,7 +13,9 @@ import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detac
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile, readNotes, writeNotes } from './trainer-store.js';
 import { billingRoutes } from './billing-routes.js';
 import { cashbookRoutes } from './cashbook-routes.js';
-import { agendaRoutes } from './agenda-routes.js';
+import { agendaRoutes, tellChange } from './agenda-routes.js';
+import { changeAgenda } from './agenda-store.js';
+import { cutStudent, dropStudent, hasUpcoming, localNow, pauseStudent, resumeStudent } from './agenda.js';
 import { dietRoutes } from './diet-routes.js';
 import { diaryRoutes } from './diary-routes.js';
 import { formRoutes } from './form-routes.js';
@@ -61,6 +63,18 @@ export function joinKey(req, pathname) {
   return `${req.method} /api/join/{code}${m[2] || ''}`;
 }
 
+// The agenda following what happens to a student: `fn` is one of agenda.js's, given the trainer's "today".
+// A damaged agenda never stops the change that called this. → false when it failed.
+function followAgenda(DATA, trainerId, studentId, fn) {
+  try {
+    changeAgenda(DATA, trainerId, agenda => fn(agenda, studentId, localNow(agenda.tz).date));
+    return true;
+  } catch (e) {   // ids and the code only: the message of a damaged file names its path
+    console.error('agenda: could not follow', studentId, 'of', trainerId, e.code || 'damaged file');
+    return false;
+  }
+}
+
 // The one place a link ends: the account loses its trainer, the trainer's invites for it go, and
 // the trainer's record says `unlinked`. Used by both sides' unlink routes and by the effects of
 // deleting or disabling an account. { db, DATA, saveDb } is server.js's own. The account is only
@@ -71,6 +85,7 @@ export function unlinkStudent({ db, DATA, saveDb }, trainerId, studentId) {
   if (account) delete account.trainerId;
   const dropped = dropStudentInvites(db, { trainerId, studentId });
   if (account || dropped) saveDb();   // the link is cut first: that is the part that guards the student's data
+  followAgenda(DATA, trainerId, studentId, cutStudent);
   // Nobody could read or delete a draft once the link is gone.
   removeDrafts(DATA, studentId, trainerId);
   const rec = readStudent(DATA, trainerId, studentId);
@@ -390,6 +405,7 @@ export function trainerRoutes({
       // Money first: a record with an invoice not cancelled stays, and so does one whose file cannot be read (a throw).
       if (readBillingFile(DATA, g.trainer.id, g.rec.id).invoices.some(x => x.status !== 'cancelled')) return json(res, 400, { error: 'cancel the invoices or mark this student inactive', code: 'has-invoices' });
       removeBillingFile(DATA, g.trainer.id, g.rec.id);
+      followAgenda(DATA, g.trainer.id, g.rec.id, dropStudent);
       removeStudent(DATA, g.trainer.id, g.rec.id);
       if (dropStudentInvites(db, { studentId: g.rec.id })) saveDb();
       json(res, 200, { ok: true });
@@ -397,7 +413,15 @@ export function trainerRoutes({
 
     'POST /api/trainer/students/{id}/unlink': async (req, res) => {
       const g = trainerAndStudent(req, res, true); if (!g) return;
-      if (unlinkStudent(ctx, g.trainer.id, g.rec.id)) audit(req, 'student.unlink', { user: g.trainer, target: g.rec });
+      // Both asked before the link goes: afterwards nothing is ahead and the account is nobody's.
+      let ahead = false;
+      if (canAccessStudent(db, g.trainer, g.rec.id)) {
+        followAgenda(DATA, g.trainer.id, g.rec.id, (agenda, id, today) => { ahead = hasUpcoming(agenda, id, today); return agenda; });
+      }
+      if (unlinkStudent(ctx, g.trainer.id, g.rec.id)) {
+        audit(req, 'student.unlink', { user: g.trainer, target: g.rec });
+        if (ahead) tellChange(sendPush, langOf, g.rec.id, g.trainer.name);
+      }
       json(res, 200, { ok: true });
     },
 
@@ -421,6 +445,14 @@ export function trainerRoutes({
       settle();
       const saved = writeStudent(DATA, g.trainer.id, next);
       settle();
+      // Only a change of the mark: an edit that leaves it out, or repeats it, moves no pause.
+      if (inactive !== undefined && !!g.rec.inactive !== inactive) {
+        let ahead = false;
+        const followed = followAgenda(DATA, g.trainer.id, g.rec.id, inactive
+          ? (agenda, id, today) => { ahead = hasUpcoming(agenda, id, today); return pauseStudent(agenda, id, today); }
+          : resumeStudent);
+        if (followed && ahead && g.rec.status === 'active' && canAccessStudent(db, g.trainer, g.rec.id)) tellChange(sendPush, langOf, g.rec.id, g.trainer.name);
+      }
       json(res, 200, { student: view(saved) });
     },
 

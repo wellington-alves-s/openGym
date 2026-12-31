@@ -27,6 +27,7 @@ import { diaryKey } from './diary-routes.js';
 import { removeDiary } from './diary-store.js';
 import { cashbookKey } from './cashbook-routes.js';
 import { agendaKey } from './agenda-routes.js';
+import { removeAgendaEverywhere } from './agenda-store.js';
 import { createFileStore } from './files.js';
 import { fileKey, fileRoutes } from './file-routes.js';
 import { createBilling } from './billing-engine.js';
@@ -1497,6 +1498,7 @@ function removeAccount(u) {
   try { removeDiary(DATA, u.id); } catch (e) { console.error('diary: could not remove the diary of', u.id, e.message); }
   try { removeForms(DATA, u.id); } catch (e) { console.error('forms: could not remove the questionnaires of', u.id, e.message); }
   try { removeAssessments(DATA, u.id); } catch (e) { console.error('assessments: could not remove the physical assessments of', u.id, e.message); }
+  try { removeAgendaEverywhere(DATA, u.id); } catch (e) { console.error('agenda: could not remove the appointments of', u.id, e.code || 'damaged file'); }
   if (u.role === 'trainer') detachTrainer({ db, DATA, saveDb }, u.id);
   // A deleted account takes the records it kept as a trainer (names, phones, e-mails, notes) with it,
   // also when trainer mode was turned off before.

@@ -210,3 +210,86 @@ test('agenda: the assessment hint needs the share and goes once booked', async t
   assert.deepEqual([r.status, r.body.items.length, r.body.due], [200, 1, []]);
   assert.equal(s.log().includes('sheet0001'), false);
 });
+
+const STUDENTS = '/api/trainer/students';
+const AGENDA = 'trainers/coachAAA/agenda.json';
+const agendaOf = (entries, pauses = {}) => ({ entries, pauses, tz: 'UTC', reminded: {} });
+const stored = (s, trainer) => JSON.parse(fs.readFileSync(file(s, trainer), 'utf8'));
+const recordOf = (s, id) => JSON.parse(fs.readFileSync(path.join(s.dir, 'trainers', 'coachAAA', 'students', id + '.json'), 'utf8'));
+const call = (s, method, url, body, as = 'coachAAA') => s.call(url, { method, body, as });
+const listed = async (s, from, to) => (await list(s, from, to)).body.items.map(i => [i.id, i.date]);
+const days = (id, ...offsets) => offsets.map(n => [id, day(n)]);
+
+test('lifecycle: inactive hides what is ahead and reactivating brings the series back', async t => {
+  const s = await startServer(t, ON);
+  const inactive = async value => assert.equal((await call(s, 'PUT', `${STUDENTS}/stud0001`, { inactive: value })).status, 200);
+  ok(await put(s, 'serie0001', slot({ days: EVERY })));
+  await inactive(true);
+  assert.deepEqual(stored(s).pauses, { stud0001: [[day(1), null]] });
+  assert.deepEqual(await listed(s, today, day(2)), days('serie0001', 0));
+  const before = raw(s);
+  await inactive(true);
+  assert.equal(raw(s), before);
+  await inactive(false);
+  assert.deepEqual(stored(s).pauses, {});
+  assert.deepEqual(await listed(s, today, day(2)), days('serie0001', 0, 1, 2));
+
+  // Paused days ago: what fell in between stays hidden, and a phone number alone lifts nothing.
+  seed(s, AGENDA, agendaOf([series('serie0003', 'stud0003', day(-14))], { stud0003: [[day(-5), null]] }));
+  const paused = raw(s);
+  assert.equal((await call(s, 'PUT', `${STUDENTS}/stud0003`, { phone: '123' })).status, 200);
+  assert.equal(raw(s), paused);
+  assert.equal((await call(s, 'PUT', `${STUDENTS}/stud0003`, { inactive: false })).status, 200);
+  assert.deepEqual(await listed(s, day(-7), day(1)), days('serie0003', -7, -6, 0, 1));
+});
+
+test('lifecycle: unlink keeps today and the past, drops the rest; the student\'s own unlink does the same', async t => {
+  const s = await startServer(t, ON);
+  seed(s, AGENDA, agendaOf([
+    series('serie0001', 'stud0001', day(-7)), series('serie0002', 'stud0002', day(-7)),
+    { id: 'later0001', kind: 'session', studentId: 'stud0001', date: day(3), time: '12:00', minutes: 60, ex: {} }
+  ]));
+  assert.equal((await call(s, 'POST', `${STUDENTS}/stud0001/unlink`)).status, 200);
+  assert.equal((await call(s, 'POST', '/api/student/unlink', undefined, 'stud0002')).status, 200);
+  assert.deepEqual(stored(s).entries.map(e => [e.id, e.cut]), [['serie0001', today], ['serie0002', today]]);
+  assert.deepEqual((await listed(s, today, day(6))).sort(), [['serie0001', today], ['serie0002', today]]);
+  assert.equal((await listed(s, day(-7), day(-1))).length, 14);
+});
+
+test('lifecycle: deleting the record or the account removes their entries from every trainer, TRAINER_MODE off included', async t => {
+  const theirs = id => agendaOf([series('serie0001', id, today), series('serie0002', 'stud0002', today)], { [id]: [[day(1), null]] });
+  const left = (s, trainer) => [stored(s, trainer).entries.map(e => e.id), stored(s, trainer).pauses];
+  const gone = [['serie0002'], {}];
+
+  for (const env of [{ TRAINER_MODE: '1' }, {}]) {
+    const s = await startServer(t, { ...ON, env });
+    for (const trainer of ['coachAAA', 'coachBBB']) seed(s, `trainers/${trainer}/agenda.json`, theirs('stud0001'));
+    assert.equal((await call(s, 'POST', '/api/admin/user/delete', { id: 'stud0001' }, 'owner001')).status, 200);
+    for (const trainer of ['coachAAA', 'coachBBB']) assert.deepEqual(left(s, trainer), gone, trainer);
+    if (!env.TRAINER_MODE) continue;
+    seed(s, AGENDA, theirs('invit001'));
+    assert.equal((await call(s, 'DELETE', `${STUDENTS}/invit001`)).status, 200);
+    assert.deepEqual(left(s, 'coachAAA'), gone);
+  }
+});
+
+test('lifecycle: a damaged agenda does not stop an unlink, nor the other students when trainer mode is taken away', async t => {
+  const s = await startServer(t, ON);
+  seed(s, AGENDA, '{nope');
+  assert.equal((await call(s, 'PUT', `${STUDENTS}/stud0001`, { inactive: true })).status, 200);
+  assert.equal(recordOf(s, 'stud0001').inactive, true);
+  assert.equal((await call(s, 'DELETE', `${STUDENTS}/invit001`)).status, 200);
+
+  assert.equal((await call(s, 'POST', `${STUDENTS}/stud0001/unlink`)).status, 200);
+  assert.equal(recordOf(s, 'stud0001').status, 'unlinked');
+  assert.equal(s.db().users.find(u => u.id === 'stud0001').trainerId, undefined);
+
+  assert.equal((await call(s, 'POST', '/api/admin/user/trainer', { id: 'coachAAA', on: false }, 'owner001')).status, 200);
+  for (const id of ['stud0002', 'stud0003', 'stud0005']) assert.equal(recordOf(s, id).status, 'unlinked', id);
+  for (const id of ['stud0002', 'stud0003']) assert.equal(s.db().users.find(u => u.id === id).trainerId, undefined, id);
+
+  assert.equal((await call(s, 'POST', '/api/admin/user/delete', { id: 'stud0002' }, 'owner001')).status, 200);
+  assert.equal(raw(s), '{nope');
+  assert.match(s.log(), /agenda: could not/);
+  assert.equal(s.log().includes('agenda.json'), false);   // the parse error names the path
+});
