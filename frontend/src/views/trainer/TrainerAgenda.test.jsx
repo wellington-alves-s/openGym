@@ -101,6 +101,8 @@ describe("the trainer's week", () => {
     await type(labelled('Go to date'), '0002-05-05'); await settle()
     expect(api.getAgenda).toHaveBeenCalledTimes(asked)
     expect(labelled('Go to date').value).toBe('0002-05-05')
+    await type(labelled('Go to date'), '20270-05-05'); await settle()
+    expect(api.getAgenda).toHaveBeenCalledTimes(asked)
     await click(button('Today'))
     expect(api.getAgenda).toHaveBeenLastCalledWith(MON, SUN)
     expect(labelled('Go to date').value).toBe(WED)
@@ -191,7 +193,9 @@ describe('the actions of an appointment', () => {
     api.putDay.mockRejectedValue(Object.assign(new Error('inactive'), { data: { code: 'inactive' } }))
     await mount()
     await click(row('Ana'))
+    const asked = api.getAgenda.mock.calls.length
     await click(button('Cancel', sheet()))
+    expect(api.getAgenda).toHaveBeenCalledTimes(asked + 1)
     expect(sheet().querySelector('[role="alert"]').textContent).toBe('This student is inactive. Reactivate them to book or move a time.')
   })
 
@@ -239,8 +243,11 @@ describe('the form', () => {
     await click(button('Personal commitment', sheet()))
     await type(field('Title'), 'Dentist')
     await type(field('Start time'), '09:00')
+    const asked = api.getAgenda.mock.calls.length
     await submit()
     expect(sheet().querySelector('[role="alert"]').textContent).toBe('Could not save. Try again.')
+    // It may have been saved with only the answer lost: the week is read again behind the sheet.
+    expect(api.getAgenda).toHaveBeenCalledTimes(asked + 1)
     await submit()
     const [first, second] = api.putAppointment.mock.calls
     expect(second).toEqual(first)

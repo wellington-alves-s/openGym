@@ -1,5 +1,6 @@
 // The actions of one appointment of the trainer's agenda (`item`, an occurrence). `onChanged()` reads
-// the agenda again. A sheet keeps the props it was opened with, so each action closes it.
+// the agenda again, after a failed write too. A sheet keeps the props it was opened with, so each action
+// that succeeds closes it.
 // The day is always named by `item.on`, the one the series gives, never by a moved `date`.
 import { useUI } from '../store/useUI.js'
 import { deleteAppointment, putDay } from '../lib/agenda-api.js'
@@ -11,7 +12,7 @@ import AgendaSheet, { toastClash, useWrite } from './AgendaSheet.jsx'
 import { Button } from './ui.jsx'
 
 export default function AppointmentSheet({ item, students, onChanged, close }) {
-  const { err, busy, inFlight, run } = useWrite()
+  const { err, busy, inFlight, run } = useWrite(onChanged)
   const { id, on, date, st, repeats } = item
   const today = todayISO()
   const attendable = item.kind !== 'personal' && date <= today

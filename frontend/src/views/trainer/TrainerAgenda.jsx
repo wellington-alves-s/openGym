@@ -40,7 +40,7 @@ export default function TrainerAgenda() {
 
   const go = date => { setDay(date); setTyped(date) }
   // A year half typed reads as 0002: it stays in the field and asks for nothing.
-  const pick = value => { setTyped(value); if (value >= '2000-01-01') setDay(value) }
+  const pick = value => { setTyped(value); if (value.length === 10 && value >= '2000-01-01') setDay(value) }
   const open = item => useUI.getState().openSheet(close => <AppointmentSheet item={item} students={week.students} onChanged={reload} close={close} />)
   const book = start => useUI.getState().openSheet(close => <AgendaSheet students={week.students} {...start} onSaved={reload} close={close} />)
 

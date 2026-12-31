@@ -1,6 +1,7 @@
 // Books an appointment, or changes one (`item`, an occurrence). `scope` says how much of it: 'entry' a
 // one-off, 'day' one day of a series, 'following' that day of the series and the ones after it.
-// `students` are the trainer's records; `onSaved()` reads the agenda again.
+// `students` are the trainer's records; `onSaved()` reads the agenda again. It also runs after a failed
+// write, with the sheet still open: the write may have landed with only its answer lost.
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -11,8 +12,9 @@ import { DAYN, DAYS, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { Button, Segmented, SelectRow } from './ui.jsx'
 
-/** One write at a time. A failure stays in the sheet, or goes to a toast once the sheet is gone. */
-export function useWrite() {
+/** One write at a time. A failure stays in the sheet, or goes to a toast once the sheet is gone, and
+    `reload()` shows what the server kept. */
+export function useWrite(reload) {
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
@@ -25,6 +27,7 @@ export function useWrite() {
     catch (e) {
       if (shown.current) setErr(agendaError(e))
       else useUI.getState().toast(agendaError(e))
+      reload()
     } finally { inFlight.current = false; setBusy(false) }
   }
   return { err, busy, inFlight, run }
@@ -49,7 +52,7 @@ export default function AgendaSheet({ students, item, scope, kind: startKind, st
   // One id each for the life of the sheet: sent again after a lost answer, it does not add another.
   const [id] = useState(() => item?.id || newId())
   const [nextSeries] = useState(newId)
-  const { err, busy, run } = useWrite()
+  const { err, busy, run } = useWrite(onSaved)
   const repeating = mode === 'new' || mode === 'following'
 
   const submit = ev => {
