@@ -352,18 +352,21 @@ student, Body joins them only while measurements are shared too: `lib/student-se
 The trainer's agenda (in-person appointments, one-off or weekly) is `api/agenda.js` (pure rules), `agenda-store.js`
 and `agenda-routes.js`, one `agenda.json` per trainer under `DATA_DIR/trainers/<trainerId>/`; only a missing file
 reads as empty, and there is no `await` between reading and writing it. Date and time are the trainer's wall clock,
-and "today" is worked out in the zone their device sends with each PUT. The series are expanded **only on the
+and "today" is worked out in the zone their device sends with each PUT, which is stored and used where none is sent:
+DELETE, the student's GET, the reminder and what follows a change of the link. The series are expanded **only on the
 server**: the app renders the occurrences it is given. `ex` holds what differs on single days; ids come from the app,
 so a repeated request adds nothing, and there is no `_rev` or 409. "This and following" and ending a series start
 today or later and keep what was held (`kept` on a held day its series no longer has, `gone` on that day in the series
 that took over); a single past day can still be marked or changed, a past one-off edited or deleted. A time is booked
 or moved only for an invited or active student who is not inactive; overlaps are flagged, never refused. Marking
-inactive pauses from tomorrow to the day before reactivation, and those days stay hidden for good; an ended link
-`cut`s what is after today (the past stays with the trainer); deleting the student's account removes their entries
-from every agenda, `TRAINER_MODE` on or not. The student gets `date, time, minutes, kind, cancelled` and the trainer's
-name, today to 60 days ahead. A change to what an active student sees from today on sends one push (attendance marks
-none), as does a trainer unlinking or pausing one with something after today; the day-before reminder goes once,
-between 18:00 and 21:00, and is recorded before it is sent. Nothing of it is audited, and no name or title reaches a
+inactive pauses from tomorrow to the day before reactivation, and those days stay hidden for good: a one-off booked on
+one, or a day moved to one, is refused (`paused`), while a series may span them. An ended link
+`cut`s what is after today (the past stays with the trainer); removing a record that never went live drops its
+entries, and deleting the student's account removes theirs from every agenda, `TRAINER_MODE` on or not. The student gets `date, time, minutes, kind, cancelled` and the trainer's
+name, today to 60 days ahead. A change to the appointments of a linked student who is not inactive, from today on and
+also past those 60 days, sends one push (attendance marks send none), as does a trainer unlinking or pausing one with
+something after today; the day-before reminder goes once, between 18:00 and 21:00, is recorded before it is sent and
+expires at the trainer's midnight (the `ttl` of `sendPush`). Nothing of it is audited, and no name or title reaches a
 log. The trainer's list also carries `due`, the next assessment asked for and not yet booked (only with the
 `assessments` share).
 
@@ -372,7 +375,7 @@ card of Home (`components/TodayAgenda.jsx`), the week at `/agenda` (`views/train
 the student's page, all kept in memory only. The student has a Home card (`components/NextAppointment.jsx`) and
 `/agenda` (`views/StudentAgenda.jsx`), out of a copy per account in `localStorage` (`lib/agenda-cache.js`, refreshed by
 `lib/agenda-sync.js` and `components/AgendaSync.jsx`), cleared on sign-out, account switch, account deletion, leaving
-the trainer and a 404; never in `useStore`, IndexedDB or a backup.
+the trainer and the server's own 404 (one with its `error` field); never in `useStore`, IndexedDB or a backup.
 
 ### Sync
 

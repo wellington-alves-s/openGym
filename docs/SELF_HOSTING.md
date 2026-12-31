@@ -503,8 +503,8 @@ TRAINER_MODE=1             # personal trainers and their students
   and enabling the account again does not bring the links back. The trainer's unfinished physical
   assessments of the student are deleted; the concluded ones stay with the student, and a new
   trainer sees none of them. Deleting a trainer account also
-  deletes the trainer's folder of student records, invoices and billing history included, and their
-  cash book. Unlinking
+  deletes the trainer's folder of student records, invoices and billing history included, their
+  cash book and their agenda. Unlinking
   ends the student's billing plan; the invoices already issued stay with the trainer, and their
   payment links keep working, except while the trainer's account is disabled.
 - **Leaving is for good, for now.** A student who leaves their trainer keeps a plain account of
@@ -649,8 +649,8 @@ TRAINER_MODE=1             # personal trainers and their students
   or rolling the api back to a version without it, removes the prescribed routines from the
   students' devices the next time their app checks; turning it back on brings them back. Make sure
   every student has an up-to-date app: an older build lets them edit the prescribed routines. While
-  it is off, payment links stop working and no invoice is issued; the billing files and the cash books
-  stay. Turning it
+  it is off, payment links stop working and no invoice is issued; the billing files, the cash books
+  and the agendas stay, but no appointment is shown and no reminder is sent. Turning it
   back on issues the invoices for the due dates that passed meanwhile, with those past dates. Any of
   them overdue by more than the pause days pauses new training and meal plans for a student who has the pause switched
   on. To avoid that, mark students inactive before switching off and reactivate them after it is back
@@ -955,7 +955,8 @@ tar czf opengym-backup-$(date +%F).tar.gz data/
 
 That archive contains all profiles, passkeys and workout history — and, if the activity log is
 on, `audit.log` with everyone's sign-in times. With [trainer mode](#trainer-mode-optional) it also
-holds financial records: trainers' Pix keys, every invoice and the trainers' cash books. And
+holds financial records: trainers' Pix keys, every invoice and the trainers' cash books, and the
+trainers' agendas: who has an appointment when, and the trainers' own commitments. And
 `data/files/` holds the PDFs and photos students and trainers exchanged, medical exams included,
 unencrypted: whoever can read the folder or the archive can read them. No device keeps a copy to
 upload again, so never leave that folder out. `data/diary/` holds the students' food diaries, health
