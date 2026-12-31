@@ -145,7 +145,8 @@ const noteOf = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 function rowOf(sent, fields, at, marks) {
   if (!isObj(sent)) return null
   const note = noteOf(sent.note, TEST_LIMITS.note)
-  if (!note && Object.keys(fields).every(k => CHOICES.includes(k) || isBlank(sent[k]))) return null
+  const empty = v => isBlank(v) || (typeof v === 'string' && !v.trim())
+  if (empty(note) && Object.keys(fields).every(k => CHOICES.includes(k) || empty(sent[k]))) return null
   const row = {}
   const wrong = []
   for (const [key, keep] of Object.entries(fields)) {
@@ -154,6 +155,7 @@ function rowOf(sent, fields, at, marks) {
     else row[key] = kept
   }
   if (wrong.length) { marks.push(...wrong); return null }
+  if ('exId' in fields && sent.bell === true) row.bell = true
   // The estimate is kept as it was made, never worked out here.
   const est = numberIn(sent.est, TEST_RANGES.est)
   if ('exId' in fields && FORMULA_IDS.includes(sent.formula) && est !== undefined) Object.assign(row, { formula: sent.formula, est })
@@ -190,7 +192,7 @@ function postureOf(sent, marks) {
     const given = isObj(sent) ? sent[region] : undefined
     if (!isObj(given)) continue
     const note = noteOf(given.note, TEST_LIMITS.postureNote)
-    if (!isObj(given.devs)) { if (note) marks.push(`posture.${region}`); continue }
+    if (!isObj(given.devs)) { if (note.trim()) marks.push(`posture.${region}`); continue }
     const devs = {}
     for (const dev of Object.keys(known)) if (given.devs[dev] !== undefined) devs[dev] = given.devs[dev]
     const wrong = Object.keys(given.devs).some(k => !Object.hasOwn(known, k))

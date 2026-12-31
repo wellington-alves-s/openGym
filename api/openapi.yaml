@@ -7646,6 +7646,7 @@ components:
                   name: { type: string, maxLength: 120 }
                   kg: { type: number, minimum: 0.5, maximum: 1000 }
                   reps: { type: integer, minimum: 1, maximum: 30 }
+                  bell: { type: boolean, enum: [true], description: The load is that of one dumbbell or kettlebell. }
                   formula: { type: string, enum: [epley, brzycki, lombardi, oconner, mayhew, wathan, lander, weighted] }
                   est: { type: number, minimum: 0.5, maximum: 3000 }
                   note: { type: string, maxLength: 300 }

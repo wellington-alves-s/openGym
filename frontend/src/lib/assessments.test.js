@@ -19,7 +19,7 @@ const content = (over = {}) => ({
 const BENCH = { exId: '0025', name: 'barbell bench press', kg: 100, reps: 5 }
 const TESTS = {
   custom: [{ value: -12.5, unit: ' s ', name: ' Plank ' }, { name: 'Plank', unit: '', value: 0, note: 'no unit' }],
-  oneRm: [{ note: 'n', est: 116.7, formula: 'epley', ...BENCH }, { exId: '0001', name: 'x', kg: 20, reps: 20 }],
+  oneRm: [{ note: 'n', est: 116.7, formula: 'epley', ...BENCH }, { exId: '0001', name: 'x', kg: 20, reps: 20, bell: true }],
   vjump: { cm: 40 }, hjump: { cm: 180.50049 }, pushups: { knees: true, reps: 0 }, situps: { reps: 30, note: '' },
   wells: { note: 'a', zero: 23, cm: 30.5 },
 }
@@ -124,6 +124,9 @@ describe('the parts beside the values', () => {
     ['knees ticked alone', one('pushups', { knees: true }), []],
     ['an empty 1RM row', rows('oneRm', [{}]), []],
     ['an empty own test', rows('custom', [{ name: '', unit: '', value: null, note: '' }]), []],
+    ['an own test of spaces', rows('custom', [{ name: ' ', unit: '  ', note: ' \n ' }]), []],
+    ['a note of spaces', one('situps', { note: '  ' }), []],
+    ['a posture note of spaces without a state', { posture: { knees: { note: '  ' } } }, []],
     ['a note without a result', one('situps', { note: 'x' }), ['situps.reps']],
     ['a note and a zero without a reach', one('wells', { zero: 23, note: 'x' }), ['wells.cm']],
     ['a reach without the zero', one('wells', { cm: 20 }), ['wells.zero']],
@@ -183,6 +186,17 @@ describe('the parts beside the values', () => {
     ['a formula alone', { formula: 'epley' }],
   ])('keeps a 1RM row and never works out the estimate: %s', (_, extra) => {
     expect(validContent(content(rows('oneRm', [{ ...BENCH, ...extra }]))).tests.oneRm).toEqual([BENCH])
+  })
+
+  it('keeps the bell of a 1RM row only when it is true', () => {
+    const of = bell => content(rows('oneRm', [{ ...BENCH, formula: 'epley', est: 120, bell }]))
+    expect(Object.keys(validContent(of(true)).tests.oneRm[0])).toEqual(['exId', 'name', 'kg', 'reps', 'bell', 'formula', 'est'])
+    expect(JSON.stringify(validContent(of(true)))).toBe(JSON.stringify(server.contentOf(of(true), NOW)))
+    for (const bell of [false, 1, 'true']) {
+      expect(server.contentOf(of(bell), NOW)).toEqual({ code: 'bad-test', field: 'oneRm.0.bell' })
+      expect(validContent(of(bell)).tests.oneRm[0]).toEqual({ ...BENCH, formula: 'epley', est: 120 })
+      expect(outOfRange(of(bell))).toEqual([])
+    }
   })
 
   it('cuts the notes and the exercise name to what is kept', () => {

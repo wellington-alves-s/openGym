@@ -226,6 +226,14 @@ test('a list takes ten rows, each exercise and each name with unit once', () => 
   assert.equal(tests({ custom: [OWN, { ...OWN, unit: '' }] }).tests.custom.length, 2);
 });
 
+test('a 1RM row may say it was lifted with one of a pair of bells', () => {
+  const [row] = tests({ oneRm: [{ note: 'n', est: 93.3, formula: 'epley', bell: true, ...RM }] }).tests.oneRm;
+  assert.equal(JSON.stringify(row), '{"exId":"bench","name":"Bench","kg":80,"reps":5,"bell":true,"formula":"epley","est":93.3,"note":"n"}');
+  assert.equal('bell' in tests({ oneRm: [RM] }).tests.oneRm[0], false);
+  for (const bell of [false, 1, 'true', null]) badTest({ oneRm: [{ ...RM, bell }] }, 'oneRm.0.bell');
+  badTest({ custom: [{ ...OWN, bell: true }] }, 'custom.0.bell');
+});
+
 test('unknown names are refused, inherited ones too', () => {
   for (const k of ['nope', 'constructor']) {
     badTest({ [k]: { reps: 1 } }, k);

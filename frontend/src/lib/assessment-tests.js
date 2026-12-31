@@ -6,7 +6,7 @@ import { ageAt } from './body-profile.js'
 import { isBellEx } from './dumbbells.js'
 import { EXIDX, isAssisted, isBodyweightEq, isCardio, isCustomEx, isHold, isLoadedEq } from './exercises.js'
 import { exerciseNameText } from './format.js'
-import { t, tn } from './i18n-core.js'
+import { dateLocale, t, tn } from './i18n-core.js'
 import { FORMULA_NAMES, estimate1RM } from './onerm.js'
 
 // [from age, fair, good, very good, excellent] in cm with the zero of the box at 26 cm; each row covers ten years.
@@ -77,6 +77,12 @@ const formulaName = id => FORMULA_NAMES[id] ?? t('Blend of all')
 const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName(dev) + (side === true ? '' : `: ${sideName(side)}`)).join(', ')
   || t('No deviation')
 
+// The load of a dumbbell or kettlebell is that of one. `bell` says so where the exercise is unknown to the reader.
+const isBell = row => row.bell || isBellEx(row.exId)
+const perBell = text => t('{0} per dumbbell', text)
+// A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
+const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
+
 // The level of a reach, or why it has none, from the sex and the age on the date of the record.
 function wellsText({ date, profile }, { cm, zero }) {
   const { level, reason } = wellsRating(cm, zero, profile.sex, ageAt(profile.birthDate, date))
@@ -88,8 +94,8 @@ function wellsText({ date, profile }, { cm, zero }) {
 /** The tests of the person's own that the records hold, each name and unit once. */
 export function customSuggestions(records) {
   const seen = new Map()
-  for (const { tests } of records) {
-    for (const { name, unit } of tests?.custom ?? []) seen.set(JSON.stringify([name, unit]), { name, unit })
+  for (const record of records) {
+    for (const { name, unit } of validContent(record).tests?.custom ?? []) seen.set(JSON.stringify([name, unit]), { name, unit })
   }
   return [...seen.values()]
 }
@@ -115,9 +121,12 @@ export function testSeries(S) {
     if (hjump) add('hjump', testName('hjump'), 'cm', hjump.cm)
     if (vjump) add('vjump', testName('vjump'), 'cm', vjump.cm)
     for (const row of oneRm) {
-      if (row.est !== undefined) add(`oneRm:${row.exId}`, t('1RM: {0}', exerciseLabel(row)), fieldUnit('weightKg', S.unit), toShown('weightKg', row.est, S.unit))
+      if (row.est === undefined) continue
+      const name = t('1RM: {0}', exerciseLabel(row))
+      add(`oneRm:${row.exId}`, isBell(row) ? perBell(name) : name, fieldUnit('weightKg', S.unit), toShown('weightKg', row.est, S.unit))
     }
-    for (const row of custom) add(`custom:${row.name}|${row.unit}`, row.name, row.unit, row.value)
+    // As JSON: a name or a unit may hold any separator.
+    for (const row of custom) add(`custom:${JSON.stringify([row.name, row.unit])}`, row.name, row.unit, row.value)
   }
   const rank = line => SERIES_ORDER.indexOf(line.id.split(':')[0])
   return [...series.values()].sort((a, b) => rank(a) - rank(b))
@@ -132,23 +141,24 @@ export function partSections(content, unit, day) {
   const { tests = {}, posture = {}, nextDate, fatGoal } = record
   const { wells, situps, pushups, hjump, vjump, oneRm = [], custom = [] } = tests
   const row = (label, value, note) => (note ? [label, value, note] : [label, value])
-  const kg = v => showValue('weightKg', v, unit)
+  // Pounds are a conversion, rounded as every weight in the app; kilograms are the kept number.
+  const kg = v => (unit === 'lb' ? showValue('weightKg', v, unit) : exact(v) + ' kg')
   const reps = n => tn('{0} rep', '{0} reps', n)
 
   const done = [
-    ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', fmtValue(wells.cm), wells.zero), wells.note), [t('Classification'), wellsText(record, wells)]] : []),
+    ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', exact(wells.cm), wells.zero), wells.note), [t('Classification'), wellsText(record, wells)]] : []),
     ...(situps ? [row(testName('situps'), reps(situps.reps), situps.note)] : []),
     ...(pushups ? [row(pushupsName(pushups), reps(pushups.reps), pushups.note)] : []),
-    ...(hjump ? [row(testName('hjump'), fmtValue(hjump.cm) + ' cm', hjump.note)] : []),
-    ...(vjump ? [row(testName('vjump'), fmtValue(vjump.cm) + ' cm', vjump.note)] : []),
+    ...(hjump ? [row(testName('hjump'), exact(hjump.cm) + ' cm', hjump.note)] : []),
+    ...(vjump ? [row(testName('vjump'), exact(vjump.cm) + ' cm', vjump.note)] : []),
     ...oneRm.flatMap(r => [
-      row(t('1RM: {0}', exerciseLabel(r)), `${isBellEx(r.exId) ? t('{0} per dumbbell', kg(r.kg)) : kg(r.kg)} × ${reps(r.reps)}`, r.note),
+      row(t('1RM: {0}', exerciseLabel(r)), `${isBell(r) ? perBell(kg(r.kg)) : kg(r.kg)} × ${reps(r.reps)}`, r.note),
       ...(r.est !== undefined ? [
-        [t('Estimated 1RM ({0})', formulaName(r.formula)), kg(r.est)],
-        [t('Training loads'), loadsOf(r.est).map(([p, load]) => `${p}%: ${kg(load)}`).join(' · ')],
+        [t('Estimated 1RM ({0})', formulaName(r.formula)), isBell(r) ? perBell(kg(r.est)) : kg(r.est)],
+        [isBell(r) ? perBell(t('Training loads')) : t('Training loads'), loadsOf(r.est).map(([p, load]) => `${p}%: ${kg(load)}`).join(' · ')],
       ] : []),
     ]),
-    ...custom.map(r => row(r.name, `${fmtValue(r.value)} ${r.unit}`.trim(), r.note)),
+    ...custom.map(r => row(r.name, `${exact(r.value)} ${r.unit}`.trim(), r.note)),
   ]
   const seen = Object.keys(POSTURE).filter(k => posture[k])
     .map(k => row(regionName(k), devsText(posture[k].devs), posture[k].note))
@@ -181,10 +191,11 @@ export function partRows(record) {
     ...(vjump ? one(testName('vjump'), vjump.cm, 'cm', vjump.note) : []),
     ...oneRm.flatMap(r => {
       const name = t('1RM: {0}', exerciseLabel(r))
+      const unit = isBell(r) ? perBell('kg') : 'kg'
       return [
-        [t('{0}: load', name), r.kg, isBellEx(r.exId) ? t('{0} per dumbbell', 'kg') : 'kg'],
+        [t('{0}: load', name), r.kg, unit],
         [t('{0}: repetitions', name), r.reps, reps],
-        ...(r.est !== undefined ? [[t('{0}: estimated 1RM ({1})', name, formulaName(r.formula)), r.est, 'kg']] : []),
+        ...(r.est !== undefined ? [[t('{0}: estimated 1RM ({1})', name, formulaName(r.formula)), r.est, unit]] : []),
         ...analysis(name, r.note),
       ]
     }),

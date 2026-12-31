@@ -64,7 +64,7 @@ const TEST_FIELDS = {
   oneRm: {
     exId: v => (typeof v === 'string' && v !== '' && v.length <= TEST_LIMITS.exId ? v : undefined),
     name: trimmed(1, TEST_LIMITS.exName),
-    kg: num(TEST_RANGES.kg), reps: whole(TEST_RANGES.reps), formula: oneOf(FORMULA_IDS), est: num(TEST_RANGES.est),
+    kg: num(TEST_RANGES.kg), reps: whole(TEST_RANGES.reps), bell: oneOf([true]), formula: oneOf(FORMULA_IDS), est: num(TEST_RANGES.est),
   },
   custom: { name: trimmed(1, TEST_LIMITS.name), unit: trimmed(0, TEST_LIMITS.unit), value: num(TEST_RANGES.custom) },
 };
@@ -78,6 +78,8 @@ function rowOf(sent, fields) {
   if (unknown !== undefined) return { bad: unknown };
   const row = {};
   for (const [key, keep] of Object.entries(fields)) {
+    // Said only of a weight that is one of a pair, which the reader may not be able to tell from the exercise.
+    if (key === 'bell' && sent.bell === undefined) continue;
     // The estimate is optional, but it and the formula that made it come together.
     if ((key === 'formula' || key === 'est') && sent.formula === undefined && sent.est === undefined) continue;
     const kept = keep(sent[key]);

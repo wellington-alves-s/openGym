@@ -112,6 +112,11 @@ describe('labels', () => {
     const records = [rec('2026-02-01', custom(['Plank', 's'], ['Grip', 'kg'])), rec('2026-01-01', custom(['Plank', 's'], ['Plank', 'min'])), rec('2026-01-02')]
     expect(customSuggestions(records)).toEqual([{ name: 'Plank', unit: 's' }, { name: 'Grip', unit: 'kg' }, { name: 'Plank', unit: 'min' }])
   })
+
+  it('suggests nothing from a spoiled record', () => {
+    const spoiled = [{}, 'x', 5, [null]].map(custom => rec('2026-01-01', { custom }))
+    expect(customSuggestions([...spoiled, rec('2026-01-02', null)])).toEqual([])
+  })
 })
 
 describe('testSeries', () => {
@@ -135,7 +140,7 @@ describe('testSeries', () => {
       ['hjump', 'Horizontal jump', 'cm', [180]],
       ['vjump', 'Vertical jump', 'cm', [40]],
       [`oneRm:${barbell.id}`, `1RM: ${exerciseNameText(barbell)}`, 'kg', [100, 120]],
-      ['custom:Plank|s', 'Plank', 's', [60]],
+      ['custom:["Plank","s"]', 'Plank', 's', [60]],
     ])
     expect(series[0].points[0]).toEqual({ t: new Date('2026-01-01T12:00:00').getTime(), d: '2026-01-01', y: 23.1 })
   })
@@ -143,6 +148,13 @@ describe('testSeries', () => {
   it('shows the 1RM in the unit of the profile', () => {
     expect(testSeries({ unit: 'lb', sheets }).find(s => s.id.startsWith('oneRm')).unit).toBe('lb')
     expect(testSeries({ unit: 'lb', sheets }).find(s => s.id.startsWith('oneRm')).points[0].y).toBe(220.46)
+  })
+
+  it('keeps two own tests apart whatever is in the name and the unit', () => {
+    const custom = [{ name: 'a|b', unit: 'c', value: 1 }, { name: 'a', unit: 'b|c', value: 2 }]
+    const series = testSeries({ unit: 'kg', sheets: { a: rec('2026-01-01', { custom }) } })
+    expect(series.map(s => [s.label, s.unit, s.points.map(p => p.y)])).toEqual([['a|b', 'c', [1]], ['a', 'b|c', [2]]])
+    expect(new Set(series.map(s => s.id)).size).toBe(2)
   })
 
   it('is empty without sheets', () => {
@@ -186,6 +198,27 @@ describe('partSections and partRows', () => {
     expect(partSections(c, 'lb', day)[0].rows).toEqual([['1RM: Sled thing', '220.46 lb × 2 reps']])
     const single = rec('2026-12-29', { situps: { reps: 1 }, oneRm: [{ exId: 'trainer-only', name: 'Sled thing', kg: 100, reps: 1 }] })
     expect(partSections(single, 'kg', day)[0].rows.map(r => r[1])).toEqual(['1 rep', '100 kg × 1 rep'])
+  })
+
+  it('says per dumbbell for a row marked so, of an exercise the reader does not have', () => {
+    const c = rec('2026-12-29', { oneRm: [{ exId: 'trainer-only', name: 'Curl', kg: 20, reps: 5, bell: true, formula: 'epley', est: 23.3 }] })
+    expect(partSections(c, 'kg', day)[0].rows).toEqual([
+      ['1RM: Curl', '20 kg per dumbbell × 5 reps'],
+      ['Estimated 1RM (Epley)', '23.3 kg per dumbbell'],
+      ['Training loads per dumbbell', '50%: 11.65 kg · 60%: 13.98 kg · 70%: 16.31 kg · 80%: 18.64 kg · 90%: 20.97 kg'],
+    ])
+    expect(partRows(c)).toEqual([
+      ['1RM: Curl: load', 20, 'kg per dumbbell'], ['1RM: Curl: repetitions', 5, 'reps'], ['1RM: Curl: estimated 1RM (Epley)', 23.3, 'kg per dumbbell'],
+    ])
+    expect(testSeries({ unit: 'kg', sheets: { a: c } }).map(s => s.label)).toEqual(['1RM: Curl per dumbbell'])
+  })
+
+  it('shows a test value as it is kept, to three decimals', () => {
+    const c = rec('2026-12-29', {
+      wells: { cm: 22.996, zero: 26 }, hjump: { cm: 180.125 }, oneRm: [{ exId: 'trainer-only', name: 'Sled', kg: 100.125, reps: 1 }],
+      custom: [{ name: 'Gap', unit: 'm', value: 0.004 }],
+    })
+    expect(partSections(c, 'kg', day)[0].rows.map(r => r[1])).toEqual(['22.996 cm, zero at 26 cm', 'Needs improvement', '180.125 cm', '100.125 kg × 1 rep', '0.004 m'])
   })
 
   it('says why a reach is not classified', () => {
