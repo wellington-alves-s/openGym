@@ -432,6 +432,20 @@ test('cut: a day brought forward to today or earlier stays', () => {
   for (const b of [later, ok(remove(later, ID, '2027-03-16'))]) assert.deepEqual(dates(listRange(cut(b, who, today), ...MARCH)), ['2027-03-09']);
 });
 
+test('cut: inside a pause, then resumed, only the days before the pause are left', () => {
+  const b = resume(cut(pause(agendaOf([ID, WEEKLY]), who, today), who, '2027-03-16'), who, '2027-03-18');
+  assert.deepEqual(dates(listRange(b, '2027-03-01', '2027-04-30')), ['2027-03-09']);
+});
+
+test('cut: after a split, the past of the old series stays and the new one goes', () => {
+  const a = ok(save(agendaOf([ID, WEEKLY]), ID, { ...WEEKLY, from: '2027-03-16', newId: NEW, time: '08:00' }));
+  const b = cut(a, who, today);
+  assert.deepEqual(b.entries.map(e => [e.id, e.cut]), [[ID, today]]);
+  assert.deepEqual(dates(listRange(b, '2027-03-01', '2027-04-30')), ['2027-03-09']);
+  // Once the new one has begun, both keep what is behind.
+  assert.deepEqual(listRange(cut(a, who, '2027-03-16'), '2027-03-01', '2027-04-30').map(o => [o.id, o.date]), [[ID, '2027-03-09'], [ID, '2027-03-11'], [NEW, '2027-03-16']]);
+});
+
 test('drop removes entries, pauses and reminded of that student only', () => {
   const other = { ...S, studentId: 'stud0002' };
   const a = { ...agendaOf([ID, WEEKLY], [NEW, other], ['entry003', P]), pauses: { [who]: [['2027-03-11', null]], stud0002: [['2027-03-12', null]] }, reminded: { [who]: today, stud0002: today } };
@@ -504,6 +518,10 @@ test('hint: shows until an assessment is booked after the record', () => {
   // Any day after the record will do, not the day itself, nor a plain session or someone else's.
   for (const date of ['2027-01-11', '2027-03-20', addDays(record.date, 730)]) assert.equal(hint(booked(date)), null);
   for (const date of [record.date, addDays(record.date, 731)]) assert.deepEqual(hint(booked(date)), due);
+  // Asked for more than two years on, a booking up to that day counts.
+  const far = { date: '2025-01-10', nextDate: '2027-03-12' };
+  for (const date of ['2027-02-01', far.nextDate]) assert.equal(hint(booked(date), far), null);
+  assert.deepEqual(hint(booked('2027-03-13'), far), due);
   assert.deepEqual(hint(agendaOf([ID, WEEKLY], [NEW, { ...S, kind: 'assessment', studentId: 'stud0002' }])), due);
   assert.deepEqual(hint(ok(mark(booked('2027-03-20'), ID, '2027-03-20', { st: 'cancelled' }))), due);
   assert.deepEqual(hint(pause(booked('2027-03-20'), who, today)), due);

@@ -416,7 +416,8 @@ function pushEndpointError(raw) {
 // older client) still gets everything, as before. A resting device with no subscription of its
 // own gets nothing: the phone in the bag must not ring for a rest timed on the desktop. The
 // client re-sends its subscription with its id on every boot, so an id that changed heals there.
-async function sendPush(userId, payload, deviceId) {
+// `ttl`, in seconds, is how long the push service keeps it for a device it cannot reach.
+async function sendPush(userId, payload, deviceId, ttl) {
   let subs = db.subs.filter(s => s.userId === userId);
   if (deviceId) subs = subs.filter(s => !s.deviceId || s.deviceId === deviceId);
   if (!subs.length) return;
@@ -438,10 +439,10 @@ async function sendPush(userId, payload, deviceId) {
       // low-urgency background push more aggressively under battery-saving modes. TTL is left
       // at the library default (long) so a briefly-offline device still gets it once reconnected,
       // rather than risking it being dropped for the sake of shaving off latency that TTL doesn't
-      // actually control anyway.
+      // actually control anyway. Only a notice that turns wrong with time passes a `ttl`.
       try {
         await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, body,
-          { urgency: 'high', timeout: PUSH_TIMEOUT_MS, agent: PUSH_AGENT });
+          { urgency: 'high', timeout: PUSH_TIMEOUT_MS, agent: PUSH_AGENT, TTL: ttl });
       } catch (e) {
         console.error('push send failed', userId, e.statusCode, e.body || e.message);
         // 404/410: the push service says the subscription is gone. 403: it refuses our VAPID

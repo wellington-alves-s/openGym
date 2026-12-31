@@ -40,6 +40,9 @@ export function localNow(tz, at = Date.now()) {
   return { date: `${g('year')}-${g('month')}-${g('day')}`, hhmm: `${g('hour')}:${g('minute')}` };
 }
 
+// The seconds left of the day on that clock.
+export const secondsLeft = (tz, at) => 86400 - minutesOf(localNow(tz, at).hhmm) * 60 - Math.floor(at / 1000) % 60;
+
 // Whether the entry itself, before any change to single days, falls on `on`.
 const isOriginal = (entry, on) => (entry.days
   ? isDate(on) && on >= entry.date && !(entry.until && on > entry.until) && entry.days.includes(weekday(on))
@@ -339,6 +342,7 @@ export function dueReminders(agenda, now) {
 // The next assessment a concluded record asks for, until one is booked after that record.
 export function dueHint(agenda, studentId, { date, nextDate }, from, to) {
   if (!nextDate || nextDate < from || nextDate > to) return null;
-  const booked = listOf(agenda, studentId, addDays(date, 1), addDays(date, 730)).some(o => o.kind === 'assessment' && o.st !== 'cancelled');
+  const last = addDays(date, 730);
+  const booked = listOf(agenda, studentId, addDays(date, 1), last > nextDate ? last : nextDate).some(o => o.kind === 'assessment' && o.st !== 'cancelled');
   return booked ? null : { studentId, date: nextDate };
 }

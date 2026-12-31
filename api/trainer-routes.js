@@ -445,8 +445,9 @@ export function trainerRoutes({
       settle();
       const saved = writeStudent(DATA, g.trainer.id, next);
       settle();
-      // Only a change of the mark: an edit that leaves it out, or repeats it, moves no pause.
-      if (inactive !== undefined && !!g.rec.inactive !== inactive) {
+      // An edit that leaves the mark out, or repeats that they are inactive, moves no pause. "Active" is always
+      // followed: it ends a pause that a damaged agenda kept from ending before.
+      if (inactive === false || (inactive && !g.rec.inactive)) {
         let ahead = false;
         const followed = followAgenda(DATA, g.trainer.id, g.rec.id, inactive
           ? (agenda, id, today) => { ahead = hasUpcoming(agenda, id, today); return pauseStudent(agenda, id, today); }

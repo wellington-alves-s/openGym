@@ -91,6 +91,51 @@ test('one notice for a change to an active student, none for invited, inactive, 
   assert.deepEqual(told(), []);
 });
 
+test('a one-off, or a day moved, into a pause is refused; a series over it, a mark and a cancel are not', async t => {
+  const s = setup(t, '2027-03-10T12:00Z');
+  await s.put('serie0001', slot({ date: '2027-03-01', days: EVERY }));
+  await s.put('entry0001', slot({ date: '2027-03-02' }));
+  const saved = readAgenda(s.DATA, COACH.id);
+  writeAgenda(s.DATA, COACH.id, { ...saved, pauses: { stud0001: [['2027-03-04', '2027-03-08']] } });
+  const before = readAgenda(s.DATA, COACH.id);
+  const refused = (r, code = 'paused') => assert.deepEqual([r.status, r.body], [400, { error: code, code }]);
+
+  for (const date of ['2027-03-04', '2027-03-08']) {
+    refused(await s.put('entry0002', slot({ date })));
+    refused(await s.put('entry0001', slot({ date })));
+    refused(await s.mark('serie0001', '2027-03-09', { date }));
+    refused(await s.mark('serie0001', '2027-03-09', { date, st: 'done' }));
+  }
+  assert.deepEqual(readAgenda(s.DATA, COACH.id), before);
+
+  const ok = r => assert.equal(r.status, 200, JSON.stringify(r.body));
+  ok(await s.put('entry0002', slot({ date: '2027-03-09' })));
+  ok(await s.put('entry0003', slot({ date: '2027-03-05', studentId: 'stud0003' })));
+  ok(await s.put('serie0002', slot({ date: '2027-03-02', days: EVERY })));
+  ok(await s.mark('serie0001', '2027-03-05', { st: 'done' }));
+  ok(await s.mark('serie0001', '2027-03-06', { st: 'cancelled' }));
+  ok(await s.mark('serie0001', '2027-03-05', { date: '2027-03-09' }));   // out of it
+  // A mark that repeats the day as it is moves nothing.
+  ok(await s.mark('serie0001', '2027-03-07', { st: 'missed', date: '2027-03-07', time: '10:00', minutes: 60 }));
+
+  // Booked before the pause, its answer lost: sent again it is still a retry.
+  writeAgenda(s.DATA, COACH.id, { ...saved, pauses: { stud0001: [['2027-03-01', '2027-03-08']] } });
+  ok(await s.put('entry0001', slot({ date: '2027-03-02' })));
+
+  // Still inactive: that is the reason to give.
+  writeStudent(s.DATA, COACH.id, { id: 'stud0001', name: 'A', status: 'active', inactive: true });
+  writeAgenda(s.DATA, COACH.id, { ...saved, pauses: { stud0001: [['2027-03-11', null]] } });
+  refused(await s.put('entry0004', slot({ date: '2027-03-12' })), 'inactive');
+});
+
+test('a record that answers for another id, as in a folder that ignores case, books nothing', async t => {
+  const s = setup(t, '2027-03-10T12:00Z');
+  const folder = path.join(s.DATA, 'trainers', COACH.id, 'students');
+  fs.writeFileSync(path.join(folder, 'other0002.json'), fs.readFileSync(path.join(folder, 'stud0002.json')));
+  assert.equal((await s.put('entry0001', slot({ studentId: 'other0002' }))).status, 404);
+  assert.equal((await s.put('entry0001', slot({ studentId: 'stud0002' }))).status, 200);
+});
+
 test('a notice that fails does not fail what is saved', async t => {
   const logged = t.mock.method(console, 'error', () => {});
   const s = setup(t, '2027-03-10T12:00Z', { sendPush: async () => { throw new Error('push down'); } });
@@ -245,8 +290,9 @@ test('reminder: one push per student for tomorrow, a second run sends nothing', 
   s.write([cancelled, s.entry('stud0001', '15:00'), s.entry('stud0001', '09:30')]);
   let onDisk;
   const sent = [];
-  await s.run(EVENING, async (to, payload) => { onDisk = readAgenda(s.DATA, COACH.id).reminded; sent.push([to, payload]); });
-  assert.deepEqual(sent, [['stud0001', { title: 'openGym', body: 'Tomorrow at 09:30: you have an appointment with Ana', tag: 'agenda-reminder', open: '#/agenda' }]]);
+  await s.run(EVENING + 40000, async (...args) => { onDisk = readAgenda(s.DATA, COACH.id).reminded; sent.push(args); });
+  // Kept by the push service until midnight in São Paulo, 5 h 29 min 20 s on: "tomorrow" is wrong after it.
+  assert.deepEqual(sent, [['stud0001', { title: 'openGym', body: 'Tomorrow at 09:30: you have an appointment with Ana', tag: 'agenda-reminder', open: '#/agenda' }, undefined, 19760]]);
   assert.deepEqual(onDisk, { stud0001: '2027-03-11' });   // written before anything is sent
   assert.deepEqual(await s.run(), []);
 });
@@ -289,5 +335,8 @@ test('reminder: a damaged agenda of one trainer does not stop the next', async t
   await s.run(EVENING, async to => { sent.push(to); throw new Error('push down'); });
   assert.deepEqual(sent, ['stud0001', 'stud0003']);   // nor does a send that fails
   assert.equal(logged.mock.callCount(), 3);
-  assert.doesNotMatch(logged.mock.calls.map(c => c.arguments.join(' ')).join('\n'), /Name |agenda\.json/);
+  const log = logged.mock.calls.map(c => c.arguments.join(' ')).join('\n');
+  assert.doesNotMatch(log, /Name |agenda\.json/);
+  assert.match(log, /could not remind the students of coachAAA Error/);
+  assert.equal(fs.readFileSync(path.join(s.DATA, 'trainers', COACH.id, 'agenda.json'), 'utf8'), '{nope');
 });

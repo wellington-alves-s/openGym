@@ -1,7 +1,7 @@
 /* The routes of the trainer's agenda (agenda.js), and the student's own view of it. Spread into
  * trainer-routes.js's table, so they exist only with TRAINER_MODE on. Nothing of it is audited. No
  * `await` between reading the file and writing it, so two writes cannot lose each other. */
-import { AGENDA_LIMITS, addDays, dueHint, dueReminders, listRange, localNow, markDay, removeEntry, saveEntry, studentItems } from './agenda.js';
+import { AGENDA_LIMITS, addDays, dueHint, dueReminders, listRange, localNow, markDay, paused, removeEntry, saveEntry, secondsLeft, studentItems } from './agenda.js';
 import { agendaTrainers, readAgenda, writeAgenda } from './agenda-store.js';
 import { listAssessments } from './assessments-store.js';
 import { agendaPush } from './push-messages.js';
@@ -23,8 +23,8 @@ export function agendaKey(req, pathname) {
 }
 
 // Not awaited: a notice that fails never fails what is saved, nor holds the next one back.
-function tell(sendPush, langOf, studentId, kind, trainerName, time) {
-  (async () => sendPush(studentId, agendaPush(langOf(studentId), kind, trainerName, time)))()
+function tell(sendPush, langOf, studentId, kind, trainerName, time, ttl) {
+  (async () => sendPush(studentId, agendaPush(langOf(studentId), kind, trainerName, time), undefined, ttl))()
     .catch(e => console.error('agenda: could not notify', e.message));
 }
 
@@ -47,9 +47,10 @@ export function remindAgenda({ DATA, db, sendPush, langOf, now = Date.now() }) {
       if (!due.length) continue;
       // fromEntries and spread keep an id like `__proto__` a key.
       writeAgenda(DATA, trainerId, { ...agenda, reminded: { ...agenda.reminded, ...Object.fromEntries(due.map(d => [d.studentId, d.date])) } });
-      for (const { studentId, time } of due) tell(sendPush, langOf, studentId, 'reminder', trainer.name, time);
-    } catch (e) {   // ids and the code only: the message of a damaged file names its path
-      console.error('agenda: could not remind the students of', trainerId, e.code || 'damaged file');
+      // Delivered after midnight, "tomorrow" would be the wrong day.
+      for (const { studentId, time } of due) tell(sendPush, langOf, studentId, 'reminder', trainer.name, time, secondsLeft(agenda.tz, now));
+    } catch (e) {   // the id and the kind only: the message of a damaged file names its path
+      console.error('agenda: could not remind the students of', trainerId, e.code || e.name);
     }
   }
 }
@@ -66,13 +67,16 @@ export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAn
     return { trainer, id: req.itemId, agenda: readAgenda(DATA, trainer.id) };
   };
 
-  // Whether a time may be booked for this student; false after the answer.
-  const bookable = (res, trainer, studentId) => {
+  // Whether a time may be booked for this student, on `date` when it is a single day: one inside a pause
+  // would never be listed. False after the answer.
+  const bookable = (res, trainer, agenda, studentId, date) => {
     const rec = readStudent(DATA, trainer.id, studentId);
     // As for the student's page: once active, the account has to still be this trainer's.
-    if (!rec || (rec.status === 'active' && !canAccessStudent(db, trainer, studentId))) hidden(res);
+    // The id is compared too: a disk that ignores case finds the record under another spelling.
+    if (!rec || rec.id !== studentId || (rec.status === 'active' && !canAccessStudent(db, trainer, studentId))) hidden(res);
     else if (rec.status === 'unlinked') refuse(res, 'unlinked');
     else if (rec.inactive === true) refuse(res, 'inactive');
+    else if (date && paused(agenda, studentId, date)) refuse(res, 'paused');
     else return true;
     return false;
   };
@@ -126,7 +130,7 @@ export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAn
       const saved = (body.from != null && out.agenda.entries.find(e => e.id === body.newId)) || out.agenda.entries.find(e => e.id === id);
       // A change of when, not a retry nor the zone alone, needs a student who can still be booked.
       const { studentId } = agenda.entries.find(e => e.id === id) ?? saved;
-      if (out.agenda.entries !== agenda.entries && studentId && !bookable(res, trainer, studentId)) return;
+      if (out.agenda.entries !== agenda.entries && studentId && !bookable(res, trainer, agenda, studentId, saved.days ? null : saved.date)) return;
       commit(trainer, agenda, out);
       const from = saved.days && saved.date < today ? today : saved.date;
       const clash = listRange(out.agenda, from, addDays(from, AGENDA_LIMITS.range - 1)).some(o => o.id === saved.id && o.clash);
@@ -140,11 +144,13 @@ export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAn
       const on = req.onDate;
       const out = markDay(agenda, id, on, body, localNow(body.tz || agenda.tz).date);
       if (out.code) return refuse(res, out.code);
-      const entry = out.agenda.entries.find(e => e.id === id);
-      const moves = [body.date, body.time, body.minutes].some(v => v !== undefined);
-      if (moves && out.agenda.entries !== agenda.entries && entry.studentId && !bookable(res, trainer, entry.studentId)) return;
+      const dayOf = a => a.entries.find(e => e.id === id).ex[on] ?? {};
+      const was = dayOf(agenda), is = dayOf(out.agenda), date = is.date ?? on;
+      const { studentId } = out.agenda.entries.find(e => e.id === id);
+      // `ex` keeps what differs from the series, so a mark that repeats the day as it was moves nothing.
+      const moved = ['date', 'time', 'minutes'].some(k => was[k] !== is[k]);
+      if (moved && studentId && !bookable(res, trainer, agenda, studentId, date)) return;
       commit(trainer, agenda, out);
-      const date = entry.ex[on]?.date ?? on;
       json(res, 200, { ok: true, clash: listRange(out.agenda, date, date).some(o => o.id === id && o.on === on && o.clash) });
     },
 

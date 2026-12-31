@@ -3999,7 +3999,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: book or change an appointment</span>
   </summary>
   <div class="ep-body">
-<p>Creates the entry with this id, or changes a one-off one; the student and the kind stay. With <code>days</code> it repeats every week, and a series is changed only with <code>from</code>: the old one ends the day before and <code>newId</code> takes over (when <code>from</code> is at or before its first day the entry keeps its id). Sending the same request again changes nothing, and with other values it changes the series the first one made (<code>bad-id</code> when <code>newId</code> is any other entry). Booking, and any change of date, time, duration or repetition, needs a record of an invited or active student who is not inactive; an unknown or foreign one answers 404. Up to 2000 entries. An active student is notified when an appointment from today on changes. &quot;Today&quot; is read in <code>tz</code>, else in the zone stored last. Approved trainers only.</p>
+<p>Creates the entry with this id, or changes a one-off one; the student and the kind stay. With <code>days</code> it repeats every week, and a series is changed only with <code>from</code>: the old one ends the day before and <code>newId</code> takes over (when <code>from</code> is at or before its first day the entry keeps its id). Sending the same request again changes nothing, and with other values it changes the series the first one made (<code>bad-id</code> when <code>newId</code> is any other entry). Booking, and any change of date, time, duration or repetition, needs a record of an invited or active student who is not inactive; an unknown or foreign one answers 404. A single date on which the student was inactive is refused (<code>paused</code>), since those days are never listed; a series may span them. Up to 2000 entries. An active student is notified when an appointment from today on changes. &quot;Today&quot; is read in <code>tz</code>, else in the zone stored last. Approved trainers only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -4010,24 +4010,24 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
 </div>
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
   <div class="prow">
-    <span class="p-name">kind<em class="p-req" title="required">required</em></span>
+    <span class="p-name">kind</span>
     <span class="p-type">&quot;session&quot; | &quot;assessment&quot; | &quot;personal&quot;</span>
-    <span class="p-desc"></span>
+    <span class="p-desc">Required without <code>from</code>. With it, the kind of the series when left out, and no other is taken.</span>
   </div>
   <div class="prow">
     <span class="p-name">studentId</span>
     <span class="p-type">string</span>
-    <span class="p-desc">Required unless <code>kind</code> is <code>personal</code>.</span>
+    <span class="p-desc">Required without <code>from</code>, unless <code>kind</code> is <code>personal</code>. With it, the student of the series when left out, and no other is taken.</span>
   </div>
   <div class="prow">
     <span class="p-name">title</span>
     <span class="p-type">string <span class="p-hint">(&le; 80 chars)</span></span>
-    <span class="p-desc">A personal commitment only.</span>
+    <span class="p-desc">Required for a personal commitment, with <code>from</code> too. Ignored for the others.</span>
   </div>
   <div class="prow">
-    <span class="p-name">date<em class="p-req" title="required">required</em></span>
+    <span class="p-name">date</span>
     <span class="p-type">string <span class="p-hint">(date)</span></span>
-    <span class="p-desc">Of the first day. Ignored with <code>from</code>, which takes its place.</span>
+    <span class="p-desc">Of the first day. Required without <code>from</code>, which takes its place.</span>
   </div>
   <div class="prow">
     <span class="p-name">time<em class="p-req" title="required">required</em></span>
@@ -4042,7 +4042,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">days</span>
     <span class="p-type">(integer <span class="p-hint">(0&ndash;6)</span>)[]</span>
-    <span class="p-desc">Weekdays it repeats on, 0 is Sunday.</span>
+    <span class="p-desc">Weekdays it repeats on, 0 is Sunday. Required with <code>from</code>.</span>
   </div>
   <div class="prow">
     <span class="p-name">until</span>
@@ -4085,7 +4085,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-id</code> (of <code>newId</code>), <code>bad-tz</code>, <code>bad-kind</code>, <code>bad-title</code>, <code>bad-student</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>bad-days</code>, <code>bad-until</code>, <code>bad-from</code>, <code>past</code>, <code>series</code>, <code>fixed</code>, <code>too-many</code>, <code>unlinked</code> or <code>inactive</code>.</span>
+    <span class="p-desc"><code>bad-id</code> (of <code>newId</code>), <code>bad-tz</code>, <code>bad-kind</code>, <code>bad-title</code>, <code>bad-student</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>bad-days</code>, <code>bad-until</code>, <code>bad-from</code>, <code>past</code>, <code>series</code>, <code>fixed</code>, <code>too-many</code>, <code>unlinked</code>, <code>inactive</code> or <code>paused</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -4160,7 +4160,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Trainer: mark or move one day</span>
   </summary>
   <div class="ep-body">
-<p>Sets or clears (<code>st: null</code>) the mark of one day, or moves only that day of a series. A field left out stays. <code>done</code> and <code>missed</code> are for today or earlier, never for a personal commitment, and are not notified. Sending <code>date</code>, <code>time</code> or <code>minutes</code> that change the day needs the same record as booking. Up to 1000 changed days per entry. Approved trainers only.</p>
+<p>Sets or clears (<code>st: null</code>) the mark of one day, or moves only that day of a series. A field left out stays. <code>done</code> and <code>missed</code> are for today or earlier, never for a personal commitment, and are not notified. Sending <code>date</code>, <code>time</code> or <code>minutes</code> that change the day needs the same record as booking, and a date on which the student was not inactive (<code>paused</code>). Up to 1000 changed days per entry. Approved trainers only.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Parameters</p><div class="ptab">
   <div class="prow">
@@ -4213,7 +4213,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-tz</code>, <code>bad-status</code>, <code>fixed</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>future</code>, <code>too-many</code>, <code>unlinked</code> or <code>inactive</code>.</span>
+    <span class="p-desc"><code>bad-tz</code>, <code>bad-status</code>, <code>fixed</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>future</code>, <code>too-many</code>, <code>unlinked</code>, <code>inactive</code> or <code>paused</code>.</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>

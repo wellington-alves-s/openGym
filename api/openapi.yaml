@@ -4837,7 +4837,9 @@ paths:
         keeps its id). Sending the same request again changes nothing, and with other values it changes
         the series the first one made (`bad-id` when `newId` is any other entry). Booking, and any change of
         date, time, duration or repetition, needs a record of an invited or active student who is not
-        inactive; an unknown or foreign one answers 404. Up to 2000 entries. An active student is
+        inactive; an unknown or foreign one answers 404. A single date on which the student was
+        inactive is refused (`paused`), since those days are never listed; a series may span them. Up to
+        2000 entries. An active student is
         notified when an appointment from today on changes. "Today" is read in `tz`, else in the zone
         stored last. Approved trainers only.
       requestBody:
@@ -4846,15 +4848,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [kind, date, time, minutes]
+              required: [time, minutes]
               properties:
-                kind: { type: string, enum: [session, assessment, personal] }
-                studentId: { type: string, description: Required unless `kind` is `personal`. }
-                title: { type: string, maxLength: 80, description: A personal commitment only. }
-                date: { type: string, format: date, description: 'Of the first day. Ignored with `from`, which takes its place.' }
+                kind: { type: string, enum: [session, assessment, personal], description: 'Required without `from`. With it, the kind of the series when left out, and no other is taken.' }
+                studentId: { type: string, description: 'Required without `from`, unless `kind` is `personal`. With it, the student of the series when left out, and no other is taken.' }
+                title: { type: string, maxLength: 80, description: 'Required for a personal commitment, with `from` too. Ignored for the others.' }
+                date: { type: string, format: date, description: 'Of the first day. Required without `from`, which takes its place.' }
                 time: { type: string, description: '`HH:MM`.' }
                 minutes: { type: integer, minimum: 15, maximum: 480, description: Must end by midnight. }
-                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 'Weekdays it repeats on, 0 is Sunday.' }
+                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 'Weekdays it repeats on, 0 is Sunday. Required with `from`.' }
                 until: { type: string, format: date }
                 from: { type: string, format: date, description: 'This day and the following ones of a series; today or later.' }
                 newId: { type: string, description: 'With `from`: the id of the series that takes over.' }
@@ -4867,7 +4869,7 @@ paths:
             application/json:
               schema: { type: object, required: [ok, clash], properties: { ok: { type: boolean }, clash: { type: boolean } } }
         '400':
-          description: '`bad-id` (of `newId`), `bad-tz`, `bad-kind`, `bad-title`, `bad-student`, `bad-date`, `bad-time`, `bad-minutes`, `bad-days`, `bad-until`, `bad-from`, `past`, `series`, `fixed`, `too-many`, `unlinked` or `inactive`.'
+          description: '`bad-id` (of `newId`), `bad-tz`, `bad-kind`, `bad-title`, `bad-student`, `bad-date`, `bad-time`, `bad-minutes`, `bad-days`, `bad-until`, `bad-from`, `past`, `series`, `fixed`, `too-many`, `unlinked`, `inactive` or `paused`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4919,7 +4921,8 @@ paths:
         Sets or clears (`st: null`) the mark of one day, or moves only that day of a series. A field
         left out stays. `done` and `missed` are for today or earlier, never for a personal
         commitment, and are not notified. Sending `date`, `time` or `minutes` that change the day
-        needs the same record as booking. Up to 1000 changed days per entry. Approved trainers only.
+        needs the same record as booking, and a date on which the student was not inactive
+        (`paused`). Up to 1000 changed days per entry. Approved trainers only.
       requestBody:
         required: true
         content:
@@ -4940,7 +4943,7 @@ paths:
             application/json:
               schema: { type: object, required: [ok, clash], properties: { ok: { type: boolean }, clash: { type: boolean } } }
         '400':
-          description: '`bad-tz`, `bad-status`, `fixed`, `bad-date`, `bad-time`, `bad-minutes`, `future`, `too-many`, `unlinked` or `inactive`.'
+          description: '`bad-tz`, `bad-status`, `fixed`, `bad-date`, `bad-time`, `bad-minutes`, `future`, `too-many`, `unlinked`, `inactive` or `paused`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

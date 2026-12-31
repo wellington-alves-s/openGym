@@ -108,8 +108,7 @@ test('agenda: another trainer, a student, a hostile id and TRAINER_MODE off get 
     assert.equal((await del(s, id)).status, 404, id);
   }
   for (const on of ['__proto__', 'constructor', '..%2F..']) assert.equal((await mark(s, 'serie0001', on, { st: 'done' })).status, 404, on);
-  for (const studentId of ['__proto__', 'constructor', '../stud0001']) assert.equal((await put(s, 'other0001', slot({ studentId }))).status < 500, true, studentId);
-  assert.equal((await put(s, 'other0001', slot({ studentId: '__proto__' }))).status, 404);
+  for (const studentId of ['__proto__', 'constructor']) assert.equal((await put(s, 'other0001', slot({ studentId }))).status, 404, studentId);
   refused(await put(s, 'other0001', slot({ studentId: '../stud0001' })), 'bad-student');
   assert.equal(raw(s), before);
 
@@ -233,6 +232,11 @@ test('lifecycle: inactive hides what is ahead and reactivating brings the series
   await inactive(false);
   assert.deepEqual(stored(s).pauses, {});
   assert.deepEqual(await listed(s, today, day(2)), days('serie0001', 0, 1, 2));
+
+  // A pause that a damaged file kept from ending goes the next time the student is said to be active.
+  seed(s, AGENDA, agendaOf([series('serie0001', 'stud0001', today)], { stud0001: [[day(1), null]] }));
+  await inactive(false);
+  assert.deepEqual(stored(s).pauses, {});
 
   // Paused days ago: what fell in between stays hidden, and a phone number alone lifts nothing.
   seed(s, AGENDA, agendaOf([series('serie0003', 'stud0003', day(-14))], { stud0003: [[day(-5), null]] }));
