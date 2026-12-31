@@ -2616,6 +2616,23 @@ export const PT_BR_OVERRIDES = {
   'Incomplete or out of range': 'Incompleto ou fora da faixa',
   'Tests and posture need the student to accept the new text in My trainer.': 'Para os testes e a postura, o aluno precisa aceitar o novo texto em Meu personal trainer.',
   'Not marked': 'Não marcado',
+  'Change this and following': 'Alterar este e os próximos',
+  'Choose 15 to 480 minutes, ending by midnight.': 'Escolha de 15 a 480 minutos, terminando até a meia-noite.',
+  'Choose a start time': 'Escolha a hora de início',
+  'Choose a student': 'Escolha um aluno',
+  'Choose an end date with at least one of these days before it.': 'Escolha uma data final que inclua pelo menos um desses dias.',
+  'Choose at least one weekday': 'Escolha pelo menos um dia da semana',
+  'Could not load the agenda. Check your connection and try again.': 'Não foi possível carregar a agenda. Verifique a conexão e tente de novo.',
+  'Delete this appointment?': 'Excluir este horário?',
+  'End from this day': 'Encerrar a partir deste dia',
+  'End from this day?': 'Encerrar a partir deste dia?',
+  'Enter a title': 'Digite um título',
+  'Repeats': 'Repete',
+  'Repeats on': 'Repete em',
+  'Restore': 'Restaurar',
+  'Saved. It overlaps another appointment.': 'Salvo. Sobrepõe outro horário.',
+  'This student is inactive. Reactivate them to book or move a time.': 'Este aluno está inativo. Reative-o para marcar ou mudar um horário.',
+  'This student is no longer linked to you.': 'Este aluno não está mais vinculado a você.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

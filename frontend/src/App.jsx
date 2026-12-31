@@ -101,6 +101,7 @@ const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
 const FormModel = lazyView(() => import('./views/trainer/FormModel.jsx'))
 const StudentDiary = lazyView(() => import('./views/trainer/StudentDiary.jsx'))
 const StudentAssessment = lazyView(() => import('./views/trainer/StudentAssessment.jsx'))
+const TrainerAgenda = lazyView(() => import('./views/trainer/TrainerAgenda.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -362,6 +363,7 @@ function Shell() {
     // the lifter's first-launch steps, which are not theirs.
     <Routes location={l}>
       <Route path="/home" element={<TrainerHome />} />
+      <Route path="/agenda" element={<TrainerAgenda />} />
       <Route path="/students" element={<Students />} />
       <Route path="/students/:sid" element={<StudentPage />} />
       <Route path="/students/:sid/activity" element={<StudentPage tab="activity" Screen={Stats} />} />

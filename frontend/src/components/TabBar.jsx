@@ -42,8 +42,8 @@ export default function TabBar({ onStart }) {
   }
 
   // An approved trainer has no workout to start: their own tabs, and the bar of everyone else is untouched.
-  // Diet and questionnaire models have their own address and belong to Models.
-  const at = cur === 'diet-models' || cur === 'form-models' ? 'models' : cur
+  // Diet and questionnaire models have their own address and belong to Models, the agenda to Home.
+  const at = cur === 'diet-models' || cur === 'form-models' ? 'models' : cur === 'agenda' ? 'home' : cur
   if (isApprovedTrainer(user)) return (
     <nav id="tabbar">
       {tabsFor(user).map(tab => <Tab key={tab.key} active={at === tab.path.split('/')[1]} icon={tab.icon} label={t(tab.label)} onClick={() => switchTab(tab.path)} />)}
