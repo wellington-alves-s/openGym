@@ -531,9 +531,11 @@ TRAINER_MODE=1             # personal trainers and their students
   changes are not shared, and the goal the trainer prescribed shows as usual. Turning the switch
   off closes all of it at once. A fourth switch, **Physical assessment**, lets the trainer record
   physical assessments of the student (below). It is off until the student turns it
-  on and counts only with version 5 of the consent text; it does not depend on the measurements
-  switch. The
-  student's own notes are never sent to the trainer. The admin dashboard leaves out a student's
+  on and counts only from version 5 of the consent text; it does not depend on the measurements
+  switch. Physical tests and posture observations need version 6: a student who accepted an earlier
+  one confirms it under **Settings → My trainer**, and until then the trainer is told so, can
+  neither record nor read those two, and the rest of the assessment works as before. The student's
+  own notes are never sent to the trainer. The admin dashboard leaves out a student's
   workouts, routines and weight, linked or not. It shows no amounts, invoice list or Pix keys, but
   its [activity log](#the-activity-log) records billing settings changes, invoice changes and payment
   reports, with the trainer's or student's name (`AUDIT_LOG=0` turns the whole log off). Whoever can
@@ -569,10 +571,12 @@ TRAINER_MODE=1             # personal trainers and their students
   who did it and for whom, never a name of a questionnaire, a question or an answer. Whoever can
   open `./data` or a backup of it can read everything.
 - **Physical assessments.** A trainer records what they measure on a linked student: weight, height,
-  sex, birth date, skinfolds, circumferences, bone diameters, bioimpedance, heart rate, VO2 max and
-  a note. All of it is health data, one file per assessment in `assessments/<student id>/`,
-  unencrypted and never in the trainer's folder. It needs the student's **Physical assessment**
-  switch under **My trainer**. The student reads the concluded ones only, sees their numbers on the
+  sex, birth date, skinfolds, circumferences, bone diameters, bioimpedance, heart rate, VO2 max,
+  physical tests (sit and reach, sit-ups, push-ups, jumps, 1RM and tests of the trainer's own),
+  posture observations, the date of the next assessment, a body fat goal and notes. Posture is
+  what the trainer saw, not a diagnosis. All of it is health data, one file per assessment in
+  `assessments/<student id>/`, unencrypted and never in the trainer's folder. It needs the
+  student's **Physical assessment** switch under **My trainer**. The student reads the concluded ones only, sees their numbers on the
   Body screen, and can make a PDF, export them all as CSV under **Settings → Assessments** (the JSON
   backup does not include them) and delete any of them at any time, which removes it for both. The
   student's device keeps a copy of the concluded ones so they open without a network; it is never
@@ -583,8 +587,9 @@ TRAINER_MODE=1             # personal trainers and their students
   Turning the switch off closes that access at once and keeps the files. Deleting the student's account
   deletes the folder, with trainer mode on or off. The admin dashboard shows none of it. The activity
   log records that an assessment was started, concluded, corrected, read by the trainer or deleted,
-  by whom and for whom, never a value or a note. The notification the student gets when one is
-  concluded carries no value either. Whoever can open `./data` or a backup of it can read everything.
+  by whom and for whom, never a value, a test, an exercise, a posture observation or a note. The
+  notification the student gets when one is concluded carries none of that either. Whoever can
+  open `./data` or a backup of it can read everything.
 - **Prescribing training.** A trainer opens a student and edits that student's plan with the usual
   routine editor. The edits are a draft that only the trainer sees. **Publish** turns the draft into a
   numbered version (with an optional note), and the trainer can look at older versions and restore one

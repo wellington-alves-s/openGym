@@ -305,20 +305,38 @@ One file per record, `DATA_DIR/assessments/<studentId>/<id>.json`, stamped with 
 and only a missing file reads as empty. Values are kept in kg, cm, mm and three decimals; one record per date (a new one
 for a used date answers the existing one), 100 per student for one trainer, and a stale `_rev` gets 409. They need the
 student's `assessments` share and consent text 5 (`sharesOf`; a consent PUT without the key, from an older app, keeps the
-stored answer). The trainer reaches only their own records of an actively linked student who consented; anything else
-is 404, except the list of a linked student without consent, which answers `{ shared: false }`, and a trainer awaiting
-approval, who gets 403 as on every trainer route. The student reads the
-concluded ones and deletes them with or without a link, and never sees a draft. Ending a link removes that trainer's
-drafts (`unlinkStudent`); deleting the account removes the folder, `TRAINER_MODE` on or not. Values and notes are health
-data: none goes to the log, the audit (events carry no `msg`; a draft's own saves are not audited) or the push notice
-sent on concluding.
+stored answer); tests and posture need text 6 as well (below). The trainer reaches only their own records of an
+actively linked student who consented; anything else is 404, except the list of a linked student without consent,
+which answers `{ shared: false }`, and a trainer awaiting approval, who gets 403 as on every trainer route. The
+student reads the concluded ones and deletes them with or without a link, and never sees a draft. Ending a link
+removes that trainer's drafts (`unlinkStudent`); deleting the account removes the folder, `TRAINER_MODE` on or not.
+Values, tests (their names and exercises too), posture and notes are health data: none goes to the log, the audit
+(events carry no `msg`; a draft's own saves are not audited) or the push notice sent on concluding.
 
-On the app, `lib/assessments.js` has the fields, units, results and CSV, and `lib/assessment-print.js` the PDF. The
-trainer's list is in the Assessments card of the student's page and the record is `views/trainer/StudentAssessment.jsx`
+Beside `values` a record has four parts of its own: `tests` (fixed ones, plus lists of up to 10 `oneRm` and 10 `custom`),
+`posture` (a region left out was not looked at, one with empty `devs` had no deviation), `nextDate` and `fatGoal`. **A
+part left out of a request keeps what is stored; one sent empty (or `null`) erases it**, so an older app loses nothing.
+Concluding needs a value, a test or a posture region in the record as it will be stored (`hasContent`). `tests` and
+`posture` need the same share with consent text 6 (`physical` in `sharesOf`): without it either one in a request, even
+empty, is refused (`consent-tests`) and no answer to the trainer carries them, the 409 included, while what is stored
+stays and the student still reads it. `nextDate` and `fatGoal` do not need it. A record sent to the trainer always has
+`nextDate` and `fatGoal`, and `tests` and `posture` only with text 6, so the keys tell the app what it may show and
+send: no `nextDate` is an older server and nothing new shows; `nextDate` without `tests` shows a notice in their place;
+a key the record did not come with is never sent. A `oneRm` row keeps the exercise's id and name (the student does not
+have a trainer's own exercise) and `formula` with `est`, the estimate by the formula of who recorded it, both or
+neither; `bell: true` says the load is that of one dumbbell or kettlebell. These never reach progression, records or
+training statistics.
+
+On the app, `lib/assessments.js` has the fields, units, results and CSV, and `lib/assessment-print.js` the PDF.
+`lib/assessment-tests.js` (pure) has the sit and reach table (`WELLS_TABLE`, for the zero of the box at 26 cm, 3 less
+at 23, ages 20 to 69) and its source, the only test that is classified, always on reading and never stored; the 1RM
+estimate and which exercises it takes; the rows of the reading view, PDF and CSV (`partSections`, `partRows`); and the
+chart series of the Body screen (`testSeries`, shown by `components/SheetValuesCard.jsx`). The trainer's list is in
+the Assessments card of the student's page and the record is `views/trainer/StudentAssessment.jsx`
 (`/students/:sid/assessments/:aid`): a draft saves itself (`lib/assessment-draft.js`), a correction of a concluded one
 goes only on Save, and all of it stays in memory. The student opens them from `/forms` (`views/Assessment.jsx`,
-`/assessments/:aid`) and from Body, out of a copy per account in `localStorage` (`lib/assessment-cache.js`, refreshed by
-`lib/assessment-sync.js`), cleared on sign-out, account switch and account deletion but not on leaving the trainer;
+`/assessments/:aid`) and from Body, out of a copy per account in `localStorage` (`lib/assessment-cache.js`, refreshed
+by `lib/assessment-sync.js`), cleared on sign-out, account switch and account deletion but not on leaving the trainer;
 never in `useStore`, IndexedDB or a backup. Body joins the concluded ones in on read only (`lib/assessment-merge.js`,
 `lib/use-body-state.js`): nothing merged is written, saved or synced, and whatever writes takes the store's own state.
 On a shared date the trainer's value shows over the student's (of two records on one date the last concluded counts,
@@ -349,9 +367,9 @@ such as `bodyNotes`), `lib/glyphs.js` and
 each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
 the measurement keys of `lib/measurements.js` in `api/student-projection.js`, `FORM_LIMITS`, the question types and the
 model checks of `api/forms.js` in `lib/forms.js` (`forms.test.js` compares them), the limits,
-ranges, circumference keys and key order of `api/assessments.js` and its content checks (`contentOf`, `validContent` in
-`lib/assessments.js`; `assessments.test.js` compares them, but nothing compares the circumference keys with
-`lib/measurements.js`), the food
+ranges, circumference keys, 1RM formula ids, posture list with its conflicts and key order of `api/assessments.js` and
+its content checks (`contentOf`, `validContent` in `lib/assessments.js`; `assessments.test.js` compares them, but
+nothing compares the circumference keys with `lib/measurements.js`), the food
 diary's merge rule (`applyToMonth` and `applyToFoods` in `api/diary.js`, `mergeMonth` and `mergeFoods` in
 `lib/diary-queue.js`; nothing compares them), and the food
 diary's caps from `DIARY_LIMITS` in `api/diary.js`: 200 own foods in `components/useDiaryBank.jsx` (a test compares
