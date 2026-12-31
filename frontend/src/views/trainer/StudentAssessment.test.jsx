@@ -749,6 +749,102 @@ describe('tests and posture', () => {
     expect(saves()[1][2]).not.toHaveProperty('tests')
   })
 
+  describe('a correction left and opened again while its save is out', () => {
+    const at = async path => { await act(async () => go(path)); await tick() }
+    // → the answer of the save sent before leaving
+    const leaveWithSaveOut = async () => {
+      const out = deferred()
+      api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, ...physical, values: { waist: 80 } })))
+      api.saveAssessment.mockReturnValueOnce(out.promise)
+      await open()
+      await press('Correct')
+      type(field('Waist'), '90')
+      await press('Save')
+      await at('/students/b')
+      await at('/students/b/assessments/a1')
+      return out
+    }
+    const answer = async (out, e) => { await act(async () => out.reject(e)); await tick() }
+    const noConsent = () => refused(400, { code: 'consent-tests' })
+
+    it('consent gone: the next Save takes the two parts out, and the one after goes through', async () => {
+      const out = await leaveWithSaveOut()
+      consentGone()
+      await answer(out, noConsent())
+      await press('Save')
+      expect(field('Waist').value).toBe('90')
+      await press('Save')
+      expect(saves()).toHaveLength(3)
+      expect(saves()[2][2]).toMatchObject({ values: { waist: 90 } })
+      expect(saves()[2][2]).not.toHaveProperty('tests')
+      expect(corrections.size).toBe(0)
+    })
+
+    it('consent gone: what was typed since is kept, on the page and for the next visit', async () => {
+      const out = await leaveWithSaveOut()
+      type(field('Hips'), '95')
+      await answer(out, noConsent())
+      expect(corrections.get(KEY).content).toMatchObject({ values: { waist: 90, hips: 95 } })
+      expect(corrections.get(KEY).content).not.toHaveProperty('tests')
+      await at('/students/b')
+      await at('/students/b/assessments/a1')
+      expect(field('Hips').value).toBe('95')
+    })
+
+    it('consent gone and given again: a Save that goes through closes the correction', async () => {
+      const out = await leaveWithSaveOut()
+      await answer(out, noConsent())
+      api.saveAssessment.mockImplementation(async (s, a, content, rev) => ({ assessment: done({ ...content, _rev: rev + 1 }) }))
+      await press('Save')
+      expect(host.querySelector('input')).toBeNull()
+      expect(corrections.size).toBe(0)
+    })
+
+    it('a conflict is shown by the next Save, with Reload', async () => {
+      const out = await leaveWithSaveOut()
+      const theirs = conflict(done({ ...next, ...physical, values: { waist: 70 }, _rev: 5 }))
+      const second = deferred()
+      api.saveAssessment.mockReturnValueOnce(second.promise)
+      await press('Save')
+      await answer(out, theirs)   // the old page's, with the new one's still out
+      await answer(second, theirs)
+      expect(button('Reload')).toBeTruthy()
+      expect(field('Waist').value).toBe('90')
+    })
+
+    it('a conflict does not mark a correction begun since from a newer record', async () => {
+      const out = await leaveWithSaveOut()
+      api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, ...physical, values: { waist: 70 }, _rev: 5 })))
+      await press('Cancel')
+      await at('/students/b')
+      await at('/students/b/assessments/a1')
+      await press('Correct')
+      type(field('Waist'), '71')
+      await answer(out, conflict(done({ values: { waist: 70 }, _rev: 5 })))
+      expect(corrections.get(KEY)).not.toHaveProperty('conflict')
+      expect(corrections.get(KEY).content.values.waist).toBe(71)
+    })
+  })
+
+  it.each(['on the page', 'after leaving it'])('consent gone and the new date taken: both are said, %s', async where => {
+    useUI.setState({ toast: useUI.getInitialState().toast, toastMsg: '' })
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
+    api.saveAssessment.mockImplementation(async (s, a, content, rev) => {
+      if ('tests' in content) throw refused(400, { code: 'consent-tests' })
+      if (content.date !== '2026-12-20') throw refused(400, { code: 'date-taken' })
+      return { assessment: recOf({ ...content, _rev: rev + 1 }) }
+    })
+    await open()
+    type(field('Date'), '2026-12-10')
+    if (where === 'on the page') await leave(field('Date'))
+    else { await act(async () => go('/students/b')); await tick() }
+    expect(useUI.getState().toastMsg).toBe(`${NOTICE} There is already an assessment on this date.`)
+    if (where !== 'on the page') return
+    await wait(10000)   // the toast is long gone
+    expect(useUI.getState().toastMsg).toBe('')
+    expect(host.textContent).toContain(NOTICE)
+  })
+
   it.each([['given', {}, physical], ['gone', physical, {}]])('a correction whose answer was lost, consent %s since, is not a conflict', async (what, before, after) => {
     api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, ...before, values: { waist: 80 } })))
     await open()

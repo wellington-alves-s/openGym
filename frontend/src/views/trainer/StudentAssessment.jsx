@@ -127,7 +127,10 @@ function Assessment({ sid, aid }) {
   }, [key, check])
   const saveFailed = async e => {
     if (isGone(e)) check()
-    if (await checking.current !== 'gone') toast(saveError(e))
+    if (await checking.current === 'gone') return
+    // There is one toast: that tests and posture were not saved, just said, must not go unread.
+    const text = saveError(e), said = useUI.getState().toastMsg
+    toast(said === unconsentedText() && text !== said ? `${said} ${text}` : text)
   }
 
   if (student === 'gone') return under ? null : <Navigate to="/students" replace />
@@ -237,6 +240,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
     // Sent with nothing changed it would still say the record was changed.
     if (!sent.lost.length && JSON.stringify(content) === JSON.stringify(validContent(sent.from))) return put(null)
     // Not what was typed on coming back to this page while the save was still out.
+    corrections.set(key, sent)   // the answer to a save sent before the page was left may have put another there
     const close = () => { if ((corrections.get(key) ?? sent) === sent) put(null) }
     locked.current = true
     setSaving(true)
@@ -244,14 +248,18 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
       onSaved(await send(content, sent.from._rev, sent.lost))
       close()
     } catch (e) {
+      // The correction as it is now, which the page may have been left and opened again to go on with. Not one begun
+      // since from a newer record.
+      const kept = corrections.get(key)
+      const now = kept?.from._rev === sent.from._rev ? kept : null
       if (e?.status === 409) {
-        // What was typed stays for the trainer to look at until Reload. Not over an entry dropped or changed meanwhile.
+        // What was typed stays for the trainer to look at until Reload.
         if (e.data?.assessment) onSaved(e.data.assessment)
-        if (corrections.get(key) === sent) put({ ...sent, conflict: true })
+        if (now) put({ ...now, conflict: true })
       } else if (isUnconsented(e)) {
         // Out of the record too, or their absence would count as a change and a new correction would bring them back.
         onSaved(withoutPhysical(record))
-        if (corrections.get(key) === sent) put({ ...sent, from: withoutPhysical(sent.from), content: withoutPhysical(sent.content) })
+        if (now) put({ ...now, from: withoutPhysical(now.from), content: withoutPhysical(now.content) })
       }
       await onFailed(e)
     }
@@ -309,6 +317,10 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
   const { plan } = draft
   const latest = useRef(plan)
   if (plan) latest.current = typed.current = plan
+  // Tests and posture were here and were taken out, for want of the student's consent: said for as long as the page is open.
+  const had = useRef(false)
+  had.current = !!plan && (had.current || 'tests' in plan)
+  const dropped = had.current && !('tests' in plan)
   const box = useRef(null)
   const moving = useRef(null)   // the new date on its way: a promise of whether it was taken
   const locked = useRef(false)
@@ -386,6 +398,7 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
   }
   return <>
     <DraftState draft={{ ...draft, retry, reload }} changedText={changedText()} loadFailed={t('Could not load the assessment. Check your connection and try again.')} />
+    {dropped && <div className="card small">{unconsentedText()}</div>}
     {plan && <>
       <fieldset ref={box} disabled={concluding} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
         <AssessmentForm content={plan} onChange={change} unit={unit} weightHint={lastKg} />
