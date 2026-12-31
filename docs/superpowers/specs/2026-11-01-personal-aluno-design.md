@@ -201,6 +201,7 @@ Cada etapa tem spec e plano próprios e termina com testes passando e algo utili
 | 9c | Diário do aluno | Registro do que comeu e marcação do plano | 9b |
 | 9d | Painel e relatórios | Metas, painel e relatórios de nutrição | 9c |
 | 10 | Avaliações | Anamnese, medidas, listas posturais, FC máxima | 1, 3 |
+| 11 | Agenda do personal | Atendimentos com hora marcada e avisos ao aluno | 1 |
 
 As etapas 3 a 6 não dependem das de personal e podem andar em paralelo com 1 e 2.
 
@@ -256,4 +257,4 @@ decisões. Antes de adotar, conferir o que o openGym já faz. A ficha e o diret�
 | Etapa 7 | Resumo de retenção (ativos, engajamento, crescimento, recuperação); cinco níveis (engajado, oscilando, em risco, abandono, recuperado) no lugar dos três da seção 6; frequência da semana; relatório de frequência; caixa de atualizações pendentes e resolvidas por categoria (inclui aniversários); feedback do aluno e evolução por treino; anotações privadas; lembrete de foto de progresso; botão de WhatsApp dos dois lados; grupos de alunos; inativar sem excluir | Gestão |
 | Etapa 8 | Faturas abertas, pagas e vencidas; aviso de atraso na tela inicial do aluno; enviar fatura; receitas e despesas do próprio personal, por categoria | Gestão |
 | Etapa 10 | Protocolos de avaliação (dobras, online com dados enviados pelo aluno, bioimpedância, personalizada), morfológica, neuromotora, postural, anamnese, zonas de FC | Gestão |
-| Sem etapa | Agenda do personal; treino imediato gerado por músculo, duração, equipamento, nível e objetivo; catálogo de programas prontos; cartão do treino para compartilhar com foto | Ambas |
+| Sem etapa | Treino imediato gerado por músculo, duração, equipamento, nível e objetivo; catálogo de programas prontos; cartão do treino para compartilhar com foto | Ambas |
