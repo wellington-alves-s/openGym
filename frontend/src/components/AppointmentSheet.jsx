@@ -4,11 +4,11 @@
 // The day is always named by `item.on`, the one the series gives, never by a moved `date`.
 import { useUI } from '../store/useUI.js'
 import { deleteAppointment, putDay } from '../lib/agenda-api.js'
-import { KINDS, MARKS, endTime, itemName } from '../lib/agenda.js'
+import { KINDS, MARKS, itemName, timeSpan } from '../lib/agenda.js'
 import { fmtDate, todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { confirmSheet } from '../sheets.jsx'
-import AgendaSheet, { toastClash, useWrite } from './AgendaSheet.jsx'
+import AgendaSheet, { AppliesFrom, toastClash, useWrite } from './AgendaSheet.jsx'
 import { Button } from './ui.jsx'
 
 export default function AppointmentSheet({ item, students, onChanged, close }) {
@@ -29,14 +29,16 @@ export default function AppointmentSheet({ item, students, onChanged, close }) {
   }
   // Not asked during a write: `run` would drop the confirmed delete without a word.
   const ask = (title, confirmText, from) => inFlight.current || confirmSheet({
-    title, confirmText, danger: true, onConfirm: () => run(() => deleteAppointment(id, from), changed),
+    title, confirmText, danger: true,
+    message: <div style={{ overflowWrap: 'anywhere' }}>{`${itemName(item)} · ${fmtDate(date, true)}`}{from && <AppliesFrom item={item} />}</div>,
+    onConfirm: () => run(() => deleteAppointment(id, from), changed),
   })
   const action = (text, onClick, variant) => <><div style={{ height: 8 }} />
     <Button type="button" variant={variant} aria-disabled={busy} onClick={onClick}>{text}</Button></>
 
   return <div>
     <h3 style={{ marginBottom: 4, overflowWrap: 'anywhere' }}>{itemName(item)}</h3>
-    <div className="small muted">{[fmtDate(date, true), `${item.time}–${endTime(item.time, item.minutes)}`, KINDS[item.kind](), st && MARKS[st]()].filter(Boolean).join(' · ')}</div>
+    <div className="small muted">{[fmtDate(date, true), timeSpan(item.time, item.minutes), KINDS[item.kind](), st && MARKS[st]()].filter(Boolean).join(' · ')}</div>
     {err && <div className="card small" role="alert" style={{ marginTop: 10, color: 'var(--red)' }}>{err}</div>}
     {attendable && <>{action(t('Attended'), () => mark('done'), 'primary')}{action(t('Missed'), () => mark('missed'))}</>}
     {(st === 'done' || st === 'missed') && action(t('Clear mark'), () => mark(null))}

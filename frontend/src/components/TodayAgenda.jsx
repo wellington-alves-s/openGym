@@ -27,8 +27,8 @@ export default function TodayAgenda({ students }) {
   const row = item => <div key={item.id + item.on}>
     <AppointmentRow item={item} onOpen={() => open(item)} />
     {item.kind !== 'personal' && !item.st && <div className="row" style={{ marginBottom: 8 }}>
-      <Button size="sm" aria-disabled={busy} aria-label={`${t('Attended')}: ${itemName(item)}`} onClick={() => mark(item, 'done')}>{t('Attended')}</Button>
-      <Button size="sm" aria-disabled={busy} aria-label={`${t('Missed')}: ${itemName(item)}`} onClick={() => mark(item, 'missed')}>{t('Missed')}</Button>
+      <Button size="sm" style={{ minHeight: 40 }} aria-disabled={busy} aria-label={`${t('Attended')}: ${itemName(item)}`} onClick={() => mark(item, 'done')}>{t('Attended')}</Button>
+      <Button size="sm" style={{ minHeight: 40 }} aria-disabled={busy} aria-label={`${t('Missed')}: ${itemName(item)}`} onClick={() => mark(item, 'missed')}>{t('Missed')}</Button>
     </div>}
   </div>
   const list = () => {

@@ -15,7 +15,7 @@ import { flushNotes, notesOf, openNotes, typeNotes, watchNotes } from '../../lib
 import { setStudentRecord } from '../../lib/student-session.js'
 import { unlinkStudent, updateStudent } from '../../lib/trainer-api.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
-import { workoutDetailSheet } from '../../sheets.jsx'
+import { confirmSheet, workoutDetailSheet } from '../../sheets.jsx'
 import { Button, TextArea } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 import DietCard from '../../components/DietCard.jsx'
@@ -93,10 +93,9 @@ function Files({ sid }) {
   </div>
 }
 
-// The sheet closes once the time is saved; the agenda is read again when it is next opened.
+// Nothing to read again here: the agenda is read when it is next opened.
 function Appointments({ student }) {
-  const saved = answer => { if (answer) useUI.getState().toast(t('Saved')) }
-  const book = () => useUI.getState().openSheet(close => <AgendaSheet students={[student]} studentId={student.id} onSaved={saved} close={close} />)
+  const book = () => useUI.getState().openSheet(close => <AgendaSheet students={[student]} studentId={student.id} onSaved={() => {}} close={close} />)
   return <div className="card">
     <h2>{t('Appointments')}</h2>
     <Button size="sm" icon="calendar" onClick={book}>{t('Book appointment')}</Button>
@@ -119,6 +118,12 @@ function Options({ student, onSaved }) {
       onSaved()
     } catch (e) { say(e) } finally { inFlight.current = false; setBusy(false) }
   }
+  // Not asked during a save: `save` would drop the confirmed one without a word.
+  const deactivate = () => inFlight.current || confirmSheet({
+    title: t('Deactivate {0}?', student.name),
+    message: t('Appointments after today leave the agenda. Once reactivated, weekly ones go on from that day, but one-off ones on the days in between do not come back.'),
+    confirmText: t('Deactivate'), danger: true, onConfirm: () => save({ inactive: true }),
+  })
   const unlink = () => askUnlink(student, async () => {
     try { await unlinkStudent(student.id); nav('/students', { replace: true }) } catch (e) { say(e) }
   })
@@ -131,7 +136,7 @@ function Options({ student, onSaved }) {
     </form>
     <div className="small muted" style={{ marginTop: 6 }}>{t('Include the country code, e.g. +55.')}</div>
     <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-      <Button size="sm" aria-disabled={busy} onClick={() => save({ inactive: !student.inactive })}>{student.inactive ? t('Reactivate') : t('Deactivate')}</Button>
+      <Button size="sm" aria-disabled={busy} onClick={student.inactive ? () => save({ inactive: false }) : deactivate}>{student.inactive ? t('Reactivate') : t('Deactivate')}</Button>
       {student.status === 'active' && <Button size="sm" variant="danger" onClick={unlink}>{t('Unlink')}</Button>}
     </div>
   </div>

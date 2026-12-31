@@ -2636,6 +2636,11 @@ export const PT_BR_OVERRIDES = {
   'This appointment was already saved or changed. Open it again from the agenda.': 'Este horário já foi salvo ou alterado. Abra-o de novo pela agenda.',
   'This student was inactive on that day. Choose another date.': 'Este aluno estava inativo nesse dia. Escolha outra data.',
   'The agenda could not be refreshed. What you see may be out of date.': 'Não foi possível atualizar a agenda. O que você vê pode estar desatualizado.',
+  'Applies from: {0}': 'Vale a partir de: {0}',
+  'No students to book. Add or reactivate a student first.': 'Não há alunos para agendar. Adicione ou reative um aluno primeiro.',
+  'Showing the next 60 days.': 'Mostrando os próximos 60 dias.',
+  'Deactivate {0}?': 'Inativar {0}?',
+  'Appointments after today leave the agenda. Once reactivated, weekly ones go on from that day, but one-off ones on the days in between do not come back.': 'Os horários depois de hoje saem da agenda. Ao reativar, os semanais voltam a partir daquele dia, mas os avulsos dos dias no meio não voltam.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

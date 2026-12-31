@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaError, byDay, endTime, nextUp, weekDays } from './agenda.js'
+import { agendaError, byDay, endTime, firstDate, nextUp, timeSpan, weekDays } from './agenda.js'
 
 describe('agenda', () => {
   it('gives the seven days of the week, from the first day of the profile', () => {
@@ -11,6 +11,21 @@ describe('agenda', () => {
     expect(endTime('07:00', 60)).toBe('08:00')
     expect(endTime('08:45', 30)).toBe('09:15')
     expect(endTime('23:00', 60)).toBe('24:00')
+  })
+
+  it('shows midnight as 00:00', () => {
+    expect(timeSpan('07:00', 60)).toBe('07:00–08:00')
+    expect(timeSpan('23:00', 60)).toBe('23:00–00:00')
+  })
+
+  it('finds the first day a series has, as the server does', () => {
+    expect(firstDate('2026-12-31', [3], '')).toBe('2027-01-06')   // a Thursday, repeating on Wednesdays
+    expect(firstDate('2026-12-31', [3, 4], '')).toBe('2026-12-31')
+    expect(firstDate('2026-12-31', [3], '2027-01-06')).toBe('2027-01-06')
+    expect(firstDate('2026-12-31', [3], '2027-01-05')).toBeNull()
+    expect(firstDate('2026-12-31', [], '')).toBeNull()
+    // Emptied, or half typed.
+    for (const start of ['', '0002-05-05', '20270-05-05']) expect(firstDate(start, [3], ''), start).toBeNull()
   })
 
   it('groups by day, keeping the empty ones and sorting by time', () => {

@@ -70,6 +70,7 @@ const path = () => window.location.hash.slice(1)
 const go = async to => { await act(async () => { window.location.hash = '#' + to; window.dispatchEvent(new PopStateEvent('popstate')) }); await settle() }
 const button = (name, el = page()) => [...el.querySelectorAll('button, [role="button"]')].find(b => b.textContent.trim() === name || b.getAttribute('aria-label') === name)
 const press = async (name, el) => { await act(async () => button(name, el).click()); await settle() }
+const deactivate = async () => { await press('Deactivate'); await press('Deactivate', host.querySelector('#modal-root')) }
 const card = title => [...page().querySelectorAll('.card')].find(c => c.querySelector('h2, strong')?.textContent === title)
 const notes = () => page().querySelector('textarea')
 const type = (el, value) => act(() => {
@@ -217,6 +218,7 @@ describe('the files', () => {
 
 describe('booking', () => {
   it.each([['/students/b', 'b'], ['/students/a', 'a']])('%s books a time with that student', async (to, id) => {
+    const toast = vi.spyOn(useUI.getState(), 'toast')
     await start(to)
     await until(() => card('Appointments'))
     await press('Book appointment')
@@ -226,6 +228,8 @@ describe('booking', () => {
     await settle()
     expect(agenda.putAppointment.mock.calls[0][1]).toMatchObject({ kind: 'session', studentId: id, date: '2026-09-16', time: '10:00' })
     expect(useUI.getState().toastMsg).toBe('Saved')
+    expect(toast.mock.calls).toEqual([['Saved']])
+    toast.mockRestore()
   })
 
   it('says it is saved only when it is', async () => {
@@ -274,7 +278,7 @@ describe('the money', () => {
   it('reactivating reads it again: the server may have issued an invoice', async () => {
     await start('/students/b')
     await until(() => button('Deactivate'))
-    await press('Deactivate')
+    await deactivate()
     expect(money.getBilling).toHaveBeenCalledTimes(2)
   })
 })
@@ -559,6 +563,12 @@ describe('the options', () => {
     await start('/students/b')
     await until(() => button('Deactivate'))
     await press('Deactivate')
+    const sheet = host.querySelector('#modal-root')
+    expect(sheet.textContent).toContain('Deactivate Bia?')
+    expect(sheet.textContent).toContain('Appointments after today leave the agenda.')
+    await press('Cancel', sheet)
+    expect(mocks.updateStudent).not.toHaveBeenCalled()
+    await deactivate()
     expect(mocks.updateStudent).toHaveBeenCalledWith('b', { inactive: true })
     await press('Reactivate')
     expect(mocks.updateStudent).toHaveBeenLastCalledWith('b', { inactive: false })
@@ -580,7 +590,7 @@ describe('an invited student', () => {
     mocks.updateStudent.mockImplementation(async (id, patch) => ({ student: { ...ana, ...patch } }))
     await start('/students/a')
     await until(() => button('Deactivate'))
-    await press('Deactivate')
+    await deactivate()
     expect(mocks.updateStudent).toHaveBeenCalledWith('a', { inactive: true })
     expect(text()).toContain('Invite pending')
     expect(button('Unlink')).toBeUndefined()

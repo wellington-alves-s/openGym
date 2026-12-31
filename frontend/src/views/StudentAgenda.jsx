@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { readAgendaCache, subscribeAgenda } from '../lib/agenda-cache.js'
 import { refreshAgenda } from '../lib/agenda-sync.js'
-import { KINDS, MARKS, byDay, endTime } from '../lib/agenda.js'
+import { KINDS, MARKS, byDay, timeSpan } from '../lib/agenda.js'
 import { fmtDate, todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { AgendaFailed } from '../components/AgendaRows.jsx'
@@ -14,7 +14,7 @@ import Icon from '../components/Icon.jsx'
 function Row({ item }) {
   const struck = item.cancelled ? { textDecoration: 'line-through' } : undefined
   return <div data-appt="" className="row" style={{ padding: '8px 0' }}>
-    <span className="small" style={{ ...struck, whiteSpace: 'nowrap' }}>{item.time}–{endTime(item.time, item.minutes)}</span>
+    <span className="small" style={{ ...struck, whiteSpace: 'nowrap' }}>{timeSpan(item.time, item.minutes)}</span>
     <strong style={{ ...struck, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{KINDS[item.kind]()}</strong>
     {item.cancelled && <Tag>{MARKS.cancelled()}</Tag>}
   </div>
@@ -43,6 +43,7 @@ function List({ uid, linked }) {
         <h4 className="sec">{fmtDate(date, true)}</h4>
         <div className="card">{items.map((item, i) => <Row key={item.time + i} item={item} />)}</div>
       </section>)}
+    <div className="small muted" style={{ marginTop: 12 }}>{t('Showing the next 60 days.')}</div>
   </>
 }
 

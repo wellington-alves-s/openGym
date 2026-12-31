@@ -3851,4 +3851,11 @@ export default {
   'This appointment was already saved or changed. Open it again from the agenda.': 'This appointment was already saved or changed. Open it again from the agenda.',
   'This student was inactive on that day. Choose another date.': 'This student was inactive on that day. Choose another date.',
   'The agenda could not be refreshed. What you see may be out of date.': 'The agenda could not be refreshed. What you see may be out of date.',
+  'Applies from: {0}': 'Applies from: {0}',
+  'This day was moved from {0}': 'This day was moved from {0}',
+  'First appointment: {0}': 'First appointment: {0}',
+  'No students to book. Add or reactivate a student first.': 'No students to book. Add or reactivate a student first.',
+  'Showing the next 60 days.': 'Showing the next 60 days.',
+  'Deactivate {0}?': 'Deactivate {0}?',
+  'Appointments after today leave the agenda. Once reactivated, weekly ones go on from that day, but one-off ones on the days in between do not come back.': 'Appointments after today leave the agenda. Once reactivated, weekly ones go on from that day, but one-off ones on the days in between do not come back.',
 }

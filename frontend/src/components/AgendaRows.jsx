@@ -1,7 +1,7 @@
 // What the trainer's week and the Home card of today share: the rows, the read and its failure.
 import { useEffect, useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
-import { KINDS, MARKS, endTime, itemName } from '../lib/agenda.js'
+import { KINDS, MARKS, itemName, timeSpan } from '../lib/agenda.js'
 import { t } from '../lib/i18n.js'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { Button } from './ui.jsx'
@@ -30,13 +30,21 @@ export function useAgenda(from, read) {
     return () => { live = false }
   }, [from, tick])
   const reload = answer => { saved.current = !!answer; setTick(n => n + 1) }
-  return { shown: data?.from === from ? data : null, reload, retry: () => { setData(null); reload() } }
+  const shown = data?.from === from ? data : null
+  const retry = () => { setData(null); reload() }
+  const failed = !!shown && !shown.items
+  useEffect(() => {
+    if (!failed) return
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [failed])
+  return { shown, reload, retry }
 }
 
 export function AppointmentRow({ item, onOpen }) {
   const struck = item.st === 'cancelled' ? { textDecoration: 'line-through' } : undefined
   return <div data-appt="" className="row" style={{ padding: '8px 0' }} {...tappable(onOpen)}>
-    <span className="small" style={{ ...struck, whiteSpace: 'nowrap' }}>{item.time}–{endTime(item.time, item.minutes)}</span>
+    <span className="small" style={{ ...struck, whiteSpace: 'nowrap' }}>{timeSpan(item.time, item.minutes)}</span>
     <div style={{ flex: 1, minWidth: 0 }}>
       <strong style={{ ...struck, overflowWrap: 'anywhere' }}>{itemName(item)}</strong>
       <div className="row small dim" style={{ gap: 8, flexWrap: 'wrap' }}>

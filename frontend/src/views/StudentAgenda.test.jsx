@@ -54,6 +54,7 @@ describe('the student reads the appointments', () => {
     expect(rows[1].textContent).not.toContain('Called off')
     expect(rows[1].querySelector('strong').style.textDecoration).toBe('')
     expect(text).not.toContain('No appointments booked.')
+    expect(text.endsWith('Showing the next 60 days.')).toBe(true)
   })
 
   it('does not show yesterday, and says so when nothing is left', async () => {
@@ -61,6 +62,7 @@ describe('the student reads the appointments', () => {
     await show(<StudentAgenda />)
     expect(host.querySelectorAll('[data-appt]')).toHaveLength(0)
     expect(host.textContent).toContain('No appointments booked.')
+    expect(host.textContent).toContain('Showing the next 60 days.')
   })
 
   it('opened cold, waits for the server before saying anything', async () => {

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindUI } from '../../components/ui.jsx'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
+import { fmtDate } from '../../lib/format.js'
 import TrainerAgenda from './TrainerAgenda.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -52,6 +54,9 @@ const type = async (el, value) => {
 }
 const field = label => sheet().querySelector(`[aria-label="${label}"]`)
 const submit = () => click(sheet().querySelector('button[type="submit"]'))
+// What the confirmation asked last says, a line for each part.
+const asked = () => renderToStaticMarkup(api.confirmSheet.mock.calls.at(-1)[0].message).split(/<[^>]+>/).filter(Boolean)
+const day = iso => fmtDate(iso, true)
 const week = (items, due = []) => api.getAgenda.mockResolvedValue({ items, due })
 
 beforeEach(() => {
@@ -85,6 +90,39 @@ describe("the trainer's week", () => {
     expect(row('Bia').querySelector('strong').style.textDecoration).toBe('line-through')
     expect(row('Ana').querySelector('strong').style.textDecoration).toBe('')
     expect(row('Dentist').textContent).toContain('Personal commitment')
+  })
+
+  it('marks today, and says when nothing is booked in the week', async () => {
+    week([], [{ studentId: 's-Ana', date: THU, name: 'Ana' }])
+    await mount()
+    const today = host.querySelectorAll('[aria-current="date"]')
+    expect([...today].map(h => h.textContent)).toEqual(['Today · ' + day(WED)])
+    expect(host.textContent).toContain('No appointments booked.')
+    week([item('Bia', '2027-03-17')])
+    await click(labelled('Next week'))
+    expect(host.querySelector('[aria-current="date"]')).toBeNull()
+    expect(host.textContent).not.toContain('No appointments booked.')
+  })
+
+  it('shows an end at midnight as 00:00', async () => {
+    week([item('Ana', WED, { time: '23:00' })])
+    await mount()
+    expect(row('Ana').textContent).toContain('23:00–00:00')
+    await click(row('Ana'))
+    expect(sheet().textContent).toContain('23:00–00:00')
+  })
+
+  it('reads again when the network returns, only after a failure', async () => {
+    const online = async () => { await act(async () => { window.dispatchEvent(new Event('online')) }); await settle() }
+    api.getAgenda.mockRejectedValueOnce(new Error('offline'))
+    await mount()
+    expect(host.querySelector('[role="alert"]')).toBeTruthy()
+    week([item('Ana', WED)])
+    await online()
+    expect(row('Ana')).toBeTruthy()
+    expect(api.getAgenda).toHaveBeenCalledTimes(2)
+    await online()
+    expect(api.getAgenda).toHaveBeenCalledTimes(2)
   })
 
   it('moves by a week, to a date and back to today', async () => {
@@ -229,16 +267,77 @@ describe('the actions of an appointment', () => {
     await click(row('Ana'))
     await click(button('End from this day', sheet()))
     expect(api.deleteAppointment).not.toHaveBeenCalled()
+    expect(asked()).toEqual(['Ana · ' + day(WED), 'Applies from: ' + day(THU), 'This day was moved from ' + day(THU)])
     await act(async () => api.confirmSheet.mock.calls.at(-1)[0].onConfirm()); await settle()
     expect(api.deleteAppointment).toHaveBeenCalledWith('id-Ana', THU)
     await click(row('Bia'))
     await click(button('Delete', sheet()))
+    expect(asked()).toEqual(['Bia · ' + day(WED)])
     await act(async () => api.confirmSheet.mock.calls.at(-1)[0].onConfirm()); await settle()
     expect(api.deleteAppointment.mock.calls.at(-1)).toEqual(['id-Bia', undefined])
   })
 })
 
 describe('the form', () => {
+  it('says once that it saved, also when the date is in another week', async () => {
+    const toast = vi.spyOn(useUI.getState(), 'toast')
+    week([series('Ana', WED)])
+    await mount()
+    await click(row('Ana'))
+    await click(button('Change this day', sheet()))
+    await type(field('Date'), '2027-04-01')
+    api.putDay.mockRejectedValueOnce(new Error('offline'))
+    await submit()
+    expect(toast).not.toHaveBeenCalled()
+    await submit()
+    expect(toast.mock.calls).toEqual([['Saved']])
+    toast.mockRestore()
+  })
+
+  it('shows the first date a series will have', async () => {
+    await mount()
+    await click(labelled('Book appointment'))
+    const first = () => sheet().textContent.match(/First appointment: .*?(?=Save)/)?.[0]
+    expect(first()).toBeUndefined()
+    await click(field('Tuesday'))
+    expect(first()).toBe('First appointment: ' + day('2027-03-16'))
+    await type(field('Date'), '2027-03-17')
+    expect(first()).toBe('First appointment: ' + day('2027-03-23'))
+    await type(field('Ends on (optional)'), '2027-03-22')
+    expect(first()).toBeUndefined()
+    await type(field('Date'), '')
+    expect(first()).toBeUndefined()
+  })
+
+  it('says why there is no student to choose', async () => {
+    api.listStudents.mockResolvedValue(STUDENTS.filter(s => s.inactive || s.gone))
+    await mount()
+    await click(labelled('Book appointment'))
+    expect(sheet().textContent).toContain('No students to book. Add or reactivate a student first.')
+    expect(button('Choose a student', sheet())).toBeUndefined()
+    await click(button('Personal commitment', sheet()))
+    expect(sheet().textContent).not.toContain('No students to book.')
+  })
+
+  it('drops a refusal once a field, a weekday or the kind changes', async () => {
+    const refusal = () => sheet().querySelector('[role="alert"]')
+    await mount()
+    await click(labelled('Book appointment'))
+    for (const change of [() => type(field('Start time'), '09:00'), () => click(field('Wednesday')), () => click(button('Assessment', sheet()))]) {
+      api.putAppointment.mockRejectedValueOnce(Object.assign(new Error('bad time'), { data: { code: 'bad-time' } }))
+      await submit()
+      expect(refusal()).toBeTruthy()
+      await change()
+      expect(refusal()).toBeNull()
+    }
+  })
+
+  it('has weekdays large enough to tap', async () => {
+    await mount()
+    await click(labelled('Book appointment'))
+    expect([field('Monday').style.minHeight, field('Monday').style.minWidth]).toEqual(['40px', '40px'])
+  })
+
   it('books for a bookable student, weekly, and warns of an overlap', async () => {
     api.putAppointment.mockResolvedValue({ ok: true, clash: true })
     await mount()
@@ -296,11 +395,12 @@ describe('the form', () => {
     await mount()
     await click(row('Ana'))
     await click(button('Edit', sheet()))
+    expect(sheet().textContent).toContain('Ana')
     expect(sheet().textContent).not.toContain('Personal commitment')
     expect(field('Wednesday')).toBeNull()
     await type(field('Start time'), '08:00')
     await submit()
-    expect(api.putAppointment).toHaveBeenCalledWith('id-Ana', { kind: 'session', studentId: 's-Ana', date: WED, time: '08:00', minutes: 60 })
+    expect(api.putAppointment).toHaveBeenCalledWith('id-Ana', { edit: true, kind: 'session', studentId: 's-Ana', date: WED, time: '08:00', minutes: 60 })
   })
 
   it('changes this day without touching its mark', async () => {
@@ -322,6 +422,8 @@ describe('the form', () => {
     await click(button('Change this and following', sheet()))
     expect(sheet().textContent).toContain('Ana')
     expect(field('Title')).toBeNull()
+    expect(sheet().textContent).toContain('Applies from: ' + day(WED))
+    expect(sheet().textContent).toContain('This day was moved from ' + day(WED))
     expect(sheet().querySelector('[aria-label="Date"]')).toBeNull()
     expect(field('Monday').getAttribute('aria-pressed')).toBe('true')
     await click(field('Monday'))
@@ -342,6 +444,8 @@ describe('the form', () => {
     useUI.setState({ sheets: [] }); await settle()
     await click(row('Dentist'))
     await click(button('Change this and following', sheet()))
+    expect(sheet().textContent).toContain('Applies from: ' + day(WED))
+    expect(sheet().textContent).not.toContain('This day was moved from')
     await type(field('Title'), 'Physio')
     await submit()
     expect(api.putAppointment.mock.calls[0][1]).toMatchObject({ from: WED, kind: 'personal', title: 'Physio', days: [1, 3] })

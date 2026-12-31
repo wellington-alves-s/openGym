@@ -1,5 +1,5 @@
 // The trainer's agenda on the app: week maths and the words for it. The repetition of a series is
-// worked out on the server only; these take the occurrences it answers.
+// worked out on the server; these take the occurrences it answers, and only the form looks ahead (firstDate).
 import { isoOf, startOfWeek } from './format.js'
 import { addDays } from './program.js'
 import { t } from './i18n.js'
@@ -14,6 +14,17 @@ const two = n => String(n).padStart(2, '0')
 export function endTime(time, minutes) {
   const total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + minutes
   return two(Math.floor(total / 60)) + ':' + two(total % 60)
+}
+
+// For reading: midnight is 00:00.
+export const timeSpan = (time, minutes) => `${time}–${endTime(time, minutes).replace('24:00', '00:00')}`
+
+/** The first day a series from `start` on these weekdays has, as firstDay in api/agenda.js gives it, or null.
+    shortcut: a day the server hides (a past pause of the student) is not known here; ask it if that misleads. */
+export function firstDate(start, days, until) {
+  if (start.length !== 10 || start < '2000-01-01') return null   // emptied, or a year half typed
+  const first = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n)).find(d => days.includes(new Date(d).getUTCDay()))
+  return first && !(until && first > until) ? first : null
 }
 
 export const byDay = (items, days) => days.map(date => ({

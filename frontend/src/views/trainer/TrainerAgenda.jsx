@@ -21,6 +21,7 @@ export default function TrainerAgenda() {
   const [day, setDay] = useState(todayISO)
   const [typed, setTyped] = useState(day)
   const days = weekDays(day, weekStart)
+  const today = todayISO()
   const from = days[0]
   const { shown: week, reload, retry } = useAgenda(from, () =>
     Promise.all([getAgenda(from, addDays(from, 6)), listStudents()]).then(([agenda, students]) => ({ ...agenda, students })))
@@ -45,15 +46,17 @@ export default function TrainerAgenda() {
     </div>
     {!week ? <div className="card muted">{t('Loading…')}</div>
       : !week.items ? <div className="card"><AgendaFailed retry={retry} /></div>
-      : byDay(week.items, days).map(({ date, items }) => {
+      : <>{!week.items.length && <div className="card muted">{t('No appointments booked.')}</div>}
+      {byDay(week.items, days).map(({ date, items }) => {
         const due = week.due.filter(d => d.date === date)
         return <section key={date}>
-          <h4 className="sec">{fmtDate(date, true)}</h4>
+          {date === today ? <h4 className="sec" aria-current="date" style={{ color: 'var(--acc)', fontWeight: 600 }}>{t('Today')} · {fmtDate(date, true)}</h4>
+            : <h4 className="sec">{fmtDate(date, true)}</h4>}
           {!!(items.length || due.length) && <div className="card">
             {items.map(item => <AppointmentRow key={item.id + item.on} item={item} onOpen={() => open(item)} />)}
             {due.map(d => <DueRow key={'due' + d.studentId} due={d} onBook={() => book({ kind: 'assessment', studentId: d.studentId, date: d.date })} />)}
           </div>}
         </section>
-      })}
+      })}</>}
   </div>
 }

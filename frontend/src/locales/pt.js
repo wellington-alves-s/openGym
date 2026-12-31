@@ -3847,4 +3847,11 @@ export default {
   'This appointment was already saved or changed. Open it again from the agenda.': 'Este horário já foi guardado ou alterado. Abre-o de novo a partir da agenda.',
   'This student was inactive on that day. Choose another date.': 'Este aluno estava inativo nesse dia. Escolhe outra data.',
   'The agenda could not be refreshed. What you see may be out of date.': 'Não foi possível atualizar a agenda. O que vês pode estar desatualizado.',
+  'Applies from: {0}': 'Aplica-se a partir de: {0}',
+  'This day was moved from {0}': 'Este dia foi movido de {0}',
+  'First appointment: {0}': 'Primeiro horário: {0}',
+  'No students to book. Add or reactivate a student first.': 'Não há alunos para marcar. Adiciona ou reativa um aluno primeiro.',
+  'Showing the next 60 days.': 'A mostrar os próximos 60 dias.',
+  'Deactivate {0}?': 'Desativar {0}?',
+  'Appointments after today leave the agenda. Once reactivated, weekly ones go on from that day, but one-off ones on the days in between do not come back.': 'Os horários depois de hoje saem da agenda. Ao reativar, os semanais voltam a partir desse dia, mas os avulsos dos dias pelo meio não voltam.',
 }

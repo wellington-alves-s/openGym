@@ -72,6 +72,8 @@ describe('the card of today', () => {
     await mount()
     expect(marks('Ana')).toEqual(['Attended', 'Missed'])
     expect(marks('Bia')).toEqual(['Attended', 'Missed'])
+    expect(button('Attended').style.minHeight).toBe('40px')
+    expect(button('Missed').style.minHeight).toBe('40px')
     for (const name of ['Caio', 'Dora', 'Dentist']) expect(marks(name)).toEqual([])
   })
 
@@ -150,6 +152,15 @@ describe('the card of today', () => {
     expect(sheet().querySelector('[aria-label="Date"]').value).toBe(WED)
     expect(button('Assessment', sheet()).getAttribute('aria-pressed')).toBe('true')
     expect(sheet().textContent).toContain('StudentAna')
+  })
+
+  it('reads again by itself when the network returns after a failure', async () => {
+    api.getAgenda.mockRejectedValueOnce(new Error('offline'))
+    await mount()
+    today([item('Ana')])
+    await act(async () => { window.dispatchEvent(new Event('online')) }); await settle()
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(rows()).toHaveLength(1)
   })
 
   it('says the load failed, keeps the way to the agenda, and tries again', async () => {

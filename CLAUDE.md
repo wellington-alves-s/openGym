@@ -354,8 +354,8 @@ and `agenda-routes.js`, one `agenda.json` per trainer under `DATA_DIR/trainers/<
 reads as empty, and there is no `await` between reading and writing it. Date and time are the trainer's wall clock,
 and "today" is worked out in the zone their device sends with each PUT, which is stored and used where none is sent:
 DELETE, the student's GET, the reminder and what follows a change of the link. The series are expanded **only on the
-server**: the app renders the occurrences it is given. `ex` holds what differs on single days; ids come from the app,
-so a repeated request adds nothing, and there is no `_rev` or 409. "This and following" and ending a series start
+server**: the app renders the occurrences it is given (the form works out just the first date, `firstDate`). `ex` holds what differs on single days; ids come from the app,
+so a repeated request adds nothing (an edit of a one-off says `edit`, and one deleted elsewhere is then a 404), and there is no `_rev` or 409. "This and following" and ending a series start
 today or later and keep what was held (`kept` on a held day its series no longer has, `gone` on that day in the series
 that took over); a single past day can still be marked or changed, a past one-off edited or deleted. A time is booked
 or moved only for an invited or active student who is not inactive; overlaps are flagged, never refused. Marking
@@ -394,8 +394,8 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
 `api/cashbook.js` (nor these), the agenda's title and length limits (`AGENDA_LIMITS` in `api/agenda.js`, written out in
 `components/AgendaSheet.jsx` and the `bad-minutes` text of `lib/agenda.js`) and its kinds (`checkEntry` in
-`api/agenda.js`, `KINDS` in `lib/agenda.js`, `okItem` in `lib/agenda-cache.js`, which drops an unknown one; nothing
-compares any of them), `CONSENT_TEXT` in
+`api/agenda.js`, `KINDS` in `lib/agenda.js`, `okItem` in `lib/agenda-cache.js`, which drops an unknown one) and the
+first date of a series (`firstDay` there, `firstDate` in `lib/agenda.js`; nothing compares any of them), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js` (and what `views/MyTrainer.jsx` says still waits for
 each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
 the measurement keys of `lib/measurements.js` in `api/student-projection.js`, `FORM_LIMITS`, the question types and the
