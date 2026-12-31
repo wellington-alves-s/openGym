@@ -3843,4 +3843,5 @@ export default {
   'Open agenda': 'Abrir agenda',
   'Nothing today': 'Nada hoje',
   'Cancel appointment': 'Cancelar horário',
+  'No appointments booked.': 'Nenhum horário marcado.',
 }

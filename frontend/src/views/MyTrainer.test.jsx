@@ -284,6 +284,18 @@ describe('MyTrainer', () => {
     expect(mocks.nav).toHaveBeenCalledWith('/settings', { replace: true })
   })
 
+  it('opens the agenda, and forgets it the moment the student leaves', async () => {
+    store.user = { id: 'u1' }
+    localStorage.setItem('gym_agenda_v1:u1', '{}')
+    mocks.api.mockRejectedValue(new Error('offline'))
+    const host = await open()
+    tap(button(host, 'Appointments'))
+    expect(mocks.nav).toHaveBeenCalledWith('/agenda', { state: { from: '/settings/my-trainer' } })
+    tap(button(host, 'Leave trainer'))
+    await act(() => mocks.confirmSheet.mock.calls[0][0].onConfirm())
+    expect(localStorage.getItem('gym_agenda_v1:u1')).toBeNull()
+  })
+
   it('stays put and says why when leaving fails', async () => {
     mocks.leaveTrainer.mockRejectedValue(fail(500, { error: 'boom' }))
     const host = await open()

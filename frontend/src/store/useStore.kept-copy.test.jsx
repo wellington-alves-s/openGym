@@ -100,9 +100,20 @@ describe('another account on a copy whose session ended', () => {
     expect(localStorage.getItem('gym_assessments_v1:other')).not.toBeNull()
   })
 
+  it('a sign-out and another account signing in leave no agenda behind', async () => {
+    useStore.setState({ S: { ...clone(DEF), _ts: 500 }, user: { id: 'stud1', name: 'Bia' }, ready: true })
+    localStorage.setItem('gym_agenda_v1:stud1', '{}')
+    api.mockResolvedValue({})
+    await useStore.getState().signOut({ force: true })
+    olgasCopy()
+    localStorage.setItem('gym_agenda_v1:olga', '{}')
+    useStore.getState().setUser({ id: 'yuri', name: 'Yuri' })
+    expect(Object.keys(localStorage).filter(k => k.startsWith('gym_agenda_v1:'))).toEqual([])
+  })
+
   it.each(['signOut', 'signOutAll'])('%s clears that account\'s health copies even if the user is lost on the way', async how => {
     useStore.setState({ S: { ...clone(DEF), _ts: 500 }, user: { id: 'stud1', name: 'Bia' }, ready: true })
-    const keys = ['gym_assessments_v1:stud1', 'gym_diet_v1:stud1', 'gym_rx_v1:stud1']
+    const keys = ['gym_agenda_v1:stud1', 'gym_assessments_v1:stud1', 'gym_diet_v1:stud1', 'gym_rx_v1:stud1']
     for (const k of keys) localStorage.setItem(k, '[]')
     api.mockImplementation(async () => { useStore.setState({ user: null }); return {} })
     await useStore.getState()[how]({ force: true })

@@ -154,6 +154,23 @@ describe('everyone else', () => {
   })
 })
 
+// The day-before notice opens #/agenda, often on an app that was closed.
+describe('the agenda address', () => {
+  it('opens the student\'s own appointments on a cold start', async () => {
+    signIn({ id: 's1', name: 'Lee', role: 'student', trainer: { name: 'Carla' } })
+    await open('#/agenda')
+    for (let i = 0; i < 40 && !host.querySelector('h1'); i++) await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+    expect(host.querySelector('h1').textContent).toBe('Appointments')
+    expect(window.location.hash).toBe('#/agenda')
+  })
+
+  it('sends an account that is no student home', async () => {
+    signIn({ id: 'u1', name: 'Lee' })
+    await open('#/agenda')
+    expect(window.location.hash).toBe('#/home')
+  })
+})
+
 // The owner can be a trainer too, and keeps the admin dashboard (approving trainers, trainer mode).
 describe('an approved trainer and the admin dashboard', () => {
   it('who is the owner can open /admin', async () => {

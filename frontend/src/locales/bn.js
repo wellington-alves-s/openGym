@@ -3922,4 +3922,5 @@ export default {
   'Open agenda': 'Open agenda',
   'Nothing today': 'Nothing today',
   'Cancel appointment': 'Cancel appointment',
+  'No appointments booked.': 'No appointments booked.',
 }

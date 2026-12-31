@@ -62,6 +62,13 @@ describe('deleteAccount', () => {
     expect(Object.keys(localStorage).filter(k => k.startsWith('gym_assessments') && k.includes(USER.id))).toEqual([])
   })
 
+  it('forgets the agenda kept for the account', async () => {
+    localStorage.setItem('gym_agenda_v1:' + USER.id, '{}')
+    api.mockResolvedValue({ ok: true })
+    await useStore.getState().deleteAccount('One')
+    expect(Object.keys(localStorage).filter(k => k.startsWith('gym_agenda_v1:'))).toEqual([])
+  })
+
   it('refused by the server: throws, and this device is left exactly as it was', async () => {
     api.mockRejectedValue(httpError(409, { error: 'the last admin cannot leave while other profiles remain', code: 'last-admin' }))
     await expect(useStore.getState().deleteAccount('One')).rejects.toMatchObject({ status: 409, data: { code: 'last-admin' } })

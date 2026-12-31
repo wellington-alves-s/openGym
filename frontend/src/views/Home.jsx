@@ -24,6 +24,7 @@ import ProgramCard from '../components/ProgramCard.jsx'
 import InvoiceNotice from '../components/InvoiceNotice.jsx'
 import FormsNotice from '../components/FormsNotice.jsx'
 import DiaryCard from '../components/DiaryCard.jsx'
+import NextAppointment from '../components/NextAppointment.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
@@ -118,6 +119,7 @@ export default function Home() {
 
     <InvoiceNotice />
     <FormsNotice />
+    <NextAppointment />
     <DiaryCard />
     <ProgramCard />
 

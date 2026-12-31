@@ -33,6 +33,7 @@ import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { clearCache as clearRxCache } from '../lib/prescription-cache.js'
 import { clearDietCache } from '../lib/diet-cache.js'
 import { clearAssessmentCache } from '../lib/assessment-cache.js'
+import { clearAgendaCache } from '../lib/agenda-cache.js'
 import { diaryKept, diaryPending, flushDiary, forgetDiary, wipeDiary } from '../lib/diary-session.js'
 
 const KEY = 'gym_state_v1'
@@ -1020,6 +1021,7 @@ export const useStore = create((set, get) => {
     clearRxCache(uid)   // the trainer's program cached for this account: nobody else's to read
     clearDietCache(uid)
     clearAssessmentCache(uid)
+    clearAgendaCache(uid)
     get().setUser(null)
     localStorage.removeItem('gym_guest')
     forgetSync()
@@ -1674,6 +1676,7 @@ export const useStore = create((set, get) => {
           keepForPrevious(owner)
           clearDietCache(owner)   // health data; the next sync of that account downloads it again
           clearAssessmentCache(owner)
+          clearAgendaCache(owner)
           forgetSync()
           localStorage.removeItem(KEY)
           // The new owner before the new copy, as on a sign-out: another tab still holding the

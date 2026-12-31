@@ -63,6 +63,7 @@ import { isPendingTrainer, isApprovedTrainer, isStudent, homeFor } from './lib/r
 import PrescriptionSync from './components/PrescriptionSync.jsx'
 import DietSync from './components/DietSync.jsx'
 import AssessmentSync from './components/AssessmentSync.jsx'
+import AgendaSync from './components/AgendaSync.jsx'
 import DiarySync from './components/DiarySync.jsx'
 import { isPrescribed } from './lib/prescription.js'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
@@ -95,6 +96,7 @@ const Files = lazyView(() => import('./views/Files.jsx'))
 const Forms = lazyView(() => import('./views/Forms.jsx'))
 const FormFill = lazyView(() => import('./views/FormFill.jsx'))
 const Assessment = lazyView(() => import('./views/Assessment.jsx'))
+const StudentAgenda = lazyView(() => import('./views/StudentAgenda.jsx'))
 const Diet = lazyView(() => import('./views/Diet.jsx'))
 const StudentDiet = lazyView(() => import('./views/trainer/StudentDiet.jsx'))
 const DietModel = lazyView(() => import('./views/trainer/DietModel.jsx'))
@@ -421,6 +423,7 @@ function Shell() {
       {isStudent(user) && <Route path="/forms/:fid" element={<FormFill />} />}
       {isStudent(user) && <Route path="/assessments/:aid" element={<Assessment />} />}
       {isStudent(user) && <Route path="/diet" element={<Diet />} />}
+      {isStudent(user) && <Route path="/agenda" element={<StudentAgenda />} />}
       <Route path="/measurements" element={<Navigate to="/body?tab=measurements" replace />} />
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />
@@ -460,6 +463,7 @@ function Shell() {
       {user && (isStudent(user) || holdsRx) && <PrescriptionSync />}
       {isStudent(user) && <DietSync />}
       {isStudent(user) && <AssessmentSync />}
+      {isStudent(user) && <AgendaSync />}
       {isStudent(user) && <DiarySync />}
       {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
           over a running workout or the first-launch screens. */}

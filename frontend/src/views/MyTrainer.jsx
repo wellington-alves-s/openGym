@@ -12,6 +12,7 @@ import { fmtDate, isoOf } from '../lib/format.js'
 import { myTrainer, setConsent, leaveTrainer } from '../lib/trainer-api.js'
 import { appliedVersion } from '../lib/prescription.js'
 import { clearDietCache, readDietCache, subscribeDiet } from '../lib/diet-cache.js'
+import { clearAgendaCache } from '../lib/agenda-cache.js'
 import { confirmSheet } from '../sheets.jsx'
 import { whatsappLink } from '../lib/whatsapp.js'
 import { Button } from '../components/ui.jsx'
@@ -65,6 +66,7 @@ export default function MyTrainer() {
       try {
         await leaveTrainer()
         clearDietCache(uid)   // at once: the plan was the trainer's
+        clearAgendaCache(uid)   // and so were the appointments
         // The same /api/me the app boots with: the user no longer has a trainer, so the app stops showing one.
         try {
           const me = await api('/api/me')
@@ -85,6 +87,7 @@ export default function MyTrainer() {
       {planVersion > 0 && <div className="small dim">{t('Training plan: version {0}', planVersion)}</div>}
       {planVersion > 0 && month && <div className="small dim prog-line">{month.now.state === 'after' ? t('Program finished') : monthLabel(month.now, month.program.phases.length)}</div>}
       <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
+        <Button size="sm" icon="calendar" onClick={() => nav('/agenda', { state: { from: '/settings/my-trainer' } })}>{t('Appointments')}</Button>
         <Button size="sm" icon="wallet" onClick={() => nav('/invoices', { state: { from: '/settings/my-trainer' } })}>{t('Invoices')}</Button>
         <Button size="sm" icon="folder" onClick={() => nav('/files', { state: { from: '/settings/my-trainer' } })}>{t('Files')}</Button>
         <Button size="sm" icon="clipboard" onClick={() => nav('/forms', { state: { from: '/settings/my-trainer' } })}>{t('Assessments')}</Button>
