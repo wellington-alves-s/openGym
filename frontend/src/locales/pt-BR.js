@@ -2589,6 +2589,15 @@ export const PT_BR_OVERRIDES = {
   'The assessment is deleted for good.': 'A avaliação é excluída de vez.',
   'The physical assessments of this student are no longer available.': 'As avaliações físicas deste aluno não estão mais disponíveis.',
   'Trainer assessment': 'Avaliação do personal',
+  'Sit-ups in 1 minute': 'Abdominal em 1 minuto',
+  'Push-ups': 'Flexão de braços',
+  'Push-ups on the knees': 'Flexão de braços com apoio nos joelhos',
+  'Shoulders and shoulder blades': 'Ombros e escápulas',
+  'Hip': 'Quadril',
+  'Winged scapula': 'Escápula alada',
+  'Flexed knee': 'Semiflexionado',
+  'Not classified: needs a birth date and an age from 20 to 69': 'Sem classificação: são necessárias a data de nascimento e uma idade entre 20 e 69 anos',
+  '{0} per dumbbell': '{0} por halter',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

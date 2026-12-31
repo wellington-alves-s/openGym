@@ -22,6 +22,29 @@ export const VALUE_RANGES = {
   hrRest: [25, 150], hrMax: [100, 230], vo2max: [5, 100],
 }
 
+export const TEST_LIMITS = { note: 300, postureNote: 500, rows: 10, name: 60, unit: 12, exId: 64, exName: 120 }
+export const TEST_RANGES = { wells: [0, 100], situps: [0, 200], pushups: [0, 300], hjump: [0, 400], vjump: [0, 150],
+  kg: [0.5, 1000], reps: [1, 30], est: [0.5, 3000], custom: [-100000, 100000], fatGoal: [2, 60] }
+export const FORMULA_IDS = ['epley', 'brzycki', 'lombardi', 'oconner', 'mayhew', 'wathan', 'lander', 'weighted']
+// Region, then deviation: true asks for a side ('l', 'r' or 'b' for both). The order here is the order they are kept in.
+export const POSTURE = {
+  head: { forward: false, tilted: true, rotated: true },
+  shoulders: { protracted: false, elevated: true, winged: true },
+  spine: { lordosisCervical: false, straightCervical: false, kyphosisThoracic: false, straightThoracic: false, lordosisLumbar: false, straightLumbar: false, lateral: true },
+  hip: { anteversion: false, retroversion: false, lateralTilt: true, rotation: true },
+  knees: { valgus: true, varus: true, hyperextended: true, flexed: true },
+  feet: { flat: true, cavus: true, pronated: true, supinated: true, abducted: true, adducted: true },
+}
+export const POSTURE_CONFLICTS = [['lordosisCervical', 'straightCervical'], ['kyphosisThoracic', 'straightThoracic'],
+  ['lordosisLumbar', 'straightLumbar'], ['anteversion', 'retroversion'], ['valgus', 'varus'], ['hyperextended', 'flexed'],
+  ['flat', 'cavus'], ['pronated', 'supinated'], ['abducted', 'adducted']]
+
+export const CONTENT_KEYS = ['date', 'profile', 'values', 'note', 'tests', 'posture', 'nextDate', 'fatGoal']
+/** The content of a record: what an older server does not return stays out. */
+export const contentOfRecord = rec => Object.fromEntries(CONTENT_KEYS.filter(k => k in rec).map(k => [k, rec[k]]))
+export const hasContent = rec => [rec.values, rec.tests, rec.posture].some(part => Object.keys(part ?? {}).length > 0)
+export const withoutPhysical = ({ tests, posture, ...rest }) => rest
+
 const keysOf = prefix => Object.keys(VALUE_RANGES).filter(k => k.startsWith(prefix))
 
 export function assessmentGroups() {
@@ -87,9 +110,101 @@ const numberIn = (v, [min, max]) => {
   return n >= min && n <= max ? n : undefined
 }
 
-/** What goes to the server: the content without empty or out of range fields, in contentOf's key order. */
-export function validContent({ date, profile, values, note }) {
-  const kept = { date, profile: {}, values: {}, note: typeof note === 'string' ? note.slice(0, ASSESSMENT_LIMITS.note) : '' }
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v)
+const isDate = d => { if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; const x = new Date(d + 'T00:00:00Z'); return !isNaN(x) && x.toISOString().slice(0, 10) === d }
+
+// How each field of a result is kept; undefined drops the row.
+const num = range => v => numberIn(v, range)
+const whole = range => v => (Number.isInteger(v) ? numberIn(v, range) : undefined)
+const textIn = (v, max) => { const x = typeof v === 'string' ? v.trim() : ''; return x && x.length <= max ? x : undefined }
+const TEST_FIELDS = {
+  wells: { cm: num(TEST_RANGES.wells), zero: v => (v === 23 || v === 26 ? v : undefined) },
+  situps: { reps: whole(TEST_RANGES.situps) },
+  pushups: { reps: whole(TEST_RANGES.pushups), knees: v => v === true },
+  hjump: { cm: num(TEST_RANGES.hjump) },
+  vjump: { cm: num(TEST_RANGES.vjump) },
+  oneRm: {
+    exId: v => (typeof v === 'string' && v !== '' && v.length <= TEST_LIMITS.exId ? v : undefined),
+    // Cut, not refused: it is the exercise's own name, not something typed here.
+    name: v => textIn(typeof v === 'string' ? v.trim().slice(0, TEST_LIMITS.exName) : v, TEST_LIMITS.exName),
+    kg: num(TEST_RANGES.kg), reps: whole(TEST_RANGES.reps),
+  },
+  custom: {
+    name: v => textIn(v, TEST_LIMITS.name),
+    unit: v => (isBlank(v) || (typeof v === 'string' && !v.trim()) ? '' : textIn(v, TEST_LIMITS.unit)),
+    value: num(TEST_RANGES.custom),
+  },
+}
+// Picked beside the result: a row with only these has nothing typed in, and goes without a mark.
+const CHOICES = ['zero', 'knees']
+// The tests that are lists: the field marked when a row cannot be added, and what makes it the same row.
+const LISTS = { oneRm: ['exId', r => r.exId], custom: ['name', r => JSON.stringify([r.name, r.unit])] }
+const noteOf = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
+
+// One result, or null. Every field that stops a typed row is added to `marks`.
+function rowOf(sent, fields, at, marks) {
+  if (!isObj(sent)) return null
+  const note = noteOf(sent.note, TEST_LIMITS.note)
+  if (!note && Object.keys(fields).every(k => CHOICES.includes(k) || isBlank(sent[k]))) return null
+  const row = {}
+  const wrong = []
+  for (const [key, keep] of Object.entries(fields)) {
+    const kept = keep(sent[key])
+    if (kept === undefined) wrong.push(`${at}.${key}`)
+    else row[key] = kept
+  }
+  if (wrong.length) { marks.push(...wrong); return null }
+  // The estimate is kept as it was made, never worked out here.
+  const est = numberIn(sent.est, TEST_RANGES.est)
+  if ('exId' in fields && FORMULA_IDS.includes(sent.formula) && est !== undefined) Object.assign(row, { formula: sent.formula, est })
+  return note ? { ...row, note } : row
+}
+
+function testsOf(sent, marks) {
+  const tests = {}
+  for (const [test, fields] of Object.entries(TEST_FIELDS)) {
+    const given = isObj(sent) ? sent[test] : undefined
+    if (!LISTS[test]) {
+      const row = rowOf(given, fields, test, marks)
+      if (row) tests[test] = row
+      continue
+    }
+    const [field, idOf] = LISTS[test]
+    const rows = [], seen = new Set()
+    for (const [i, one] of (Array.isArray(given) ? given : []).entries()) {
+      const row = rowOf(one, fields, `${test}.${i}`, marks)
+      if (!row) continue
+      if (seen.has(idOf(row)) || rows.length === TEST_LIMITS.rows) { marks.push(`${test}.${i}.${field}`); continue }
+      seen.add(idOf(row))
+      rows.push(row)
+    }
+    if (rows.length) tests[test] = rows
+  }
+  return tests
+}
+
+// A region that is wrong goes whole: what is left of it would say something that was not seen.
+function postureOf(sent, marks) {
+  const posture = {}
+  for (const [region, known] of Object.entries(POSTURE)) {
+    const given = isObj(sent) ? sent[region] : undefined
+    if (!isObj(given)) continue
+    const note = noteOf(given.note, TEST_LIMITS.postureNote)
+    if (!isObj(given.devs)) { if (note) marks.push(`posture.${region}`); continue }
+    const devs = {}
+    for (const dev of Object.keys(known)) if (given.devs[dev] !== undefined) devs[dev] = given.devs[dev]
+    const wrong = Object.keys(given.devs).some(k => !Object.hasOwn(known, k))
+      || Object.entries(devs).some(([k, side]) => (known[k] ? !['l', 'r', 'b'].includes(side) : side !== true))
+      || POSTURE_CONFLICTS.some(([x, y]) => devs[x] && devs[y] && (devs[x] === devs[y] || devs[x] === 'b' || devs[y] === 'b'))
+    if (wrong) marks.push(`posture.${region}`)
+    else posture[region] = note ? { devs, note } : { devs }
+  }
+  return posture
+}
+
+// The content that can be sent, and the fields that are filled in and left out of it.
+function cleaned({ date, profile, values, note, tests, posture, nextDate, fatGoal }) {
+  const kept = { date, profile: {}, values: {}, note: noteOf(note, ASSESSMENT_LIMITS.note) }
   if (normalizeSex(profile?.sex)) kept.profile.sex = profile.sex
   // ageAt is null for a date that is not real and for a birth after the assessment.
   const born = profile?.birthDate
@@ -100,18 +215,58 @@ export function validContent({ date, profile, values, note }) {
     const n = numberIn(values?.[key], range)
     if (n !== undefined) kept.values[key] = n
   }
-  return kept
+
+  const dropped = (given, ok, keys) => keys.filter(k => !isBlank(given?.[k]) && !(k in ok))
+  const marks = [
+    ...dropped(profile, kept.profile, ['birthDate', 'heightCm']),
+    ...dropped(values, kept.values, Object.keys(VALUE_RANGES)),
+  ]
+  if (tests !== undefined) kept.tests = testsOf(tests, marks)
+  if (posture !== undefined) kept.posture = postureOf(posture, marks)
+  // These two keep their key when wrong: the server always returns them, and records are compared as text.
+  if (nextDate !== undefined) {
+    kept.nextDate = isDate(nextDate) && nextDate >= date ? nextDate : null
+    if (kept.nextDate === null && !isBlank(nextDate)) marks.push('nextDate')
+  }
+  if (fatGoal !== undefined) {
+    kept.fatGoal = numberIn(fatGoal, TEST_RANGES.fatGoal) ?? null
+    if (kept.fatGoal === null && !isBlank(fatGoal)) marks.push('fatGoal')
+  }
+  return { kept, marks }
 }
 
-/** The keys that are filled in and that validContent leaves out. */
-export function outOfRange(content) {
-  const kept = validContent(content)
-  const dropped = (given, ok, keys) => keys.filter(k => !isBlank(given?.[k]) && !(k in ok))
-  return [
-    ...dropped(content.profile, kept.profile, ['birthDate', 'heightCm']),
-    ...dropped(content.values, kept.values, Object.keys(VALUE_RANGES)),
-  ]
+/** What goes to the server: the content without empty, half filled or out of range fields, in contentOf's key order. */
+export const validContent = content => cleaned(content).kept
+
+/** The fields that are filled in and that validContent leaves out. Rows are numbered as they came in. */
+export const outOfRange = content => cleaned(content).marks
+
+// A region with its deviations (null: not looked at) and its note; gone with neither.
+function withRegion(posture, region, devs, note) {
+  const next = { ...posture }
+  if (devs) next[region] = note ? { devs, note } : { devs }
+  else if (note) next[region] = { note }
+  else delete next[region]
+  return next
 }
+
+/** The posture with one deviation set (true, 'l', 'r' or 'b') or cleared (null). The sides in common leave the other of a pair. */
+export function setDeviation(posture, region, key, side) {
+  const devs = { ...posture?.[region]?.devs }
+  if (side) {
+    devs[key] = side
+    for (const pair of POSTURE_CONFLICTS.filter(p => p.includes(key))) {
+      const other = pair[0] === key ? pair[1] : pair[0]
+      if (!devs[other]) continue
+      if (side === true || side === 'b' || devs[other] === side) delete devs[other]
+      else if (devs[other] === 'b') devs[other] = side === 'l' ? 'r' : 'l'
+    }
+  } else if (key in devs) delete devs[key]
+  else return posture   // clearing what was not marked must not undo "no deviation"
+  return withRegion(posture, region, Object.keys(devs).length ? devs : null, posture?.[region]?.note)
+}
+
+export const setNoDeviation = (posture, region, on) => withRegion(posture, region, on ? {} : null, posture?.[region]?.note)
 
 /** { max, estimated, low, high, limit } in bpm: the informed maximum, else 220 minus the age; null with neither. */
 export function heartOf(values, profile, date) {
@@ -200,8 +355,11 @@ export const sexLabel = sex => sex === 'm' ? t('Male') : t('Female')
 
 const CSV_KEYS = ['sex', 'birthDate', 'heightCm', ...Object.keys(VALUE_RANGES), 'note']
 
-/** One row per filled field of each record, in kg, cm and mm. ISO dates and dots, no BOM, as formsCsv. */
-export function assessmentsCsv(records, headers) {
+/**
+ * One row per filled field of each record, in kg, cm and mm. ISO dates and dots, no BOM, as formsCsv. `partRows`
+ * (lib/assessment-tests.js) gives the [field, value, unit] rows of the tests, the posture and what comes next.
+ */
+export function assessmentsCsv(records, headers, partRows = () => []) {
   const rows = [headers]
   for (const r of records) {
     const all = { ...r.profile, ...r.values, note: r.note }
@@ -209,6 +367,7 @@ export function assessmentsCsv(records, headers) {
       if (isBlank(all[key])) continue
       rows.push([r.date, fieldLabel(key), key === 'sex' ? sexLabel(all[key]) : all[key], fieldUnit(key, 'kg')])
     }
+    for (const row of partRows(r)) rows.push([r.date, ...row])
   }
   return rows.map(cells => cells.map(csvField).join(',')).join('\r\n') + '\r\n'
 }
