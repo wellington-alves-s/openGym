@@ -211,6 +211,67 @@ describe('the measurements', () => {
   })
 })
 
+describe('the test charts', () => {
+  const url = '/body?tab=measurements'
+  const LONG = 'Grip'.repeat(15)
+  const all = [
+    rec('a1', D1, {}, { tests: { wells: { cm: 22, zero: 23 }, pushups: { reps: 8, knees: false } }, posture: { head: { devs: { forward: true } } } }),
+    rec('a2', D3, {}, { tests: {
+      wells: { cm: 24.996, zero: 26 }, pushups: { reps: 12, knees: true },
+      oneRm: [{ exId: 'trainer-only', name: 'Sled', kg: 100, reps: 1, formula: 'epley', est: 100.125 }],
+      custom: [{ name: LONG, unit: 's', value: 1.125 }],
+    } }),
+  ]
+  const big = box => box.querySelector('.row.between b').textContent
+  const open = box => { click(box.querySelector('.measure-select button')); return topSheet() }
+  const pick = (box, label) => click(button(open(box), label))
+
+  it('only tests bring the card: one entry per test, the reach on the 26 cm zero', () => {
+    seed({}, all)
+    const host = render(<Body />, url)
+    const box = card(host, 'Assessment')
+    expect(box.querySelector('.measure-select').textContent).toContain('Sit and reach (zero at 26 cm)')
+    expect(big(box)).toBe('24.996 cm')
+    expect(chart(150).points.map(p => [p.d, p.y, p.note])).toEqual([[D1, 25, MARK], [D3, 24.996, MARK]])
+    expect([...open(box).querySelectorAll('.lrow-t')].map(e => e.textContent))
+      .toEqual(['Sit and reach (zero at 26 cm)', 'Push-ups', 'Push-ups on the knees', '1RM: Sled', LONG])
+    useUI.setState({ sheets: [] })
+    pick(box, 'Push-ups on the knees')
+    expect(big(box)).toBe('12 reps')
+    expect(chart(150).points.map(p => p.y)).toEqual([12])
+    pick(box, '1RM: Sled')
+    expect(big(box)).toBe('100.125 kg')
+    pick(box, LONG)
+    expect(big(box)).toBe('1.125 s')
+    // A name with no spaces wraps, in the row and in the list, instead of widening them.
+    expect(box.querySelector('.lrow-v span').style.overflowWrap).toBe('anywhere')
+    expect(open(box).querySelector('.lrow-t span').style.overflowWrap).toBe('anywhere')
+  })
+
+  it('comes after the values, and shows the 1RM of a profile in lb as lb', () => {
+    seed({ unit: 'lb' }, [rec('a1', D3, { bioMuscle: 40 }, { tests: all[1].tests })])
+    const box = card(render(<Body />, url), 'Assessment')
+    expect(box.querySelector('.measure-select').textContent).toContain('Muscle mass')
+    pick(box, '1RM: Sled')
+    expect(big(box)).toBe('220.74 lb')
+    expect(chart(150).unit).toBe('lb')
+  })
+
+  it('a draft does not count', () => {
+    seed({}, [{ ...all[1], concludedAt: null }])
+    expect(card(render(<Body />, url), 'Assessment')).toBeUndefined()
+  })
+
+  it('the trainer sees them only while measurements are shared', () => {
+    localStorage.clear()
+    useStore.setState({ S: structuredClone(DEF), user: { id: 't1', role: 'trainer' }, config: null })
+    const at = '/students/s1/body?tab=measurements'
+    expect(card(render(<Body view={viewOf({ unit: 'kg' }, all)} />, at), 'Assessment')).toBeTruthy()
+    const shares = { measures: false, photos: true, extras: true, assessments: true }
+    expect(card(render(<Body view={viewOf({ unit: 'kg' }, all, { shares })} />, at), 'Assessment')).toBeUndefined()
+  })
+})
+
 describe('the Advanced tab', () => {
   const url = '/body?tab=advanced'
 

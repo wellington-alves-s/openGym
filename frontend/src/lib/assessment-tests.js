@@ -81,7 +81,7 @@ const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName
 export const isBell = row => row.bell || isBellEx(row.exId)
 const perBell = text => t('{0} per dumbbell', text)
 // A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
-const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
+export const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
 
 // The row of the level of a reach, with the source of its table as the note, or of why it has none: from the sex and
 // the age on the date of the record.
@@ -125,7 +125,7 @@ export function testSeries(S) {
     for (const row of oneRm) {
       if (row.est === undefined) continue
       const name = t('1RM: {0}', exerciseLabel(row))
-      add(`oneRm:${row.exId}`, isBell(row) ? perBell(name) : name, fieldUnit('weightKg', S.unit), toShown('weightKg', row.est, S.unit))
+      add(`oneRm:${row.exId}`, isBell(row) ? perBell(name) : name, fieldUnit('weightKg', S.unit), S.unit === 'lb' ? toShown('weightKg', row.est, S.unit) : row.est)
     }
     // As JSON: a name or a unit may hold any separator.
     for (const row of custom) add(`custom:${JSON.stringify([row.name, row.unit])}`, row.name, row.unit, row.value)
