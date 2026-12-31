@@ -315,7 +315,9 @@ Values, tests (their names and exercises too), posture and notes are health data
 
 Beside `values` a record has four parts of its own: `tests` (fixed ones, plus lists of up to 10 `oneRm` and 10 `custom`),
 `posture` (a region left out was not looked at, one with empty `devs` had no deviation), `nextDate` and `fatGoal`. **A
-part left out of a request keeps what is stored; one sent empty (or `null`) erases it**, so an older app loses nothing.
+part left out of a request keeps what is stored; one sent empty erases it** (`{}` for `tests` and `posture`, which refuse
+`null`; `null` for `nextDate` and `fatGoal`), so an older app loses nothing. A kept `nextDate` is cleared when the date of
+the assessment moves past it.
 Concluding needs a value, a test or a posture region in the record as it will be stored (`hasContent`). `tests` and
 `posture` need the same share with consent text 6 (`physical` in `sharesOf`): without it either one in a request, even
 empty, is refused (`consent-tests`) and no answer to the trainer carries them, the 409 included, while what is stored
