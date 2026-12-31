@@ -577,6 +577,199 @@ describe('Conclude and Delete', () => {
   })
 })
 
+describe('tests and posture', () => {
+  const NOTICE = 'The student has not accepted the new text, so tests and posture were not saved.'
+  const next = { nextDate: null, fatGoal: null }
+  const physical = { tests: { situps: { reps: 30 } }, posture: { head: { devs: {} } } }
+  const done = over => recOf({ concludedAt: 9, updatedAt: 9, _rev: 3, ...over })
+  // As the server: with no consent they are refused before anything else is looked at.
+  const consentGone = () => {
+    for (const [f, concludedAt] of [[api.saveAssessment, null], [api.concludeAssessment, 9]]) f.mockImplementation(async (sid, aid, content, rev) => {
+      if ('tests' in content || 'posture' in content) throw refused(400, { code: 'consent-tests' })
+      return { assessment: recOf({ ...content, _rev: rev + 1, concludedAt }) }
+    })
+  }
+  const lost = f => f.mockRejectedValueOnce(new Error('lost'))
+  const typeWaist = async () => { type(field('Waist'), '80'); await wait(800) }
+
+  it('a draft read without them never sends them, even once the server has them', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf(next)))
+    await open()
+    api.saveAssessment.mockImplementation(async (s, a, content, rev) => ({ assessment: recOf({ ...content, ...physical, _rev: rev + 1 }) }))
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
+    await typeWaist()
+    type(field('Hips'), '95'); await wait(800)
+    expect(saves()).toHaveLength(2)
+    for (const call of saves()) expect(Object.keys(call[2])).toEqual(['date', 'profile', 'values', 'note', 'nextDate', 'fatGoal'])
+  })
+
+  it('consent gone: the save goes again without them, the weight typed is kept and it is said', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
+    consentGone()
+    await open()
+    type(field('Weight'), '80'); await wait(800); await wait(800)
+    expect(saves()[0][2]).toMatchObject(physical)
+    expect(saves()[1].slice(2)).toEqual([{ date: '2026-12-20', profile: recOf().profile, values: { weightKg: 80 }, note: '', ...next }, 1])
+    expect(toast.mock.calls).toEqual([[NOTICE]])
+    expect(field('Weight').value).toBe('80')
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    type(field('Waist'), '70'); await wait(800)
+    expect(saves().at(-1)[2]).not.toHaveProperty('tests')
+  })
+
+  it('consent gone: the date alone is still saved', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
+    consentGone()
+    await open()
+    type(field('Date'), '2026-12-10')
+    await leave(field('Date')); await wait(800)
+    expect(toast.mock.calls).toEqual([[NOTICE]])
+    expect(errorOf(field('Date'))).toBeNull()
+    expect(field('Date').value).toBe('2026-12-10')
+    for (const call of saves().slice(1)) {
+      expect(call[2].date).toBe('2026-12-10')
+      expect(call[2]).not.toHaveProperty('tests')
+      expect(call[2]).not.toHaveProperty('posture')
+    }
+    expect(saves().length).toBeGreaterThan(1)
+  })
+
+  it.each(['nothing', 'Waist', 'Date'])('consent gone: Conclude with %s to send concludes nothing on that tap', async what => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical, values: { hips: 95 } })))
+    consentGone()
+    await open()
+    if (what === 'Waist') type(field('Waist'), '80')
+    if (what === 'Date') { act(() => field('Date').focus()); type(field('Date'), '2026-12-10') }
+    await press('Conclude')
+    expect(toast).toHaveBeenLastCalledWith(NOTICE)
+    for (const call of api.concludeAssessment.mock.calls) expect(call[2]).toHaveProperty('tests')
+    expect(host.querySelector('fieldset').disabled).toBe(false)
+    await wait(800)
+    await press('Conclude')
+    expect(api.concludeAssessment.mock.calls.at(-1)[2]).not.toHaveProperty('tests')
+    if (what === 'Waist') expect(api.concludeAssessment.mock.calls.at(-1)[2].values).toEqual({ waist: 80, hips: 95 })
+    expect(host.textContent).toContain('Assessed on')
+  })
+
+  it.each([['with them', physical, physical], ['given since', {}, physical], ['gone since', physical, {}]])('a save whose answer was lost is not a conflict, consent %s', async (_, before, after) => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...before })))
+    await open()
+    lost(api.saveAssessment)
+    await typeWaist()
+    if (after !== physical) consentGone()
+    // The resend, and with consent gone the one without the two parts, finds what the lost one stored.
+    const usual = api.saveAssessment.getMockImplementation()
+    api.saveAssessment.mockImplementation(async (s, a, content, rev) => {
+      if (after !== physical && 'tests' in content) return usual(s, a, content, rev)
+      if (rev === 1) throw conflict(recOf({ ...next, ...after, values: { waist: 80 }, _rev: 2 }))
+      return usual(s, a, content, rev)
+    })
+    await press('Try again'); await wait(800)
+    expect(host.textContent).not.toContain('changed somewhere else')
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(saves().at(-1)[2].values).toEqual({ waist: 80 })
+  })
+
+  it('a date past the next assessment, its answer lost, is not a conflict', async () => {
+    const kept = { ...physical, fatGoal: null }
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...kept, nextDate: '2026-12-22' })))
+    await open()
+    lost(api.saveAssessment).mockRejectedValueOnce(conflict(recOf({ ...kept, date: '2026-12-25', nextDate: null, _rev: 2 })))
+    type(field('Date'), '2026-12-25')
+    await leave(field('Date'))
+    await press('Try again')
+    expect(saves().map(c => c[2].nextDate)).toEqual([null, null])
+    expect(host.textContent).not.toContain('changed somewhere else')
+    expect(errorOf(field('Date'))).toBeNull()
+  })
+
+  it('one with tests alone is concluded and corrected', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical, posture: {} })))
+    await open()
+    await press('Conclude')
+    expect(api.concludeAssessment.mock.calls[0][2].tests).toEqual(physical.tests)
+    await press('Correct')
+    type(field('Birth date'), '1991-05-03')
+    await press('Save')
+    expect(saves()[0][2]).toMatchObject({ profile: { birthDate: '1991-05-03' }, tests: physical.tests, posture: {} })
+  })
+
+  it('with the parts there and all empty, it is still said here', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, tests: {}, posture: {} })))
+    await open()
+    await press('Conclude')
+    expect(toast).toHaveBeenCalledWith('Fill in at least one item')
+    expect(api.concludeAssessment).not.toHaveBeenCalled()
+  })
+
+  it('locked, the server says whether there is something in it', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf(next)))
+    api.concludeAssessment.mockRejectedValueOnce(refused(400, { code: 'no-values' }))
+    await open()
+    await press('Conclude')
+    expect(toast).toHaveBeenLastCalledWith('Fill in at least one item')
+    await press('Conclude')
+    await press('Correct')
+    type(field('Birth date'), '1991-05-03')
+    await press('Save')
+    expect(saves()).toHaveLength(1)
+    expect(saves()[0][2]).not.toHaveProperty('tests')
+  })
+
+  it('a next assessment the server refuses is an invalid date', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, values: { waist: 80 } })))
+    api.saveAssessment.mockRejectedValueOnce(refused(400, { code: 'bad-next-date' }))
+    await open()
+    await press('Correct')
+    type(field('Waist'), '90')
+    await press('Save')
+    expect(toast).toHaveBeenLastCalledWith('Choose a valid date')
+  })
+
+  it('consent gone: the correction is not saved on that tap, keeps what was typed and loses the two parts', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, ...physical, values: { waist: 80 } })))
+    consentGone()
+    await open()
+    await press('Correct')
+    type(field('Waist'), '90')
+    await press('Save')
+    expect(toast.mock.calls).toEqual([[NOTICE]])
+    expect(saves()).toHaveLength(1)
+    expect(field('Waist').value).toBe('90')
+    // Put back as it was, there is nothing left to send, and a new correction starts without them.
+    type(field('Waist'), '80')
+    await press('Save')
+    expect(saves()).toHaveLength(1)
+    expect(corrections.size).toBe(0)
+    await press('Correct')
+    type(field('Waist'), '91')
+    await press('Save')
+    expect(saves()).toHaveLength(2)
+    expect(saves()[1][2]).toMatchObject({ values: { waist: 91 }, ...next })
+    expect(saves()[1][2]).not.toHaveProperty('tests')
+  })
+
+  it.each([['given', {}, physical], ['gone', physical, {}]])('a correction whose answer was lost, consent %s since, is not a conflict', async (what, before, after) => {
+    api.listStudentAssessments.mockResolvedValue(listed(done({ ...next, ...before, values: { waist: 80 } })))
+    await open()
+    await press('Correct')
+    type(field('Waist'), '90')
+    lost(api.saveAssessment)
+    await press('Save')
+    api.saveAssessment.mockImplementation(async (s, a, content, rev) => {
+      if (what === 'gone' && 'tests' in content) throw refused(400, { code: 'consent-tests' })
+      if (rev === 3) throw conflict(done({ ...next, ...after, values: { waist: 90 }, _rev: 4 }))
+      return { assessment: done({ ...content, _rev: rev + 1 }) }
+    })
+    if (what === 'gone') await press('Save')
+    type(field('Waist'), '95')
+    await press('Save')
+    expect(toast).not.toHaveBeenCalledWith('The assessment changed somewhere else')
+    expect(saves().at(-1)[3]).toBe(4)
+    expect(host.textContent).toContain('Waist95 cm')
+  })
+})
+
 describe('what cannot be opened', () => {
   it.each([['not there', listed()], ['not allowed', { shared: false, assessments: [] }]])('%s goes back to the student', async (what, answer) => {
     api.listStudentAssessments.mockResolvedValue(answer)

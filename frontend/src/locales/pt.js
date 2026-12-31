@@ -3772,4 +3772,5 @@ export default {
   '{0}: load': '{0}: carga',
   '{0}: repetitions': '{0}: repetições',
   '{0}: estimated 1RM ({1})': '{0}: 1RM estimado ({1})',
+  'The student has not accepted the new text, so tests and posture were not saved.': 'O aluno ainda não aceitou o novo texto, por isso os testes e a postura não foram guardados.',
 }

@@ -6,10 +6,10 @@ import { flushSync } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { useUI } from '../../store/useUI.js'
-import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, goneChecks, goneText, isDraft, isGone, lastWeights, settled } from '../../lib/assessment-draft.js'
+import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, dropPhysical, goneChecks, goneText, isDraft, isGone, isUnconsented, lastWeights, sameContent, settled, unconsentedText } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
 import { assessmentPrintHTML } from '../../lib/assessment-print.js'
-import { outOfRange, prefillOf, validContent } from '../../lib/assessments.js'
+import { contentOfRecord, hasContent, outOfRange, prefillOf, validContent, withoutPhysical } from '../../lib/assessments.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { t } from '../../lib/i18n.js'
 import { closeAllThen } from '../../lib/nav.js'
@@ -27,9 +27,14 @@ const toast = text => useUI.getState().toast(text)
 const saveError = e => {
   const code = e?.data?.code
   if (code === 'date-taken') return t('There is already an assessment on this date.')
-  if (code === 'bad-date') return t('Choose a valid date')
+  if (code === 'bad-date' || code === 'bad-next-date') return t('Choose a valid date')
+  if (code === 'no-values') return t('Fill in at least one item')
+  if (isUnconsented(e)) return unconsentedText()
   return e?.status === 409 ? changedText() : t('Could not save. Try again.')
 }
+// Nothing in it, as far as can be told here: a server that keeps tests and posture and did not send them, for want of
+// the student's consent, may have some stored, and answers for itself.
+const isEmpty = content => ('tests' in content || !('nextDate' in content)) && !hasContent(content)
 // → the marked field, its section open and the focus on it, or null
 const showMarked = box => {
   const marked = box.querySelector('[aria-invalid="true"]')
@@ -204,10 +209,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
   const locked = useRef(false)
   const box = useRef(null)
 
-  const correct = () => {
-    const { date, profile, values, note } = record
-    put({ from: record, content: { date, profile, values, note }, lost: [] })
-  }
+  const correct = () => put({ from: record, content: contentOfRecord(record), lost: [] })
   // Ignored once the copy is closed: the date field still gives its text on the way out.
   const change = content => { if (!locked.current && latest.current) put({ ...latest.current, content }) }
   const changed = () => !!latest.current && correctionChanged(latest.current)
@@ -221,7 +223,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
     return settled(saveAssessment(sid, aid, content, rev), content, true).catch(e => {
       if ([400, 404, 409].includes(e?.status)) lost.splice(lost.lastIndexOf(tried), 1)
       const theirs = e?.status === 409 && e.data?.assessment
-      if (theirs && theirs._rev !== rev && lost.includes(JSON.stringify(validContent(theirs)))) return send(content, theirs._rev, lost)
+      if (theirs && theirs._rev !== rev && lost.some(out => sameContent(theirs, JSON.parse(out)))) return send(content, theirs._rev, lost)
       throw e
     })
   }
@@ -231,7 +233,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
     if (showMarked(box.current)) return toast(t('Correct the marked fields first.'))
     const sent = latest.current
     const content = validContent(sent.content)
-    if (!Object.keys(content.values).length) return toast(t('Fill in at least one item'))
+    if (isEmpty(content)) return toast(t('Fill in at least one item'))
     // Sent with nothing changed it would still say the record was changed.
     if (!sent.lost.length && JSON.stringify(content) === JSON.stringify(validContent(sent.from))) return put(null)
     // Not what was typed on coming back to this page while the save was still out.
@@ -246,6 +248,10 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
         // What was typed stays for the trainer to look at until Reload. Not over an entry dropped or changed meanwhile.
         if (e.data?.assessment) onSaved(e.data.assessment)
         if (corrections.get(key) === sent) put({ ...sent, conflict: true })
+      } else if (isUnconsented(e)) {
+        // Out of the record too, or their absence would count as a change and a new correction would bring them back.
+        onSaved(withoutPhysical(record))
+        if (corrections.get(key) === sent) put({ ...sent, from: withoutPhysical(sent.from), content: withoutPhysical(sent.content) })
       }
       await onFailed(e)
     }
@@ -315,9 +321,16 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
   const moveDate = date => {
     if (!assessmentDrafts.has(key)) return undefined   // deleted or reloaded: the form is on its way out
     const sent = assessmentDrafts.run(key, async rev => {
-      const before = latest.current
-      const content = validContent({ ...before, date })
-      const { _rev } = await settled(saveAssessment(sid, aid, content, rev), content, false)
+      let before = latest.current
+      const send = () => {
+        const content = validContent({ ...before, date })
+        return settled(saveAssessment(sid, aid, content, rev), content, false)
+      }
+      const { _rev } = await send().catch(e => {
+        if (!dropPhysical(e, key)) throw e
+        before = withoutPhysical(before)   // no longer the plan on screen: the date goes in as an edit, below
+        return send()
+      })
       // run() takes a returned plan as saved. With something typed meanwhile the date goes in as an edit, and all of it up.
       if (latest.current === before) return { rev: _rev, plan: { ...before, date } }
       draft.change(p => ({ ...p, date }))
@@ -337,17 +350,20 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
 
   // → the record, or null after saying why not
   const tryConclude = async () => {
+    const had = 'tests' in latest.current
     if (await moving.current === false) return null
+    // Taken out by the save of the date, which said so: the trainer sees it before concluding.
+    if (had && !('tests' in latest.current)) return null
     if (box.current.querySelector('[aria-invalid="true"]')) { toast(t('Correct the marked fields first.')); return { marked: true } }
     const content = validContent(latest.current)
-    if (!Object.keys(content.values).length) { toast(t('Fill in at least one item')); return null }
+    if (isEmpty(content)) { toast(t('Fill in at least one item')); return null }
     try {
       return await assessmentDrafts.run(key, async rev => {
         const record = await settled(concludeAssessment(sid, aid, content, rev), content, true)
         return { rev: record._rev, record }
       })
     } catch (e) {
-      await failed(e)
+      if (!dropPhysical(e, key)) await failed(e)
       return null
     }
   }

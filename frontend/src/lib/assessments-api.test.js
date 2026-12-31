@@ -34,6 +34,16 @@ describe('the trainer side', () => {
     await deleteStudentAssessment('s', 'a')
     expect(last()).toEqual({ path: '/api/trainer/students/s/assessments/a', method: 'DELETE', body: undefined })
   })
+
+  it('writes the newer parts the content has, empty ones too, and no key it does not have', async () => {
+    const parts = { tests: { situps: { reps: 30 } }, posture: {}, nextDate: null, fatGoal: 20 }
+    await saveAssessment('s', 'a', { ...content, ...parts }, 3)
+    expect(last().body).toEqual({ ...sent, ...parts, _rev: 3 })
+    await concludeAssessment('s', 'a', { ...content, ...parts }, 3)
+    expect(last().body).toEqual({ ...sent, ...parts, _rev: 3 })
+    await saveAssessment('s', 'a', { ...content, nextDate: null, fatGoal: null }, 3)
+    expect(last().body).toEqual({ ...sent, nextDate: null, fatGoal: null, _rev: 3 })
+  })
 })
 
 describe('the student side', () => {

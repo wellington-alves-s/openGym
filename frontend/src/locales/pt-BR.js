@@ -2598,6 +2598,7 @@ export const PT_BR_OVERRIDES = {
   'Flexed knee': 'Semiflexionado',
   'Not classified: needs a birth date and an age from 20 to 69': 'Sem classificação: são necessárias a data de nascimento e uma idade entre 20 e 69 anos',
   '{0} per dumbbell': '{0} por halter',
+  'The student has not accepted the new text, so tests and posture were not saved.': 'O aluno ainda não aceitou o novo texto, por isso os testes e a postura não foram salvos.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

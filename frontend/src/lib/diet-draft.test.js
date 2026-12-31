@@ -119,6 +119,26 @@ describe('createDietDrafts', () => {
     expect(save).toHaveBeenCalledTimes(1)
   })
 
+  it('change() edits an open document from outside the page, and nothing when there is none', async () => {
+    drafts.change('k1', note('nobody'))
+    const page = await open()
+    act(() => drafts.change('k1', note('outside'))); await wait(800)
+    expect(page.draft.plan.note).toBe('outside')
+    expect(sentNotes()).toEqual([['outside', 5]])
+  })
+
+  it('`same` says whether what the server holds is a save whose answer was lost', async () => {
+    const same = vi.fn(() => true)
+    drafts = createDietDrafts({ load: (...a) => load(...a), save: (...a) => save(...a), held: e => ({ plan: e.data.plan, rev: 9 }), same })
+    save.mockRejectedValueOnce(new Error('lost')).mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409, data: { plan: plan('theirs') } }))
+    const page = await open()
+    change(page, 'mine'); await wait(800)
+    act(() => page.draft.retry()); await tick()
+    expect(same).toHaveBeenCalledWith(plan('theirs'), JSON.stringify(plan('mine')))
+    expect(page.draft.status).toBe('ready')
+    expect(sentNotes().at(-1)).toEqual(['mine', 9])
+  })
+
   it('a failed save is unsaved, and retry sends it', async () => {
     save.mockRejectedValueOnce(new Error('offline'))
     const page = await open()

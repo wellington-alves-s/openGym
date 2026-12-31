@@ -16,8 +16,8 @@ const notSent = () => new Error(t('Could not save. Try again.'))
 
 // load(key) → { plan, rev }; save(key, plan, rev) → { rev }. held(e) → { plan, rev }, what the server
 // holds, from a save's 409. sent(plan): what `save` really sends of it, when that is not all; held()
-// answers in that form. changedText: what a 409 says.
-export function createDietDrafts({ load, save, held = () => null, sent = plan => plan, changedText = () => t('The meal plan changed somewhere else') }) {
+// answers in that form. same(theirs, out): whether that plan is `out`, a sent one as JSON. changedText: what a 409 says.
+export function createDietDrafts({ load, save, held = () => null, sent = plan => plan, same = (theirs, out) => JSON.stringify(theirs) === out, changedText = () => t('The meal plan changed somewhere else') }) {
   const changedElsewhere = () => Object.assign(new Error(changedText()), { status: 409 })
   const sessions = new Map()   // key → session, only while the page is open or holds unsaved edits
   const loading = new Map()    // key → the load under way
@@ -50,7 +50,7 @@ export function createDietDrafts({ load, save, held = () => null, sent = plan =>
             s.failed = true; setStatus('unsaved'); return
           }
           const theirs = held(e)
-          if (!theirs || !s.unanswered.includes(JSON.stringify(theirs.plan))) return s.conflict()
+          if (!theirs || !s.unanswered.some(out => same(theirs.plan, out))) return s.conflict()
           // Ours: take its revision, and `finally` sends what is on screen. With the list empty
           // again, a second 409 is a conflict.
           s.rev = theirs.rev; s.unanswered = []
@@ -194,7 +194,10 @@ export function createDietDrafts({ load, save, held = () => null, sent = plan =>
     loading.clear()
   })
 
-  return { use, run, drop, whenSaved, watch, has: key => sessions.has(key) }
+  // A change from outside the page, as what a save's refusal takes out of the plan.
+  const change = (key, fn) => sessions.get(key)?.change(fn)
+
+  return { use, run, change, drop, whenSaved, watch, has: key => sessions.has(key) }
 }
 
 // A student's draft. The server's starts as `plan: null`: the first menu is named in the trainer's
