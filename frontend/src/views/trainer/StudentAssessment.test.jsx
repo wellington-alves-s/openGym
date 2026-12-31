@@ -181,7 +181,7 @@ describe('a value out of range', () => {
     await open()
     type(field('Waist'), '900')
     await act(async () => go('/students/b')); await tick()
-    expect(toast).toHaveBeenCalledWith('The values out of range were not saved.')
+    expect(toast).toHaveBeenCalledWith('What is out of range or incomplete was not saved.')
   })
 
   it.each(['none', 'the assessment deleted'])('says nothing of it on leaving with %s', async what => {

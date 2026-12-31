@@ -50,7 +50,7 @@ export function NumberField({ value, onChange, decimal = true, nullable = false,
     // A whole-number field keeps what was typed after a separator on screen until blur and
     // counts only the part before it: cutting the separator off at each keystroke read 8.5 as 85.
     const whole = !decimal && i !== -1 ? s.slice(0, i) : s
-    const minus = signed && raw.trimStart().startsWith('-')
+    const minus = signed && /^\s*[-\u2212]/.test(raw)   // U+2212: the typographic minus, as pasted
     // `|| 0`: "-0", on the way to "-0.5", is a plain 0.
     const n = whole === '' || whole === '.' ? (nullable ? null : 0) : (minus ? -parseFloat(whole) || 0 : Math.max(0, parseFloat(whole)))
     committed.current = n

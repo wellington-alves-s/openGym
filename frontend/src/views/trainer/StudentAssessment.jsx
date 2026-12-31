@@ -73,12 +73,12 @@ function Assessment({ sid, aid }) {
   const under = useContext(UnderPageContext)
   const base = '/students/' + sid
   const key = assessmentKey(sid, aid)
-  // A value out of range is not saved and goes with the page, which the arrow, a swipe or the system back can leave.
+  // A value out of range, or a row half filled in, is not saved and goes with the page, which the arrow, a swipe or the system back can leave.
   const typed = useRef(null)   // what the editor has on screen
   const isUnder = useRef(under)
   isUnder.current = under
   useEffect(() => () => {
-    if (!isUnder.current && typed.current && assessmentDrafts.has(key) && outOfRange(typed.current).length) toast(t('The values out of range were not saved.'))
+    if (!isUnder.current && typed.current && assessmentDrafts.has(key) && outOfRange(typed.current).length) toast(t('What is out of range or incomplete was not saved.'))
   }, [key])
   const over = useRef(false)   // deleted here, or already said to be gone
   // Every way of learning that the record is out of reach ends here. The draft goes with the editor, whose leaving

@@ -3685,7 +3685,7 @@ export default {
   'Correct': 'Corrigir',
   'Last changed {0}': 'Última alteração: {0}',
   'Value out of range': 'Valor fora do intervalo',
-  'The values out of range were not saved.': 'Os valores fora do intervalo não foram guardados.',
+  'What is out of range or incomplete was not saved.': 'O que está fora do intervalo ou incompleto não foi guardado.',
   'Could not delete. Try again.': 'Não foi possível eliminar. Tenta de novo.',
   'It is deleted for good, for the student too.': 'É eliminada de vez, também para o aluno.',
   'Field': 'Campo',

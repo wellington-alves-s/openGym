@@ -2,7 +2,7 @@
 import { useId } from 'react'
 import { NumberField } from './ui.jsx'
 
-export const FieldError = ({ id, children }) => <div id={id} className="small" role="alert" style={{ marginTop: 4, color: 'var(--red)' }}>{children}</div>
+export const FieldError = ({ id, children }) => <div id={id} className="small" role="alert" style={{ marginTop: 4, color: 'var(--red)', overflowWrap: 'anywhere' }}>{children}</div>
 
 // `wrong` marks the field, and `error` says why under it; a reason said elsewhere is named by its id, `errorId`.
 export function ValueField({ label, unit, wrong, error, errorId, hint, ...rest }) {

@@ -203,8 +203,11 @@ export default function AssessmentTests({ tests, onChange, profile, date, unit, 
     {custom.map((row, i) => <Custom key={i} row={row} at={`custom.${i}`} wrong={wrong} {...inList('custom', i)} />)}
     {custom.length < TEST_LIMITS.rows && <>
       {offered.length > 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-        {offered.map(s => <Button key={JSON.stringify([s.name, s.unit])} type="button" size="sm" variant="tinted" icon="plus" onClick={() => addCustom(s)}>
-          {s.name}{s.unit && ` (${s.unit})`}</Button>)}
+        {offered.map(s => {
+          const label = s.name + (s.unit && ` (${s.unit})`)
+          return <Button key={JSON.stringify([s.name, s.unit])} type="button" size="sm" variant="tinted" icon="plus" aria-label={t('Add “{0}”', label)}
+            style={{ maxWidth: '100%', overflowWrap: 'anywhere' }} onClick={() => addCustom(s)}>{label}</Button>
+        })}
       </div>}
       <Button type="button" icon="plus" onClick={() => addCustom({ name: '', unit: '' })}>{t('Add test')}</Button>
     </>}

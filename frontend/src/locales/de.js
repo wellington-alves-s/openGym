@@ -3705,7 +3705,7 @@ export default {
   'Correct': 'Correct',
   'Last changed {0}': 'Last changed {0}',
   'Value out of range': 'Value out of range',
-  'The values out of range were not saved.': 'The values out of range were not saved.',
+  'What is out of range or incomplete was not saved.': 'What is out of range or incomplete was not saved.',
   'Could not delete. Try again.': 'Could not delete. Try again.',
   'It is deleted for good, for the student too.': 'It is deleted for good, for the student too.',
   'Field': 'Field',

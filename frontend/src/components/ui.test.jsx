@@ -301,6 +301,9 @@ describe('NumberField signed', () => {
     expect(input.value).toBe('-0.5')
     type('1-2')
     expect(changes.at(-1)).toBe(12)
+    type('−12,5')   // U+2212, as pasted from a document
+    expect(changes.at(-1)).toBe(-12.5)
+    expect(input.value).toBe('-12.5')
   })
 
   it('without it a minus is dropped as before', () => {

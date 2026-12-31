@@ -129,3 +129,34 @@ describe('one tap from the exercise menu (#649)', () => {
     expect(useUI.getState().sheets.length).toBe(1)
   })
 })
+
+describe('the picker with `only`', () => {
+  const open = opts => { exercisePicker(vi.fn(), opts); return render(useUI.getState().sheets.at(-1)) }
+  const names = host => [...host.querySelectorAll('.list .item:not(.ex-new) .tt')].map(e => e.textContent)
+
+  it('leaves out the backups it does not offer', () => {
+    const backups = ['0047', '0289']
+    expect(names(open({ backups })).slice(0, 2)).toEqual(backups.map(id => exerciseNameFor(EXIDX[id])))
+    const host = open({ backups, only: e => e.id !== '0047' })
+    expect(host.textContent).toContain('Your backups')
+    expect(names(host)[0]).toBe(exerciseNameFor(EXIDX['0289']))
+    expect(names(host)).not.toContain(exerciseNameFor(EXIDX['0047']))
+  })
+
+  it('leaves out the similar results it does not offer', () => {
+    const similar = opts => {
+      const host = open(opts)
+      const input = host.querySelector('input.input')
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'zorblax bench press')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(host.querySelector('.similar-label')).toBeTruthy()
+      return names(host)
+    }
+    const [first] = similar()
+    const left = similar({ only: e => exerciseNameFor(e) !== first })
+    expect(left.length).toBeGreaterThan(0)
+    expect(left).not.toContain(first)
+  })
+})

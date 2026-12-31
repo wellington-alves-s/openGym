@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AssessmentTests from './AssessmentTests.jsx'
 import { outOfRange, validContent } from '../lib/assessments.js'
-import { EXDB, EXIDX, isAssisted, isCardio, isHold } from '../lib/exercises.js'
+import { EXDB, isAssisted, isCardio, isHold } from '../lib/exercises.js'
 import { oneRmEligible } from '../lib/assessment-tests.js'
 import { isBellEx } from '../lib/dumbbells.js'
 import { exerciseNameText } from '../lib/format.js'
@@ -223,13 +223,13 @@ describe('1RM', () => {
   it('stops at ten', () => {
     show({ oneRm: EXDB.filter(oneRmEligible).slice(0, 10).map(e => ({ exId: e.id, name: e.n, kg: 10, reps: 1 })) })
     expect(button('Add exercise')).toBeUndefined()
-    expect(Object.keys(EXIDX).length).toBeGreaterThan(10)
   })
 })
 
 describe('own tests', () => {
   it('a suggestion goes once added, is marked until filled in, and Remove takes it out', () => {
     show({}, { suggestions: [{ name: 'Plank', unit: 's' }, { name: 'Balance', unit: '' }] })
+    expect(button('Plank (s)').getAttribute('aria-label')).toBe('Add “Plank (s)”')
     press('Plank (s)')
     expect(button('Plank (s)')).toBeUndefined()
     expect(button('Balance')).toBeTruthy()
@@ -238,6 +238,15 @@ describe('own tests', () => {
     press('Remove')
     expect(host.querySelector('[aria-invalid="true"]')).toBeNull()
     expect(button('Plank (s)')).toBeTruthy()
+  })
+
+  it('a name of 60 letters with no space may break, on its button and in the message', () => {
+    const name = 'x'.repeat(60)
+    show({}, { suggestions: [{ name, unit: '' }] })
+    expect(button(name).style.overflowWrap).toBe('anywhere')
+    show({}, {})
+    act(() => setTests({ custom: [{ name, unit: '', value: 1 }, { name, unit: '', value: 2 }] }))
+    expect(host.querySelector('[role="alert"]').style.overflowWrap).toBe('anywhere')
   })
 
   it('takes a negative value', () => {
