@@ -246,7 +246,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.3</span>
-    <span>178 endpoints</span>
+    <span>183 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3937,6 +3937,325 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">409</span>
     <span class="p-desc"><code>bad-transition</code>: the invoice cannot take this step. It comes back as it is, in <code>invoice</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerAgenda">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/agenda</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: my appointments in a period</span>
+  </summary>
+  <div class="ep-body">
+<p>The occurrences from <code>from</code> to <code>to</code>, at most 62 days with both ends counted, in order of date and time, and the next assessments asked for in that period by concluded physical assessments of students who share them (<code>due</code>), until one is booked. Days are the trainer's wall clock, never an instant. A file that cannot be read is a 500, and nothing is written over it. Approved trainers only, the answer is <code>Cache-Control: no-store</code>, and nothing of the agenda is audited.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">from<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">to<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The period.<span class="r-sig">{ items: object[], due: object[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-date</code> or <code>bad-range</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerAgendaSave">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/agenda/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: book or change an appointment</span>
+  </summary>
+  <div class="ep-body">
+<p>Creates the entry with this id, or changes a one-off one; the student and the kind stay. With <code>days</code> it repeats every week, and a series is changed only with <code>from</code>: the old one ends the day before and <code>newId</code> takes over (when <code>from</code> is at or before its first day the entry keeps its id). Sending the same request again changes nothing. Booking, and any change of date, time, duration or repetition, needs a record of an invited or active student who is not inactive; an unknown or foreign one answers 404. Up to 2000 entries. An active student is notified when an appointment from today on changes. &quot;Today&quot; is read in <code>tz</code>, else in the zone stored last. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The entry id, made by the app: 8 to 40 of <code>A-Z a-z 0-9 _ -</code>. Any other answers 404.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">kind<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;session&quot; | &quot;assessment&quot; | &quot;personal&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">studentId</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Required unless <code>kind</code> is <code>personal</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">title</span>
+    <span class="p-type">string <span class="p-hint">(&le; 80 chars)</span></span>
+    <span class="p-desc">A personal commitment only.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">date<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">Of the first day. Ignored with <code>from</code>, which takes its place.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">time<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"><code>HH:MM</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">minutes<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(15&ndash;480)</span></span>
+    <span class="p-desc">Must end by midnight.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">days</span>
+    <span class="p-type">(integer <span class="p-hint">(0&ndash;6)</span>)[]</span>
+    <span class="p-desc">Weekdays it repeats on, 0 is Sunday.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">until</span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">from</span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">This day and the following ones of a series; today or later.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">newId</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">With <code>from</code>: the id of the series that takes over.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The device's time zone.</span>
+  </div>
+</div>
+<pre><code>{
+  &quot;kind&quot;: &quot;session&quot;,
+  &quot;studentId&quot;: &quot;k3Jd9aQ2LmNp&quot;,
+  &quot;date&quot;: &quot;2027-03-01&quot;,
+  &quot;time&quot;: &quot;07:30&quot;,
+  &quot;minutes&quot;: 60,
+  &quot;days&quot;: [
+    1,
+    3
+  ],
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Saved. <code>clash</code> when it overlaps another appointment, on its date or, for a series, in the 62 days from today or its first day. It never blocks.<span class="r-sig">{ ok: boolean, clash: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-id</code> (of <code>newId</code>), <code>bad-tz</code>, <code>bad-kind</code>, <code>bad-title</code>, <code>bad-student</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>bad-days</code>, <code>bad-until</code>, <code>bad-from</code>, <code>past</code>, <code>series</code>, <code>fixed</code>, <code>too-many</code>, <code>unlinked</code> or <code>inactive</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerAgendaRemove">
+  <summary>
+    <span class="m delete">DELETE</span>
+    <span class="ep-path"><code>/api/trainer/agenda/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: delete an appointment or end a series</span>
+  </summary>
+  <div class="ep-body">
+<p>Without <code>from</code> it deletes a one-off entry. With <code>from</code> it ends a series from that day, today or later; days already held stay. An id that is already gone answers the same 200. An active student is notified when an appointment from today on goes. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The entry id, made by the app: 8 to 40 of <code>A-Z a-z 0-9 _ -</code>. Any other answers 404.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">from</span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Done.<span class="r-sig">{ ok: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>series</code>, <code>bad-from</code> or <code>past</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerAgendaDay">
+  <summary>
+    <span class="m put">PUT</span>
+    <span class="ep-path"><code>/api/trainer/agenda/{id}/on/{date}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trainer: mark or move one day</span>
+  </summary>
+  <div class="ep-body">
+<p>Sets or clears (<code>st: null</code>) the mark of one day, or moves only that day of a series. A field left out stays. <code>done</code> and <code>missed</code> are for today or earlier, never for a personal commitment, and are not notified. Sending <code>date</code>, <code>time</code> or <code>minutes</code> that change the day needs the same record as booking. Up to 1000 changed days per entry. Approved trainers only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The entry id.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">date <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">The date the series gives the day (<code>on</code> in the list), even when it was moved.</span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">st</span>
+    <span class="p-type">&quot;done&quot; | &quot;missed&quot; | &quot;cancelled&quot; | null</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">date</span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">time</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">minutes</span>
+    <span class="p-type">integer <span class="p-hint">(15&ndash;480)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">tz</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<pre><code>{
+  &quot;st&quot;: &quot;done&quot;,
+  &quot;tz&quot;: &quot;America/Sao_Paulo&quot;
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Saved. <code>clash</code> when that one day overlaps another appointment.<span class="r-sig">{ ok: boolean, clash: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-tz</code>, <code>bad-status</code>, <code>fixed</code>, <code>bad-date</code>, <code>bad-time</code>, <code>bad-minutes</code>, <code>future</code>, <code>too-many</code>, <code>unlinked</code> or <code>inactive</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">The caller is a personal trainer who the owner has not approved yet (<code>trainer-pending</code>). They can sign in and use the app for themselves, but not this route.<span class="r-sig"><code>{&quot;error&quot;:&quot;waiting for approval&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-studentAgenda">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/student/agenda</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Student: my appointments</span>
+  </summary>
+  <div class="ep-body">
+<p>My own appointments with my trainer from today (the trainer's) to 60 days ahead, built field by field: no id, no title, no other student, and no <code>done</code> or <code>missed</code>. <code>Cache-Control: no-store</code>. A file that cannot be read is a 500.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The appointments.<span class="r-sig">{ trainer: object, items: object[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such route for this caller. The caller is not an approved trainer (or, on a student route, not a student), or the student or model the path names is not theirs, does not exist or is a malformed id: one answer for all of them, so nothing says who another trainer's students are or which models they keep.<span class="r-sig"><code>{&quot;error&quot;:&quot;not found&quot;}</code></span></span>
   </div>
     </div>
   </div>

@@ -23,6 +23,10 @@ const COPY = {
       student: '{0} answered a questionnaire',
     },
     assessment: 'Your trainer recorded an assessment',
+    agenda: {
+      changed: '{0} changed your schedule',
+      reminder: 'Tomorrow at {1}: you have an appointment with {0}',
+    },
   },
   'pt-BR': {
     restTitle: 'Descanso terminado 💪',
@@ -45,6 +49,10 @@ const COPY = {
       student: '{0} respondeu um questionário',
     },
     assessment: 'Seu personal registrou uma avaliação',
+    agenda: {
+      changed: '{0} alterou a sua agenda',
+      reminder: 'Amanhã às {1}: você tem um horário com {0}',
+    },
   },
 };
 
@@ -119,6 +127,16 @@ export function formPush(lang, from, studentId, name = '') {
 // A physical assessment concluded (assessment-routes.js), to the student: nothing of what is in it.
 export function assessmentPush(lang) {
   return { title: 'openGym', body: copyFor(lang === 'pt' ? 'pt-BR' : lang).assessment, tag: 'assessment', open: '#/forms' };
+}
+
+// The agenda (agenda-routes.js), to the student. `name` is the trainer's; never another student's or a title.
+// Both are filled in one pass, so what a name holds stays as written.
+export function agendaPush(lang, kind, name, time = '') {
+  const body = copyFor(lang === 'pt' ? 'pt-BR' : lang).agenda[kind];
+  return {
+    title: 'openGym', body: body.replace(/\{([01])\}/g, (_, i) => [name, time][i]),
+    tag: kind === 'reminder' ? 'agenda-reminder' : 'agenda', open: '#/agenda',
+  };
 }
 
 // The missed-workout nudge (nudge.js). Its copy is translated in the frontend packs and generated

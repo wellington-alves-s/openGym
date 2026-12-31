@@ -13,6 +13,7 @@ import { isApprovedTrainer, isPendingTrainer, isStudent, canAccessStudent, detac
 import { validId, readStudent, listStudents, writeStudent, removeStudent, readRx, writeRx, readProfile, writeProfile, readNotes, writeNotes } from './trainer-store.js';
 import { billingRoutes } from './billing-routes.js';
 import { cashbookRoutes } from './cashbook-routes.js';
+import { agendaRoutes } from './agenda-routes.js';
 import { dietRoutes } from './diet-routes.js';
 import { diaryRoutes } from './diary-routes.js';
 import { formRoutes } from './form-routes.js';
@@ -351,6 +352,7 @@ export function trainerRoutes({
     ...joinRoutes,
     ...billingRoutes({ json, readBody, audit, db, DATA, billing, trainerGuard, trainerAndStudent, studentAndTrainer, addressPaused, strikeAddress }),
     ...cashbookRoutes({ json, readBody, DATA, trainerGuard }),
+    ...agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAndTrainer, sendPush, langOf }),
     ...dietRoutes({ json, readBody, audit, DATA, trainerGuard, rxGuard, studentAndTrainer, billing }),
     ...diaryRoutes({ json, readBody, audit, DATA, db, studentSession, rxGuard, linkedDayOf }),
     ...formRoutes({ json, readBody, audit, DATA, db, trainerGuard, trainerAndStudent, studentSession, sendPush, langOf }),

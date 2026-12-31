@@ -4757,6 +4757,229 @@ paths:
         '403': { $ref: '#/components/responses/TrainerPending' }
         '404': { $ref: '#/components/responses/TrainerHidden' }
 
+  /api/trainer/agenda:
+    get:
+      tags: [trainer]
+      operationId: trainerAgenda
+      summary: 'Trainer: my appointments in a period'
+      description: |
+        The occurrences from `from` to `to`, at most 62 days with both ends counted, in order of date
+        and time, and the next assessments asked for in that period by concluded physical assessments
+        of students who share them (`due`), until one is booked. Days are the trainer's wall clock,
+        never an instant. A file that cannot be read is a 500, and nothing is written over it.
+        Approved trainers only, the answer is `Cache-Control: no-store`, and nothing of the agenda is
+        audited.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The period.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, due]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, on, date, time, minutes, kind, st, repeats, clash, name]
+                      properties:
+                        id: { type: string }
+                        on: { type: string, format: date, description: 'The date the series gives this day; `date` differs when the day was moved.' }
+                        date: { type: string, format: date }
+                        time: { type: string, example: '07:30' }
+                        minutes: { type: integer }
+                        kind: { type: string, enum: [session, assessment, personal] }
+                        studentId: { type: string }
+                        title: { type: string, description: A personal commitment only. }
+                        name: { type: string, description: "The student's name, empty for a personal commitment." }
+                        st: { type: [string, 'null'], enum: [done, missed, cancelled, null] }
+                        repeats: { type: boolean }
+                        days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+                        until: { type: string, format: date }
+                        clash: { type: boolean, description: Overlaps another appointment that is not cancelled. }
+                  due:
+                    type: array
+                    items:
+                      type: object
+                      required: [studentId, date, name]
+                      properties:
+                        studentId: { type: string }
+                        date: { type: string, format: date }
+                        name: { type: string }
+        '400':
+          description: '`bad-date` or `bad-range`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/agenda/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 'The entry id, made by the app: 8 to 40 of `A-Z a-z 0-9 _ -`. Any other answers 404.'
+        schema: { type: string }
+    put:
+      tags: [trainer]
+      operationId: trainerAgendaSave
+      summary: 'Trainer: book or change an appointment'
+      description: |
+        Creates the entry with this id, or changes a one-off one; the student and the kind stay.
+        With `days` it repeats every week, and a series is changed only with `from`: the old one ends
+        the day before and `newId` takes over (when `from` is at or before its first day the entry
+        keeps its id). Sending the same request again changes nothing. Booking, and any change of
+        date, time, duration or repetition, needs a record of an invited or active student who is not
+        inactive; an unknown or foreign one answers 404. Up to 2000 entries. An active student is
+        notified when an appointment from today on changes. "Today" is read in `tz`, else in the zone
+        stored last. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, date, time, minutes]
+              properties:
+                kind: { type: string, enum: [session, assessment, personal] }
+                studentId: { type: string, description: Required unless `kind` is `personal`. }
+                title: { type: string, maxLength: 80, description: A personal commitment only. }
+                date: { type: string, format: date, description: 'Of the first day. Ignored with `from`, which takes its place.' }
+                time: { type: string, description: '`HH:MM`.' }
+                minutes: { type: integer, minimum: 15, maximum: 480, description: Must end by midnight. }
+                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 'Weekdays it repeats on, 0 is Sunday.' }
+                until: { type: string, format: date }
+                from: { type: string, format: date, description: 'This day and the following ones of a series; today or later.' }
+                newId: { type: string, description: 'With `from`: the id of the series that takes over.' }
+                tz: { type: string, description: "The device's time zone.", example: America/Sao_Paulo }
+            example: { kind: session, studentId: k3Jd9aQ2LmNp, date: "2027-03-01", time: "07:30", minutes: 60, days: [1, 3], tz: America/Sao_Paulo }
+      responses:
+        '200':
+          description: Saved. `clash` when it overlaps another appointment, on its date or, for a series, in the 62 days from today or its first day. It never blocks.
+          content:
+            application/json:
+              schema: { type: object, required: [ok, clash], properties: { ok: { type: boolean }, clash: { type: boolean } } }
+        '400':
+          description: '`bad-id` (of `newId`), `bad-tz`, `bad-kind`, `bad-title`, `bad-student`, `bad-date`, `bad-time`, `bad-minutes`, `bad-days`, `bad-until`, `bad-from`, `past`, `series`, `fixed`, `too-many`, `unlinked` or `inactive`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+    delete:
+      tags: [trainer]
+      operationId: trainerAgendaRemove
+      summary: 'Trainer: delete an appointment or end a series'
+      description: |
+        Without `from` it deletes a one-off entry. With `from` it ends a series from that day, today
+        or later; days already held stay. An id that is already gone answers the same 200. An active
+        student is notified when an appointment from today on goes. Approved trainers only.
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { type: boolean } } }
+        '400':
+          description: '`series`, `bad-from` or `past`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/trainer/agenda/{id}/on/{date}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The entry id.
+        schema: { type: string }
+      - name: date
+        in: path
+        required: true
+        description: 'The date the series gives the day (`on` in the list), even when it was moved.'
+        schema: { type: string, format: date }
+    put:
+      tags: [trainer]
+      operationId: trainerAgendaDay
+      summary: 'Trainer: mark or move one day'
+      description: |
+        Sets or clears (`st: null`) the mark of one day, or moves only that day of a series. A field
+        left out stays. `done` and `missed` are for today or earlier, never for a personal
+        commitment, and are not notified. Sending `date`, `time` or `minutes` that change the day
+        needs the same record as booking. Up to 1000 changed days per entry. Approved trainers only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                st: { type: [string, 'null'], enum: [done, missed, cancelled, null] }
+                date: { type: string, format: date }
+                time: { type: string }
+                minutes: { type: integer, minimum: 15, maximum: 480 }
+                tz: { type: string }
+            example: { st: done, tz: America/Sao_Paulo }
+      responses:
+        '200':
+          description: Saved. `clash` when that one day overlaps another appointment.
+          content:
+            application/json:
+              schema: { type: object, required: [ok, clash], properties: { ok: { type: boolean }, clash: { type: boolean } } }
+        '400':
+          description: '`bad-tz`, `bad-status`, `fixed`, `bad-date`, `bad-time`, `bad-minutes`, `future`, `too-many`, `unlinked` or `inactive`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TrainerPending' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
+  /api/student/agenda:
+    get:
+      tags: [trainer]
+      operationId: studentAgenda
+      summary: 'Student: my appointments'
+      description: |
+        My own appointments with my trainer from today (the trainer's) to 60 days ahead, built field
+        by field: no id, no title, no other student, and no `done` or `missed`. `Cache-Control:
+        no-store`. A file that cannot be read is a 500.
+      responses:
+        '200':
+          description: The appointments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trainer, items]
+                properties:
+                  trainer: { type: object, required: [name], properties: { name: { type: string } } }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, time, minutes, kind, cancelled]
+                      properties:
+                        date: { type: string, format: date }
+                        time: { type: string }
+                        minutes: { type: integer }
+                        kind: { type: string, enum: [session, assessment] }
+                        cancelled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/TrainerHidden' }
+
   /api/trainer/cashbook:
     get:
       tags: [trainer]

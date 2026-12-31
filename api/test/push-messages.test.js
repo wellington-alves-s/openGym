@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayReminderPush, filePush, invoicePush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
+import { agendaPush, dayReminderPush, filePush, invoicePush, restTimerPush, routineEmoji, testPush } from '../push-messages.js';
 
 test('localizes every server-generated notification in pt-BR', () => {
   assert.deepEqual(restTimerPush('pt-BR'), {
@@ -63,4 +63,14 @@ test('filePush says who sent, never what, and names the screen to open', () => {
   assert.deepEqual(filePush('en', 'trainer', 'stud0001'), { title: 'New file', body: 'Your trainer sent you a file.', tag: 'file-stud0001', open: '#/files' });
   assert.deepEqual(filePush('pt', 'student', 'stud0001', 'Ana'), { title: 'Novo arquivo', body: 'Novo arquivo de Ana.', tag: 'file-stud0001', open: '#/students/stud0001/files' });
   assert.equal(filePush('pt-BR', 'trainer', 'stud0001').body, 'Seu personal enviou um arquivo.');
+});
+
+test('agendaPush names the trainer and the hour, and keeps a name as written', () => {
+  const notice = (body, tag) => ({ title: 'openGym', body, tag, open: '#/agenda' });
+  assert.deepEqual(agendaPush('en', 'changed', 'Ana'), notice('Ana changed your schedule', 'agenda'));
+  assert.deepEqual(agendaPush('en', 'reminder', 'Ana', '07:00'), notice('Tomorrow at 07:00: you have an appointment with Ana', 'agenda-reminder'));
+  assert.deepEqual(agendaPush('pt', 'changed', 'Ana'), notice('Ana alterou a sua agenda', 'agenda'));
+  assert.deepEqual(agendaPush('pt-BR', 'reminder', 'Ana', '07:00'), notice('Amanhã às 07:00: você tem um horário com Ana', 'agenda-reminder'));
+  assert.equal(agendaPush('fr', 'changed', 'A$& {1}').body, 'A$& {1} changed your schedule');
+  assert.equal(agendaPush('en', 'reminder', '{1}$&', '07:00').body, 'Tomorrow at 07:00: you have an appointment with {1}$&');
 });
