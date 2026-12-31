@@ -545,11 +545,21 @@ TRAINER_MODE=1             # personal trainers and their students
   `trainers/<id>/cashbook.json`. The admin dashboard shows nothing of it and what is entered there is not
   written to the activity log; like the rest of `./data`, whoever can open the folder or a backup of it
   can read it.
+- **Agenda.** A trainer books in-person appointments with students, once or every week, and their own
+  commitments. It is kept in `trainers/<id>/agenda.json`. A linked student sees only their own, from
+  today to 60 days ahead: day, time, length, kind, whether it was cancelled and the trainer's name.
+  Their device keeps a copy so it opens without a network. The student is told when a change touches a
+  coming appointment, and reminded the day before, between 18:00 and 21:00 on the trainer's clock. Both
+  notices are web push, so they reach whoever turned [notifications](#7-notifications) on. When a link
+  ends, the appointments after that day are deleted and the earlier ones stay with the trainer.
+  Deleting a student account removes theirs from every agenda. The admin dashboard shows none of it
+  and nothing is written to the activity log; whoever can open `./data` or a backup of it can read it.
 - **Following students.** The trainer's Home counts students by how regularly they train and lists who
   needs attention. The trainer can keep private notes on a student, which the app shows to nobody
   else, and set a student, invited or linked, aside as inactive. That changes nothing in the
-  student's app or training, but no invoice is issued while they are inactive, and reactivating them
-  does not charge the paused period. The WhatsApp
+  student's training or plans, but their appointments from the next day until they are reactivated
+  are dropped (a linked student with any coming is told once), no invoice is issued while they are
+  inactive, and reactivating them does not charge the paused period. The WhatsApp
   buttons open a `wa.me` link in the browser; the server sends nothing to WhatsApp. Students only get
   the number the trainer types in **Settings** for them, not the one from the sign-up.
 - **Questionnaires.** A trainer writes questionnaire templates (there is a starting anamnesis to
@@ -630,6 +640,7 @@ TRAINER_MODE=1             # personal trainers and their students
 - **Backups.** Back up `trainers/<id>/profile.json` (the models), `trainers/<id>/rx/` (the plans),
   `trainers/<id>/notes/` (the private notes), `trainers/<id>/billing-settings.json`,
   `trainers/<id>/billing/` (the invoices), `trainers/<id>/cashbook.json` (the cash book),
+  `trainers/<id>/agenda.json` (the agenda),
   `trainers/<id>/form-models.json` (the questionnaire templates), `forms/<student id>/` (the
   questionnaires and their answers), `assessments/<student id>/` (the physical assessments) and
   `diary/<student id>/` (the students' food diaries), the last three kept apart from any trainer, with

@@ -349,6 +349,31 @@ charts and in Check-in. A date whose record has a skinfold is worked out from th
 student, Body joins them only while measurements are shared too: `lib/student-session.js` loads them into the view
 (`assessments`, and `assessmentsFailed` when they could not be read).
 
+The trainer's agenda (in-person appointments, one-off or weekly) is `api/agenda.js` (pure rules), `agenda-store.js`
+and `agenda-routes.js`, one `agenda.json` per trainer under `DATA_DIR/trainers/<trainerId>/`; only a missing file
+reads as empty, and there is no `await` between reading and writing it. Date and time are the trainer's wall clock,
+and "today" is worked out in the zone their device sends with each PUT. The series are expanded **only on the
+server**: the app renders the occurrences it is given. `ex` holds what differs on single days; ids come from the app,
+so a repeated request adds nothing, and there is no `_rev` or 409. "This and following" and ending a series start
+today or later and keep what was held (`kept` on a held day its series no longer has, `gone` on that day in the series
+that took over); a single past day can still be marked or changed, a past one-off edited or deleted. A time is booked
+or moved only for an invited or active student who is not inactive; overlaps are flagged, never refused. Marking
+inactive pauses from tomorrow to the day before reactivation, and those days stay hidden for good; an ended link
+`cut`s what is after today (the past stays with the trainer); deleting the student's account removes their entries
+from every agenda, `TRAINER_MODE` on or not. The student gets `date, time, minutes, kind, cancelled` and the trainer's
+name, today to 60 days ahead. A change to what an active student sees from today on sends one push (attendance marks
+none), as does a trainer unlinking or pausing one with something after today; the day-before reminder goes once,
+between 18:00 and 21:00, and is recorded before it is sent. Nothing of it is audited, and no name or title reaches a
+log. The trainer's list also carries `due`, the next assessment asked for and not yet booked (only with the
+`assessments` share).
+
+On the app, `lib/agenda.js` has the week maths and words and `lib/agenda-api.js` the calls. The trainer has the Today
+card of Home (`components/TodayAgenda.jsx`), the week at `/agenda` (`views/trainer/TrainerAgenda.jsx`) and a button on
+the student's page, all kept in memory only. The student has a Home card (`components/NextAppointment.jsx`) and
+`/agenda` (`views/StudentAgenda.jsx`), out of a copy per account in `localStorage` (`lib/agenda-cache.js`, refreshed by
+`lib/agenda-sync.js` and `components/AgendaSync.jsx`), cleared on sign-out, account switch, account deletion, leaving
+the trainer and a 404; never in `useStore`, IndexedDB or a backup.
+
 ### Sync
 
 Each profile is one document with a server revision. A device PUTs with the revision it last saw;
@@ -364,7 +389,10 @@ such as `bodyNotes`), `lib/glyphs.js` and
 `api/coach/core/glyphs.js` (parity test), `lib/nudge.js` and `api/nudge.js`, `lib/queue.js` and
 `api/queue.js` (mirrored test cases only, nothing compares the code), `isOverdue` in `lib/billing.js` and
 `api/billing.js` (nothing compares them either), the built-in category ids of `lib/cashbook.js` and
-`api/cashbook.js` (nor these), `CONSENT_TEXT` in
+`api/cashbook.js` (nor these), the agenda's title and length limits (`AGENDA_LIMITS` in `api/agenda.js`, written out in
+`components/AgendaSheet.jsx` and the `bad-minutes` text of `lib/agenda.js`) and its kinds (`checkEntry` in
+`api/agenda.js`, `KINDS` in `lib/agenda.js`, `okItem` in `lib/agenda-cache.js`, which drops an unknown one; nothing
+compares any of them), `CONSENT_TEXT` in
 `components/ShareChoices.jsx` and `api/student-projection.js` (and what `views/MyTrainer.jsx` says still waits for
 each version follows `sharesOf`), `GOAL_LIMITS` in `api/diet.js` and `lib/diet.js` (a test compares them),
 the measurement keys of `lib/measurements.js` in `api/student-projection.js`, `FORM_LIMITS`, the question types and the
