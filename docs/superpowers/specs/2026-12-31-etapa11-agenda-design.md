@@ -99,6 +99,9 @@ Notificação web, como os outros avisos do app (os apps nativos só mostram ao 
 - **Mudança:** ao marcar, mudar data, hora ou duração, cancelar, descancelar, encerrar ou apagar, quando atinge um
   horário de hoje em diante. Marcar feito ou faltou não avisa. Uma série gera um aviso só, e um novo substitui o
   anterior no aparelho.
+- **Pausa ou desvínculo:** quando o personal marca o aluno como inativo ou desfaz o vínculo e há horários não
+  cancelados depois de hoje, o aluno recebe **um** aviso de mudança, para não aparecer num horário que sumiu. Quando é
+  o próprio aluno que sai, não há aviso.
 - **Véspera:** entre 18h e 21h no fuso do personal, um por aluno por data, com a hora do primeiro horário **não
   cancelado** do dia seguinte. Se estiverem todos cancelados, não há aviso. O envio fica registrado em disco, para não repetir depois de reiniciar o servidor **(minha decisão)**.
 
