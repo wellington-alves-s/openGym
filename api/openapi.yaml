@@ -4834,7 +4834,8 @@ paths:
         Creates the entry with this id, or changes a one-off one; the student and the kind stay.
         With `days` it repeats every week, and a series is changed only with `from`: the old one ends
         the day before and `newId` takes over (when `from` is at or before its first day the entry
-        keeps its id). Sending the same request again changes nothing. Booking, and any change of
+        keeps its id). Sending the same request again changes nothing, and with other values it changes
+        the series the first one made (`bad-id` when `newId` is any other entry). Booking, and any change of
         date, time, duration or repetition, needs a record of an invited or active student who is not
         inactive; an unknown or foreign one answers 404. Up to 2000 entries. An active student is
         notified when an appointment from today on changes. "Today" is read in `tz`, else in the zone

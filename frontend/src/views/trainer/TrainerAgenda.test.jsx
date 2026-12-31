@@ -158,10 +158,10 @@ describe('the actions of an appointment', () => {
     week([item('Ana', THU), item('x', WED, { kind: 'personal', studentId: undefined, name: '', title: 'Dentist' })])
     await mount()
     await click(row('Ana'))
-    expect(actions()).toEqual(['Edit', 'Cancel', 'Delete'])
+    expect(actions()).toEqual(['Edit', 'Cancel appointment', 'Delete'])
     useUI.setState({ sheets: [] }); await settle()
     await click(row('Dentist'))
-    expect(actions()).toEqual(['Edit', 'Cancel', 'Delete'])
+    expect(actions()).toEqual(['Edit', 'Cancel appointment', 'Delete'])
   })
 
   it('marks by the day the series gives, not the moved one, then closes and reads again', async () => {
@@ -194,7 +194,7 @@ describe('the actions of an appointment', () => {
     await mount()
     await click(row('Ana'))
     const asked = api.getAgenda.mock.calls.length
-    await click(button('Cancel', sheet()))
+    await click(button('Cancel appointment', sheet()))
     expect(api.getAgenda).toHaveBeenCalledTimes(asked + 1)
     expect(sheet().querySelector('[role="alert"]').textContent).toBe('This student is inactive. Reactivate them to book or move a time.')
   })

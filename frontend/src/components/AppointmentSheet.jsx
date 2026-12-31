@@ -45,7 +45,7 @@ export default function AppointmentSheet({ item, students, onChanged, close }) {
       {ahead && action(t('End from this day'), () => ask(t('End from this day?'), t('End from this day'), on), 'danger')}
     </> : <>
       {action(t('Edit'), () => edit('entry'))}
-      {st === 'cancelled' ? action(t('Restore'), restore) : action(t('Cancel'), () => mark('cancelled'))}
+      {st === 'cancelled' ? action(t('Restore'), restore) : action(t('Cancel appointment'), () => mark('cancelled'))}
       {action(t('Delete'), () => ask(t('Delete this appointment?'), t('Delete')), 'danger')}
     </>}
   </div>

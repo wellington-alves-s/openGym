@@ -508,3 +508,35 @@ test('hint: shows until an assessment is booked after the record', () => {
   assert.deepEqual(hint(ok(mark(booked('2027-03-20'), ID, '2027-03-20', { st: 'cancelled' }))), due);
   assert.deepEqual(hint(pause(booked('2027-03-20'), who, today)), due);
 });
+
+test('this and following: a second save after a lost answer corrects the series it made', () => {
+  const body = { ...WEEKLY, from: '2027-03-16', newId: NEW, time: '08:00' };
+  const a = ok(save(agendaOf([ID, WEEKLY]), ID, body));
+  const r = save(a, ID, { ...body, time: '09:00' });
+  assert.equal(r.code, null);
+  assert.equal(r.notify, S.studentId);
+  assert.deepEqual(r.agenda.entries, [a.entries[0], { ...a.entries[1], time: '09:00' }]);
+  // Marks made in between are carried.
+  const marked = ok(mark(a, NEW, '2027-03-18', { st: 'cancelled' }));
+  assert.deepEqual(ok(save(marked, ID, { ...body, time: '09:00' })).entries[1].ex, { '2027-03-18': { st: 'cancelled' } });
+  // The past does not change: once the day has gone by, only the same request still answers.
+  refused(save(a, ID, { ...body, time: '09:00' }, '2027-03-17'), 'past', a);
+});
+
+test('this and following: a newId that is some other entry is refused', () => {
+  const body = { ...WEEKLY, from: '2027-03-16', newId: NEW };
+  const there = { ...WEEKLY, date: '2027-03-16' };
+  for (const other of [{ ...there, studentId: 'stud0002' }, { ...there, kind: 'assessment' }, WEEKLY, { ...S, date: '2027-03-16' }, P]) {
+    const a = agendaOf([ID, WEEKLY], [NEW, other]);
+    refused(save(a, ID, body), 'bad-id', a);
+  }
+});
+
+test('this and following: a corrected second save does not list twice a day the old series holds', () => {
+  const body = { ...WEEKLY, from: '2027-03-16', newId: NEW, days: [2] };
+  const a = ok(save(attended(WEEKLY), ID, body));
+  assert.deepEqual(a.entries[1].ex, {});
+  const b = ok(save(a, ID, { ...body, days: [2, 4] }));
+  assert.deepEqual(b.entries[1].ex, { '2027-03-18': { gone: true } });
+  assert.equal(brief(b).filter(o => o[1] === '2027-03-18').length, 1);
+});

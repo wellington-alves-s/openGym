@@ -3851,4 +3851,5 @@ export default {
   'This student is inactive. Reactivate them to book or move a time.': 'This student is inactive. Reactivate them to book or move a time.',
   'This student is no longer linked to you.': 'This student is no longer linked to you.',
   'Title': 'Title',
+  'Cancel appointment': 'Cancel appointment',
 }

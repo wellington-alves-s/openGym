@@ -188,30 +188,43 @@ function saveFrom(agenda, entry, body, today) {
   if (!entry.days || !isDate(from)) return refuse(agenda, 'bad-from');
   // Its own id would read as the retry below, and the edit would be lost.
   if (!validId(newId) || newId === entry.id) return refuse(agenda, 'bad-id');
-  // A retry after a lost answer: before the checks the first request has made fail.
-  if (agenda.entries.some(e => e.id === newId)) return done(agenda, tz, today);
-  if (from < today) return refuse(agenda, 'past');
-  if (entry.until && from > entry.until) return refuse(agenda, 'bad-from');
   const { kind, studentId } = entry;
+  // A second save after a lost answer finds the series the first one split off, and rewrites that one: the checks
+  // the split has since made fail on `entry` are not asked again.
+  const made = agenda.entries.find(e => e.id === newId);
+  if (made && !(made.days && made.kind === kind && made.studentId === studentId && made.date === from)) return refuse(agenda, 'bad-id');
+  if (!made && from < today) return refuse(agenda, 'past');
+  if (!made && entry.until && from > entry.until) return refuse(agenda, 'bad-from');
   if ((body.kind ?? kind) !== kind || (studentId && (body.studentId ?? studentId) !== studentId)) return refuse(agenda, 'fixed');
   const { value, code } = checkEntry({ ...body, kind, studentId, date: from });
   if (code) return refuse(agenda, code);
   if (!value.days) return refuse(agenda, 'bad-days');
+  if (made) {
+    const { id: _id, ex: _ex, cut: _cut, ...stored } = made;
+    if (isDeepStrictEqual(stored, value)) return done(agenda, tz, today);
+    if (from < today) return refuse(agenda, 'past');
+  }
 
-  const split = startsBefore(entry, from);
+  const base = made ?? entry;   // the series this edit writes over
+  const split = !made && startsBefore(entry, from);
   if (split && agenda.entries.length >= AGENDA_LIMITS.entries) return refuse(agenda, 'too-many');
-  const next = { id: split ? newId : entry.id, ...value, ...(entry.cut && { cut: entry.cut }), ex: {} };
-  for (const [on, x] of Object.entries(entry.ex)) {
+  const next = { id: split ? newId : base.id, ...value, ...(base.cut && { cut: base.cut }), ex: {} };
+  for (const [on, x] of Object.entries(base.ex)) {
     const has = isOriginal(next, on);
     if (x.gone) next.ex[on] = x;
     else if (!split && (on < from || isPast(on, x, today, next))) {
       // The hour it was held at, not the new one.
-      next.ex[on] = { time: entry.time, minutes: entry.minutes, ...x, ...(!has && { kept: true }) };
+      next.ex[on] = { time: base.time, minutes: base.minutes, ...x, ...(!has && { kept: true }) };
     } else if (has && isPast(on, x, today, next)) next.ex[on] = { gone: true };
     else if (has) {
       const mark = markOn(x.st, on, today);
       if (mark) next.ex[on] = mark;
     }
+  }
+  if (made) {
+    // As the split does: a day the old series still holds does not show in the new one too.
+    for (const [on, x] of Object.entries(entry.ex)) if (x.kept && isOriginal(next, on)) next.ex[on] = { gone: true };
+    return done(agenda, tz, today, [made], [next]);
   }
   const old = { ...entry, until: addDays(from, -1), ex: exUntil(entry, from, today, next) };
   return done(agenda, tz, today, [entry], split ? [old, next] : [next]);
