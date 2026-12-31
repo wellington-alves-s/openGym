@@ -3763,6 +3763,7 @@ export default {
   'Classification': 'Classification',
   '{0} per dumbbell': '{0} per dumbbell',
   'Estimated 1RM ({0})': 'Estimated 1RM ({0})',
+  'Estimated 1RM: {0}': 'Estimated 1RM: {0}',
   'Training loads': 'Training loads',
   'Tests': 'Tests',
   'Posture': 'Posture',

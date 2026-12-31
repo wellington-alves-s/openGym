@@ -139,7 +139,7 @@ describe('testSeries', () => {
       ['pushupsKnees', 'Push-ups on the knees', 'reps', [10]],
       ['hjump', 'Horizontal jump', 'cm', [180]],
       ['vjump', 'Vertical jump', 'cm', [40]],
-      [`oneRm:${barbell.id}`, `1RM: ${exerciseNameText(barbell)}`, 'kg', [100, 120]],
+      [`oneRm:${barbell.id}`, `Estimated 1RM: ${exerciseNameText(barbell)}`, 'kg', [100, 120]],
       ['custom:["Plank","s"]', 'Plank', 's', [60]],
     ])
     expect(series[0].points[0]).toEqual({ t: new Date('2026-01-01T12:00:00').getTime(), d: '2026-01-01', y: 23.1 })
@@ -210,7 +210,7 @@ describe('partSections and partRows', () => {
     expect(partRows(c)).toEqual([
       ['1RM: Curl: load', 20, 'kg per dumbbell'], ['1RM: Curl: repetitions', 5, 'reps'], ['1RM: Curl: estimated 1RM (Epley)', 23.3, 'kg per dumbbell'],
     ])
-    expect(testSeries({ unit: 'kg', sheets: { a: c } }).map(s => s.label)).toEqual(['1RM: Curl per dumbbell'])
+    expect(testSeries({ unit: 'kg', sheets: { a: c } }).map(s => s.label)).toEqual(['Estimated 1RM: Curl per dumbbell'])
   })
 
   it('shows a test value as it is kept, to three decimals', () => {

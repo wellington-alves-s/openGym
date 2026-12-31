@@ -3759,6 +3759,7 @@ export default {
   'Classification': 'Classificação',
   '{0} per dumbbell': '{0} por haltere',
   'Estimated 1RM ({0})': '1RM estimado ({0})',
+  'Estimated 1RM: {0}': '1RM estimado: {0}',
   'Training loads': 'Cargas de treino',
   'Tests': 'Testes',
   'Posture': 'Postura',

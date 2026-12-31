@@ -1,7 +1,7 @@
 // What only a trainer's assessment has, over time, on the Measurements tab: the values (muscle mass, resting heart
 // rate...) and the physical tests. `S` is the joined data (lib/use-body-state.js); nothing shows without any.
 import { useMemo, useState } from 'react'
-import { t, useLang } from '../lib/i18n.js'
+import { t, tn, useLang } from '../lib/i18n.js'
 import { sheetSeries } from '../lib/assessment-merge.js'
 import { exact, testSeries } from '../lib/assessment-tests.js'
 import { VALUE_RANGES, fieldLabel, fieldUnit, showValue } from '../lib/assessments.js'
@@ -13,12 +13,17 @@ import { SelectRow } from './ui.jsx'
 // The weight and the measurements are in the other charts, and bioFat in the Advanced tab.
 const KEYS = Object.keys(VALUE_RANGES).filter(k => k !== 'weightKg' && k !== 'bioFat' && !MEASUREMENT_KEYS.includes(k))
 
+const REP_TESTS = ['situps', 'pushups', 'pushupsKnees']
+
 // The values, then the tests: [{ id, label, unit, points, text }], `text` the value of the last point.
 function entriesOf(S) {
   const values = KEYS.map(k => ({ id: k, label: fieldLabel(k), unit: fieldUnit(k, S.unit), points: sheetSeries(S, k) }))
     .filter(e => e.points.length)
     .map(e => ({ ...e, text: showValue(e.id, S.sheets[e.points.at(-1).d].values[e.id], S.unit) }))
-  const tests = testSeries(S).map(e => ({ ...e, text: `${exact(e.points.at(-1).y)} ${e.unit}`.trim() }))
+  const tests = testSeries(S).map(e => {
+    const { y } = e.points.at(-1)
+    return { ...e, text: REP_TESTS.includes(e.id) ? tn('{0} rep', '{0} reps', y) : `${exact(y)} ${e.unit}`.trim() }
+  })
   const note = t('Trainer assessment')
   return [...values, ...tests].map(e => ({ ...e, points: e.points.map(p => ({ ...p, note })) }))
 }

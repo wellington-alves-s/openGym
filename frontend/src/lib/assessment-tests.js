@@ -124,7 +124,7 @@ export function testSeries(S) {
     if (vjump) add('vjump', testName('vjump'), 'cm', vjump.cm)
     for (const row of oneRm) {
       if (row.est === undefined) continue
-      const name = t('1RM: {0}', exerciseLabel(row))
+      const name = t('Estimated 1RM: {0}', exerciseLabel(row))
       add(`oneRm:${row.exId}`, isBell(row) ? perBell(name) : name, fieldUnit('weightKg', S.unit), S.unit === 'lb' ? toShown('weightKg', row.est, S.unit) : row.est)
     }
     // As JSON: a name or a unit may hold any separator.

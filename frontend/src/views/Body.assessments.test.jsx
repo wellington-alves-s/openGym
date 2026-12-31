@@ -216,7 +216,7 @@ describe('the test charts', () => {
   const url = '/body?tab=measurements'
   const LONG = 'Grip'.repeat(15)
   const all = [
-    rec('a1', D1, {}, { tests: { wells: { cm: 22, zero: 23 }, pushups: { reps: 8, knees: false } }, posture: { head: { devs: { forward: true } } } }),
+    rec('a1', D1, {}, { tests: { wells: { cm: 22, zero: 23 }, situps: { reps: 1 }, pushups: { reps: 1, knees: false } }, posture: { head: { devs: { forward: true } } } }),
     rec('a2', D3, {}, { tests: {
       wells: { cm: 24.996, zero: 26 }, pushups: { reps: 12, knees: true },
       oneRm: [{ exId: 'trainer-only', name: 'Sled', kg: 100, reps: 1, formula: 'epley', est: 100.125 }],
@@ -235,12 +235,16 @@ describe('the test charts', () => {
     expect(big(box)).toBe('24.996 cm')
     expect(chart(150).points.map(p => [p.d, p.y, p.note])).toEqual([[D1, 25, MARK], [D3, 24.996, MARK]])
     expect([...open(box).querySelectorAll('.lrow-t')].map(e => e.textContent))
-      .toEqual(['Sit and reach (zero at 26 cm)', 'Push-ups', 'Push-ups on the knees', '1RM: Sled', LONG])
+      .toEqual(['Sit and reach (zero at 26 cm)', 'Sit-ups in 1 minute', 'Push-ups', 'Push-ups on the knees', 'Estimated 1RM: Sled', LONG])
     useUI.setState({ sheets: [] })
+    for (const name of ['Sit-ups in 1 minute', 'Push-ups']) {
+      pick(box, name)
+      expect(big(box)).toBe('1 rep')
+    }
     pick(box, 'Push-ups on the knees')
     expect(big(box)).toBe('12 reps')
     expect(chart(150).points.map(p => p.y)).toEqual([12])
-    pick(box, '1RM: Sled')
+    pick(box, 'Estimated 1RM: Sled')
     expect(big(box)).toBe('100.125 kg')
     pick(box, LONG)
     expect(big(box)).toBe('1.125 s')
@@ -249,13 +253,17 @@ describe('the test charts', () => {
     expect(open(box).querySelector('.lrow-t span').style.overflowWrap).toBe('anywhere')
   })
 
-  it('comes after the values, and shows the 1RM of a profile in lb as lb', () => {
-    seed({ unit: 'lb' }, [rec('a1', D3, { bioMuscle: 40 }, { tests: all[1].tests })])
+  it('comes after the values; in lb only the 1RM changes unit, the reach and the jumps stay in cm', () => {
+    seed({ unit: 'lb' }, [rec('a1', D3, { bioMuscle: 40 }, { tests: { ...all[1].tests, hjump: { cm: 180.5 }, vjump: { cm: 40 } } })])
     const box = card(render(<Body />, url), 'Assessment')
     expect(box.querySelector('.measure-select').textContent).toContain('Muscle mass')
-    pick(box, '1RM: Sled')
-    expect(big(box)).toBe('220.74 lb')
-    expect(chart(150).unit).toBe('lb')
+    for (const [name, text, unit] of [
+      ['Estimated 1RM: Sled', '220.74 lb', 'lb'], ['Sit and reach (zero at 26 cm)', '24.996 cm', 'cm'],
+      ['Horizontal jump', '180.5 cm', 'cm'], ['Vertical jump', '40 cm', 'cm'],
+    ]) {
+      pick(box, name)
+      expect([big(box), chart(150).unit]).toEqual([text, unit])
+    }
   })
 
   it('takes the words of a language that finishes loading after the card', async () => {
