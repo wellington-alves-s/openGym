@@ -102,7 +102,9 @@ export default function MyTrainer() {
       </div>}
       <div className="small" style={{ marginBottom: 10 }}>{consent.text < 5
         ? t('Physical assessment is new. Your trainer can only record one once you confirm and turn it on.')
-        : t('Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.')}</div>
+        : consent.assessments
+          ? t('Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.')
+          : t('Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm and turn it on.')}</div>
       <Button size="sm" variant="primary" aria-disabled={saving} onClick={() => save({ text: CONSENT_TEXT })}>{t('Confirm')}</Button>
     </div>}
     <ShareChoices trainer={info.trainer.name} consent={consent} busy={saving} onFlip={key => save({ [key]: !consent[key] })} />

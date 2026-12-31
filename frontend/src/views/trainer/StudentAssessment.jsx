@@ -305,6 +305,8 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
       <Button variant="ghost" disabled={saving} style={{ marginTop: 8 }} onClick={cancel}>{t('Cancel')}</Button>
     </> : <>
       <AssessmentView record={record} unit={unit} />
+      {/* Whether or not some are stored, which is not told here: a record left almost empty must not look like lost data. */}
+      {'nextDate' in record && !('tests' in record) && <div className="card small">{t('Tests and posture need the student to accept the new text in My trainer.')}</div>}
       <Button variant="primary" onClick={correct}>{t('Correct')}</Button>
       <Button icon="download" style={{ marginTop: 8 }} onClick={print}>{t('Create PDF')}</Button>
       <Button variant="danger" style={{ marginTop: 8 }} onClick={remove}>{t('Delete')}</Button>

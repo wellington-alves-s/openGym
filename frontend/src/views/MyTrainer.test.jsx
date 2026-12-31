@@ -122,19 +122,28 @@ describe('MyTrainer', () => {
     const PHYSICAL = 'Physical assessment is new. Your trainer can only record one once you confirm and turn it on.'
     const TESTS = 'Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.'
 
+    const TESTS_OFF = 'Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm and turn it on.'
+
+    it('with the switch on, the tests only wait for Confirm', async () => {
+      mocks.myTrainer.mockResolvedValue(answer({ text: 5, assessments: true }))
+      const host = await open()
+      expect(host.textContent).toContain(TESTS)
+      expect(host.textContent).not.toContain(TESTS_OFF)
+    })
+
     it.each([[0, CHANGED], [1, CHANGED], [2, DIARY], [3, TRACKING], [4, null], [5, null]])('text %i shows its own card; Confirm resends the switches as they are, with text 6, and the card goes', async (text, shown) => {
       mocks.myTrainer.mockResolvedValue(answer({ text }))
       const host = await open()
       if (shown) expect(host.textContent).toContain(shown)
-      expect(host.textContent).toContain(text < 5 ? PHYSICAL : TESTS)
-      expect(host.textContent).not.toContain(text < 5 ? TESTS : PHYSICAL)
+      expect(host.textContent).toContain(text < 5 ? PHYSICAL : TESTS_OFF)
+      expect(host.textContent).not.toContain(text < 5 ? TESTS_OFF : PHYSICAL)
       for (const other of [CHANGED, DIARY, TRACKING]) if (other !== shown) expect(host.textContent).not.toContain(other)
       expect(mocks.setConsent).not.toHaveBeenCalled()   // opening the page is not a yes
       tap(button(host, 'Confirm'))
       await settle()
       expect(mocks.setConsent.mock.calls).toEqual([[{ measures: true, photos: false, diet: false, assessments: false, text: 6 }]])
       expect(host.textContent).not.toContain(PHYSICAL)
-      expect(host.textContent).not.toContain(TESTS)
+      expect(host.textContent).not.toContain(TESTS_OFF)
       expect(button(host, 'Confirm')).toBeUndefined()
     })
 

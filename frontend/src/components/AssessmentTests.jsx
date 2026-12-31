@@ -5,7 +5,7 @@
 // Conclude would not open.
 import { useEffect, useId, useRef } from 'react'
 import { TEST_LIMITS, TEST_RANGES, fieldUnit, fmtValue, fromShown, sexLabel, shownRange, toShown } from '../lib/assessments.js'
-import { WELLS_SOURCE, WELLS_TABLE, estimateOf, exerciseLabel, isBell, oneRmEligible, partSections, testName, wellsLabel } from '../lib/assessment-tests.js'
+import { WELLS_SOURCE, WELLS_TABLE, customLabel, estimateOf, exerciseLabel, isBell, oneRmEligible, partSections, testName, wellsLabel } from '../lib/assessment-tests.js'
 import { ageAt } from '../lib/body-profile.js'
 import { isBellEx } from '../lib/dumbbells.js'
 import { exerciseNameText } from '../lib/format.js'
@@ -44,7 +44,7 @@ const isEmpty = v => v === null || v === undefined || v === ''
 
 // The lowest reach of each level. `rows`: [[sex, row of WELLS_TABLE]]. The table is for the zero at 26 cm.
 const WellsTable = ({ rows, zero }) => <table className="small" style={{ width: '100%', textAlign: 'center', borderCollapse: 'collapse' }}>
-  <caption className="dim" style={{ textAlign: 'start', paddingBottom: 6 }}>{t('From how many cm each level starts, with the zero at {0} cm.', zero)}</caption>
+  <caption className="muted" style={{ textAlign: 'start', paddingBottom: 6 }}>{t('From how many cm each level starts, with the zero at {0} cm.', zero)}</caption>
   <thead><tr><th scope="col">{t('Age')}</th>{[1, 2, 3, 4].map(level => <th key={level} scope="col">{wellsLabel(level)}</th>)}</tr></thead>
   <tbody>{rows.map(([sex, [from, ...limits]]) => <tr key={sex + from}>
     <th scope="row" style={{ textAlign: 'start', fontWeight: 400 }}>{sexLabel(sex)}, {from}–{from + 9}</th>
@@ -72,7 +72,7 @@ function Wells({ row, wrong, lines, profile, date, onChange }) {
       <summary style={{ cursor: 'pointer' }}>{t('Full table')}</summary>
       <WellsTable rows={['m', 'f'].flatMap(sex => WELLS_TABLE[sex].map(r => [sex, r]))} zero={zero} />
     </details>
-    <div className="small dim">{t('Source: {0}', WELLS_SOURCE)}</div>
+    <div className="small muted">{t('Source: {0}', WELLS_SOURCE)}</div>
     <Analysis name={testName('wells')} value={row.note} onChange={note => onChange({ ...row, note })} />
     <HowTo test="wells" />
   </Block>
@@ -108,7 +108,8 @@ function OneRm({ row, at, wrong, lines, unit, onChange, onRemove }) {
       <strong style={{ overflowWrap: 'anywhere' }}>{name}</strong>
       <Button type="button" size="sm" variant="ghost" onClick={onRemove}>{t('Remove')}</Button>
     </div>
-    <div className="measure-form">
+    {/* The label for a dumbbell takes two lines in half the width, and the two fields would not line up. */}
+    <div className="measure-form" style={isBell(row) ? { gridTemplateColumns: '1fr' } : undefined}>
       <ValueField label={isBell(row) ? t('Load of one dumbbell or kettlebell') : t('Load')} value={load} {...field('kg', shownRange('weightKg', unit, TEST_RANGES.kg), fieldUnit('weightKg', unit))}
         onChange={n => { if (n !== load) measured({ kg: fromShown('weightKg', n, unit) }) }} />
       <ValueField label={t('Reps')} decimal={false} value={row.reps} {...field('reps', TEST_RANGES.reps, '')}
@@ -204,7 +205,7 @@ export default function AssessmentTests({ tests, onChange, profile, date, unit, 
     {custom.length < TEST_LIMITS.rows && <>
       {offered.length > 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
         {offered.map(s => {
-          const label = s.name + (s.unit && ` (${s.unit})`)
+          const label = customLabel(s)
           return <Button key={JSON.stringify([s.name, s.unit])} type="button" size="sm" variant="tinted" icon="plus" aria-label={t('Add “{0}”', label)}
             style={{ maxWidth: '100%', overflowWrap: 'anywhere' }} onClick={() => addCustom(s)}>{label}</Button>
         })}

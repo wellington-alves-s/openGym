@@ -73,13 +73,15 @@ export const deviationName = dev => DEVIATION_NAMES[dev]()
 export const sideName = side => SIDE_NAMES[side]()
 
 const pushupsName = row => (row.knees ? t('Push-ups on the knees') : testName('pushups'))
+/** Two own tests may differ in the unit alone. */
+export const customLabel = ({ name, unit }) => name + (unit && ` (${unit})`)
 const formulaName = id => FORMULA_NAMES[id] ?? t('Blend of all')
 const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName(dev) + (side === true ? '' : `: ${sideName(side)}`)).join(', ')
   || t('No deviation')
 
 // The load of a dumbbell or kettlebell is that of one. `bell` says so where the exercise is unknown to the reader.
 export const isBell = row => row.bell || isBellEx(row.exId)
-const perBell = text => t('{0} per dumbbell', text)
+const perBell = text => t('{0} per dumbbell or kettlebell', text)
 // A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
 export const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
 
@@ -128,7 +130,7 @@ export function testSeries(S) {
       add(`oneRm:${row.exId}`, isBell(row) ? perBell(name) : name, fieldUnit('weightKg', S.unit), S.unit === 'lb' ? toShown('weightKg', row.est, S.unit) : row.est)
     }
     // As JSON: a name or a unit may hold any separator.
-    for (const row of custom) add(`custom:${JSON.stringify([row.name, row.unit])}`, row.name, row.unit, row.value)
+    for (const row of custom) add(`custom:${JSON.stringify([row.name, row.unit])}`, customLabel(row), row.unit, row.value)
   }
   const rank = line => SERIES_ORDER.indexOf(line.id.split(':')[0])
   return [...series.values()].sort((a, b) => rank(a) - rank(b))
@@ -147,6 +149,7 @@ export function partSections(content, unit, day) {
   const kg = v => (unit === 'lb' ? showValue('weightKg', v, unit) : exact(v) + ' kg')
   const reps = n => tn('{0} rep', '{0} reps', n)
 
+  // The loads of a 1RM break between one and the next, never inside one.
   const done = [
     ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', exact(wells.cm), wells.zero), wells.note), wellsRow(record, wells)] : []),
     ...(situps ? [row(testName('situps'), reps(situps.reps), situps.note)] : []),
@@ -157,7 +160,7 @@ export function partSections(content, unit, day) {
       row(t('1RM: {0}', exerciseLabel(r)), `${isBell(r) ? perBell(kg(r.kg)) : kg(r.kg)} × ${reps(r.reps)}`, r.note),
       ...(r.est !== undefined ? [
         [t('Estimated 1RM ({0})', formulaName(r.formula)), isBell(r) ? perBell(kg(r.est)) : kg(r.est)],
-        [isBell(r) ? perBell(t('Training loads')) : t('Training loads'), loadsOf(r.est).map(([p, load]) => `${p}%: ${kg(load)}`).join(' · ')],
+        [isBell(r) ? perBell(t('Training loads')) : t('Training loads'), loadsOf(r.est).map(([p, load]) => `${p}%: ${kg(load)}`.replaceAll(' ', '\u00a0')).join('\u00a0· ')],
       ] : []),
     ]),
     ...custom.map(r => row(r.name, `${exact(r.value)} ${r.unit}`.trim(), r.note)),

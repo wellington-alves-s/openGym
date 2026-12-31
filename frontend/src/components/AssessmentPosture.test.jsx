@@ -46,6 +46,8 @@ describe('posture', () => {
     press('Both', group('Varus'))
     expect(sent().posture).toEqual({ knees: { devs: { varus: 'b' } } })
     expect(button('–', group('Valgus')).getAttribute('aria-pressed')).toBe('true')
+    expect(button('–', group('Valgus')).getAttribute('aria-label')).toBe('Not marked')
+    expect(button('Left', group('Valgus')).hasAttribute('aria-label')).toBe(false)
     press('–', group('Varus'))
     expect(sent().posture).toEqual({})
   })

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import { assessmentPrintHTML } from './assessment-print.js'
 import { esc, paperDate } from './print-doc.js'
@@ -72,6 +73,18 @@ describe('the tests, the posture and what comes next on paper', () => {
   it('escapes everything typed, and keeps the line breaks of an analysis', () => {
     for (const x of ['&lt;script&gt;a()&lt;/script&gt;\nsecond line', '&lt;i&gt;Sled&lt;/i&gt;', '&lt;u&gt;Gap&lt;/u&gt;', '-5 &lt;s&gt;', '&lt;em&gt;watch&lt;/em&gt;']) expect(html, x).toContain(x)
     for (const x of ['<script>a', '<i>Sled', '<u>Gap', '<em>watch']) expect(html, x).not.toContain(x)
+  })
+
+  it('keeps the heading with the first result and each result with its analysis, and lets the rest flow', () => {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const heading = [...doc.querySelectorAll('.sec-h')].find(h => h.textContent === 'Tests')
+    const first = heading.closest('.keep')
+    expect([...first.querySelectorAll('.as-k')].map(k => k.textContent)).toEqual(['Sit and reach'])
+    expect(first.querySelector('.as-note').textContent).toBe('ok')
+    const rest = first.nextElementSibling
+    expect(rest.closest('.keep')).toBeNull()
+    expect([...rest.querySelectorAll('.as-k')].map(k => k.textContent)).toContain('<u>Gap</u>')
+    for (const note of rest.querySelectorAll('.as-note')) expect(note.closest('tbody.keep').querySelectorAll('.as-k')).toHaveLength(1)
   })
 
   it('adds no section to a record without them', () => {

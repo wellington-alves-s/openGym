@@ -2311,6 +2311,7 @@ export const PT_BR_OVERRIDES = {
   'Your trainer records physical assessments of you: weight, height, sex, birth date, skinfolds, measurements, bioimpedance, heart and fitness data, physical tests (flexibility, endurance, jump, strength) and posture observations. They can make and share a PDF of them. You can read, export and delete.': 'Seu personal registra avaliações físicas suas: peso, altura, sexo, data de nascimento, dobras, medidas, bioimpedância, dados do coração e do condicionamento, testes físicos (flexibilidade, resistência, salto, força) e observações de postura. Ele pode gerar e compartilhar um PDF delas. Você pode ler, exportar e apagar.',
   'Physical assessment is new. Your trainer can only record one once you confirm and turn it on.': 'Avaliação física é novidade. Seu personal só pode registrar uma depois que você confirmar e ligar a chave.',
   'Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm.': 'A avaliação física agora inclui testes físicos e observações de postura. Seu personal só pode registrar isso depois que você confirmar.',
+  'Physical assessment now includes physical tests and posture observations. Your trainer can only record them once you confirm and turn it on.': 'A avaliação física agora inclui testes físicos e observações de postura. Seu personal só pode registrar isso depois que você confirmar e ligar a chave.',
   'What you share has changed. Sex, birth date, height, the photos of workouts and exercises and, with Diet on, your food diary, with water and goal changes, only go once you confirm.': 'O que você compartilha mudou. Sexo, data de nascimento, altura, as fotos de treinos e exercícios e, com a Dieta ligada, seu diário alimentar, com a água e as mudanças de meta, só são enviados depois que você confirmar.',
   'What you share has changed. With Diet on, your food diary, with water and goal changes, only goes once you confirm.': 'O que você compartilha mudou. Com a Dieta ligada, o seu diário alimentar, com a água e as mudanças de meta, só vai depois que você confirmar.',
   'What you share has changed. With Diet on, your water and your goal changes only go once you confirm.': 'O que você compartilha mudou. Com a Dieta ligada, a sua água e as suas mudanças de meta só vão depois que você confirmar.',
@@ -2597,7 +2598,7 @@ export const PT_BR_OVERRIDES = {
   'Winged scapula': 'Escápula alada',
   'Flexed knee': 'Semiflexionado',
   'Not classified: needs a birth date and an age from 20 to 69': 'Sem classificação: são necessárias a data de nascimento e uma idade entre 20 e 69 anos',
-  '{0} per dumbbell': '{0} por halter',
+  '{0} per dumbbell or kettlebell': '{0} por halter ou kettlebell',
   'The student has not accepted the new text, so tests and posture were not saved.': 'O aluno ainda não aceitou o novo texto, por isso os testes e a postura não foram salvos.',
   'Sit on the floor with straight legs and bare feet flat against the box. With one hand over the other, reach forward slowly, without jerking or bending the knees, and hold for two seconds. Record the best of three tries. The zero is the mark where the feet rest: 23 or 26 cm.': 'Sentado no chão, com as pernas esticadas e os pés descalços apoiados no banco. Com uma mão sobre a outra, avançar devagar, sem dar impulso e sem dobrar os joelhos, e segurar por dois segundos. Registre a melhor de três tentativas. O zero é a marca onde os pés ficam apoiados: 23 ou 26 cm.',
   'Lie on your back with bent knees, feet held to the floor and arms crossed on the chest. Count the complete sit-ups done in 60 seconds. One counts when the shoulder blades touch the floor again.': 'Deitado de costas, com os joelhos dobrados, os pés presos no chão e os braços cruzados no peito. Conte os abdominais completos feitos em 60 segundos. Cada um conta quando as escápulas voltam a tocar o chão.',
@@ -2614,6 +2615,7 @@ export const PT_BR_OVERRIDES = {
   '“{0}” is already in this assessment.': '“{0}” já está nesta avaliação.',
   'Incomplete or out of range': 'Incompleto ou fora da faixa',
   'Tests and posture need the student to accept the new text in My trainer.': 'Para os testes e a postura, o aluno precisa aceitar o novo texto em Meu personal trainer.',
+  'Not marked': 'Não marcado',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

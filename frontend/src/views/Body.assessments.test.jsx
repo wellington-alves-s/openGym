@@ -235,7 +235,7 @@ describe('the test charts', () => {
     expect(big(box)).toBe('24.996 cm')
     expect(chart(150).points.map(p => [p.d, p.y, p.note])).toEqual([[D1, 25, MARK], [D3, 24.996, MARK]])
     expect([...open(box).querySelectorAll('.lrow-t')].map(e => e.textContent))
-      .toEqual(['Sit and reach (zero at 26 cm)', 'Sit-ups in 1 minute', 'Push-ups', 'Push-ups on the knees', 'Estimated 1RM: Sled', LONG])
+      .toEqual(['Sit and reach (zero at 26 cm)', 'Sit-ups in 1 minute', 'Push-ups', 'Push-ups on the knees', 'Estimated 1RM: Sled', LONG + ' (s)'])
     useUI.setState({ sheets: [] })
     for (const name of ['Sit-ups in 1 minute', 'Push-ups']) {
       pick(box, name)
@@ -246,7 +246,7 @@ describe('the test charts', () => {
     expect(chart(150).points.map(p => p.y)).toEqual([12])
     pick(box, 'Estimated 1RM: Sled')
     expect(big(box)).toBe('100.125 kg')
-    pick(box, LONG)
+    pick(box, LONG + ' (s)')
     expect(big(box)).toBe('1.125 s')
     // A name with no spaces wraps, in the row and in the list, instead of widening them.
     expect(box.querySelector('.lrow-v span').style.overflowWrap).toBe('anywhere')

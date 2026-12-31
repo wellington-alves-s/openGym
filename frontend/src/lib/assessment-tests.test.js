@@ -140,7 +140,7 @@ describe('testSeries', () => {
       ['hjump', 'Horizontal jump', 'cm', [180]],
       ['vjump', 'Vertical jump', 'cm', [40]],
       [`oneRm:${barbell.id}`, `Estimated 1RM: ${exerciseNameText(barbell)}`, 'kg', [100, 120]],
-      ['custom:["Plank","s"]', 'Plank', 's', [60]],
+      ['custom:["Plank","s"]', 'Plank (s)', 's', [60]],
     ])
     expect(series[0].points[0]).toEqual({ t: new Date('2026-01-01T12:00:00').getTime(), d: '2026-01-01', y: 23.1 })
   })
@@ -153,8 +153,13 @@ describe('testSeries', () => {
   it('keeps two own tests apart whatever is in the name and the unit', () => {
     const custom = [{ name: 'a|b', unit: 'c', value: 1 }, { name: 'a', unit: 'b|c', value: 2 }]
     const series = testSeries({ unit: 'kg', sheets: { a: rec('2026-01-01', { custom }) } })
-    expect(series.map(s => [s.label, s.unit, s.points.map(p => p.y)])).toEqual([['a|b', 'c', [1]], ['a', 'b|c', [2]]])
+    expect(series.map(s => [s.label, s.unit, s.points.map(p => p.y)])).toEqual([['a|b (c)', 'c', [1]], ['a (b|c)', 'b|c', [2]]])
     expect(new Set(series.map(s => s.id)).size).toBe(2)
+  })
+
+  it('tells two own tests of one name apart by the unit, and adds nothing to one without', () => {
+    const custom = [{ name: 'Plank', unit: 's', value: 60 }, { name: 'Plank', unit: 'min', value: 1 }, { name: 'Plank', unit: '', value: 2 }]
+    expect(testSeries({ unit: 'kg', sheets: { a: rec('2026-01-01', { custom }) } }).map(s => s.label)).toEqual(['Plank (s)', 'Plank (min)', 'Plank'])
   })
 
   it('is empty without sheets', () => {
@@ -184,8 +189,8 @@ describe('partSections and partRows', () => {
         ['Vertical jump', '40 cm'],
         [`1RM: ${exerciseNameText(barbell)}`, '100 kg × 5 reps'],
         ['Estimated 1RM (Blend of all)', '116 kg'],
-        ['Training loads', '50%: 58 kg · 60%: 69.6 kg · 70%: 81.2 kg · 80%: 92.8 kg · 90%: 104.4 kg'],
-        [`1RM: ${exerciseNameText(dumbbell)}`, '30 kg per dumbbell × 30 reps', '=1+1'],
+        ['Training loads', '50%:\u00a058\u00a0kg\u00a0· 60%:\u00a069.6\u00a0kg\u00a0· 70%:\u00a081.2\u00a0kg\u00a0· 80%:\u00a092.8\u00a0kg\u00a0· 90%:\u00a0104.4\u00a0kg'],
+        [`1RM: ${exerciseNameText(dumbbell)}`, '30 kg per dumbbell or kettlebell × 30 reps', '=1+1'],
         ['Plank', '-5', 'n'],
       ] },
       { title: 'Posture', hint: 'Observation, not a diagnosis.', rows: [['Head and neck', 'No deviation'], ['Knees', 'Valgus: Left, Flexed knee: Both', 'watch']] },
@@ -200,17 +205,17 @@ describe('partSections and partRows', () => {
     expect(partSections(single, 'kg', day)[0].rows.map(r => r[1])).toEqual(['1 rep', '100 kg × 1 rep'])
   })
 
-  it('says per dumbbell for a row marked so, of an exercise the reader does not have', () => {
+  it('says per dumbbell or kettlebell for a row marked so, of an exercise the reader does not have', () => {
     const c = rec('2026-12-29', { oneRm: [{ exId: 'trainer-only', name: 'Curl', kg: 20, reps: 5, bell: true, formula: 'epley', est: 23.3 }] })
     expect(partSections(c, 'kg', day)[0].rows).toEqual([
-      ['1RM: Curl', '20 kg per dumbbell × 5 reps'],
-      ['Estimated 1RM (Epley)', '23.3 kg per dumbbell'],
-      ['Training loads per dumbbell', '50%: 11.65 kg · 60%: 13.98 kg · 70%: 16.31 kg · 80%: 18.64 kg · 90%: 20.97 kg'],
+      ['1RM: Curl', '20 kg per dumbbell or kettlebell × 5 reps'],
+      ['Estimated 1RM (Epley)', '23.3 kg per dumbbell or kettlebell'],
+      ['Training loads per dumbbell or kettlebell', '50%:\u00a011.65\u00a0kg\u00a0· 60%:\u00a013.98\u00a0kg\u00a0· 70%:\u00a016.31\u00a0kg\u00a0· 80%:\u00a018.64\u00a0kg\u00a0· 90%:\u00a020.97\u00a0kg'],
     ])
     expect(partRows(c)).toEqual([
-      ['1RM: Curl: load', 20, 'kg per dumbbell'], ['1RM: Curl: repetitions', 5, 'reps'], ['1RM: Curl: estimated 1RM (Epley)', 23.3, 'kg per dumbbell'],
+      ['1RM: Curl: load', 20, 'kg per dumbbell or kettlebell'], ['1RM: Curl: repetitions', 5, 'reps'], ['1RM: Curl: estimated 1RM (Epley)', 23.3, 'kg per dumbbell or kettlebell'],
     ])
-    expect(testSeries({ unit: 'kg', sheets: { a: c } }).map(s => s.label)).toEqual(['Estimated 1RM: Curl per dumbbell'])
+    expect(testSeries({ unit: 'kg', sheets: { a: c } }).map(s => s.label)).toEqual(['Estimated 1RM: Curl per dumbbell or kettlebell'])
   })
 
   it('shows a test value as it is kept, to three decimals', () => {
@@ -233,7 +238,7 @@ describe('partSections and partRows', () => {
       ['Sit and reach', 27, 'cm'], ['Sit and reach: zero of the box', 23, 'cm'], ['Sit and reach: classification', 'Good', ''], ['Sit and reach: analysis', 'tight', ''],
       ['Sit-ups in 1 minute', 30, 'reps'], ['Push-ups on the knees', 12, 'reps'], ['Horizontal jump', 180.5, 'cm'], ['Vertical jump', 40, 'cm'],
       [`1RM: ${bar}: load`, 100, 'kg'], [`1RM: ${bar}: repetitions`, 5, 'reps'], [`1RM: ${bar}: estimated 1RM (Blend of all)`, 116, 'kg'],
-      [`1RM: ${dumb}: load`, 30, 'kg per dumbbell'], [`1RM: ${dumb}: repetitions`, 30, 'reps'], [`1RM: ${dumb}: analysis`, '=1+1', ''],
+      [`1RM: ${dumb}: load`, 30, 'kg per dumbbell or kettlebell'], [`1RM: ${dumb}: repetitions`, 30, 'reps'], [`1RM: ${dumb}: analysis`, '=1+1', ''],
       ['Plank', -5, ''], ['Plank: analysis', 'n', ''],
       ['Head and neck', 'No deviation', ''], ['Knees', 'Valgus: Left, Flexed knee: Both', ''], ['Knees: note', 'watch', ''],
       ['Next assessment', '2027-03-01', ''], ['Body fat goal', 15, '%'],

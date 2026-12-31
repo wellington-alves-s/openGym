@@ -753,6 +753,18 @@ describe('tests and posture', () => {
     expect(host.textContent).not.toContain(LOCKED)
   })
 
+  it.each([
+    ['without them, over the buttons', next, true],
+    ['with them, empty, not', { ...next, tests: {}, posture: {} }, false],
+    ['of an older server, not', {}, false],
+  ])('a concluded one says that tests and posture are not shown: %s', async (_, parts, said) => {
+    api.listStudentAssessments.mockResolvedValue(listed(done(parts)))
+    await open()
+    expect(button('Correct')).toBeTruthy()
+    expect(host.textContent.includes(LOCKED)).toBe(said)
+    if (said) expect(host.textContent.indexOf(LOCKED)).toBeLessThan(host.textContent.indexOf('Correct'))
+  })
+
   it('consent gone while it is open: one message, where the tests were', async () => {
     api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
     consentGone()
