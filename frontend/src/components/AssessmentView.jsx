@@ -6,13 +6,16 @@ import { fmtDate } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { dateOf } from './VersionsSheet.jsx'
 
-// Labels repeat (two 1RMs), so the keys carry the position. A value too long to sit beside its label goes under it.
-const Sections = ({ sections }) => sections.map(s => <div className="card" key={s.title}>
+// Labels repeat (two 1RMs), so the keys carry the position. `long`, for the tests and the posture: a value too long
+// to sit beside its label goes under it, and the analysis goes under both.
+const Sections = ({ sections, long }) => sections.map(s => <div className="card" key={s.title}>
   <h2>{s.title}</h2>
-  {s.rows.map(([label, value, note], i) => <div key={label + i} style={{ padding: '4px 0', overflowWrap: 'anywhere' }}>
-    <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}><span style={{ minWidth: 0 }}>{label}</span><b style={{ minWidth: 0, marginInlineStart: 'auto', textAlign: 'end' }}>{value}</b></div>
-    {note && <div className="small dim" style={{ whiteSpace: 'pre-wrap' }}>{note}</div>}
-  </div>)}
+  {s.rows.map(([label, value, note], i) => !long
+    ? <div key={label + i} className="row between" style={{ padding: '4px 0', gap: 8 }}><span>{label}</span><b>{value}</b></div>
+    : <div key={label + i} style={{ padding: '4px 0', overflowWrap: 'anywhere' }}>
+      <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}><span style={{ minWidth: 0 }}>{label}</span><b style={{ minWidth: 0, marginInlineStart: 'auto', textAlign: 'end' }}>{value}</b></div>
+      {note && <div className="small dim" style={{ whiteSpace: 'pre-wrap' }}>{note}</div>}
+    </div>)}
 </div>)
 
 export const AssessmentResults = ({ content, unit }) => <Sections sections={resultSections(content, unit)} />
@@ -30,6 +33,6 @@ export default function AssessmentView({ record, unit }) {
       <h2>{t('Note')}</h2>
       <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>
     </div>}
-    <Sections sections={citedSections(record, unit, day => fmtDate(day, true, true))} />
+    <Sections long sections={citedSections(record, unit, day => fmtDate(day, true, true))} />
   </>
 }
