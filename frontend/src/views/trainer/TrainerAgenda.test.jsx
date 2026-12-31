@@ -154,6 +154,30 @@ describe('the actions of an appointment', () => {
     }
   })
 
+  it('offers no "this and following" on a day kept past the end of its series', async () => {
+    week([series('Kept', WED, { until: TUE }), series('Last', WED, { until: WED })])
+    await mount()
+    await click(row('Kept'))
+    expect(actions()).toContain('Change this day')
+    expect(actions()).not.toContain('Change this and following')
+    useUI.setState({ sheets: [] }); await settle()
+    await click(row('Last'))
+    expect(actions()).toContain('Change this and following')
+  })
+
+  it('says when the week could not be read again after a change, and only then', async () => {
+    week([item('Ana', WED)])
+    await mount()
+    await click(row('Ana'))
+    api.getAgenda.mockRejectedValue(new Error('offline'))
+    api.putDay.mockRejectedValueOnce(new Error('offline'))
+    await click(button('Attended', sheet()))   // the sheet says that nothing was saved
+    expect(useUI.getState().toastMsg).toBe('')
+    await click(button('Attended', sheet()))
+    expect(useUI.getState().toastMsg).toBe('The agenda could not be refreshed. What you see may be out of date.')
+    expect(row('Ana')).toBeTruthy()
+  })
+
   it('has no attendance for a day ahead or for a personal commitment', async () => {
     week([item('Ana', THU), item('x', WED, { kind: 'personal', studentId: undefined, name: '', title: 'Dentist' })])
     await mount()
@@ -284,6 +308,7 @@ describe('the form', () => {
     await mount()
     await click(row('Ana'))
     await click(button('Change this day', sheet()))
+    expect(sheet().textContent).toContain('Ana')
     expect(field('Wednesday')).toBeNull()
     await type(field('Duration (min)'), '45')
     await submit()
@@ -295,6 +320,8 @@ describe('the form', () => {
     await mount()
     await click(row('Ana'))
     await click(button('Change this and following', sheet()))
+    expect(sheet().textContent).toContain('Ana')
+    expect(field('Title')).toBeNull()
     expect(sheet().querySelector('[aria-label="Date"]')).toBeNull()
     expect(field('Monday').getAttribute('aria-pressed')).toBe('true')
     await click(field('Monday'))
@@ -303,5 +330,20 @@ describe('the form', () => {
     expect(id).toBe('id-Ana')
     expect(body.newId).toMatch(/^[0-9a-f]{32}$/)
     expect(body).toStrictEqual({ from: WED, newId: body.newId, kind: 'session', studentId: 's-Ana', time: '07:00', minutes: 60, days: [3], until: '2027-06-30' })
+  })
+
+  it('renames a weekly personal commitment from a day on, not on one day', async () => {
+    week([series('x', WED, { kind: 'personal', studentId: undefined, name: '', title: 'Dentist' })])
+    await mount()
+    await click(row('Dentist'))
+    await click(button('Change this day', sheet()))
+    expect(sheet().textContent).toContain('Dentist')
+    expect(field('Title')).toBeNull()
+    useUI.setState({ sheets: [] }); await settle()
+    await click(row('Dentist'))
+    await click(button('Change this and following', sheet()))
+    await type(field('Title'), 'Physio')
+    await submit()
+    expect(api.putAppointment.mock.calls[0][1]).toMatchObject({ from: WED, kind: 'personal', title: 'Physio', days: [1, 3] })
   })
 })

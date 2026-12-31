@@ -84,7 +84,7 @@ describe('the student reads the appointments', () => {
 
   it('without a trainer says so', async () => {
     useStore.setState({ user: student({ trainer: null }) })
-    myAgenda.mockRejectedValue(Object.assign(new Error('not found'), { status: 404 }))
+    myAgenda.mockRejectedValue(Object.assign(new Error('not found'), { status: 404, data: { error: 'not found' } }))
     await show(<StudentAgenda />)
     expect(host.textContent).toContain('You are not linked to a trainer.')
   })

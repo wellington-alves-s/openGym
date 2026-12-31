@@ -1,9 +1,10 @@
 // Today's appointments on the trainer's Home, and the way into the agenda. Kept in memory only.
 // `students` are only for the booking form; the names come on the items.
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../store/useUI.js'
 import { getAgenda, putDay } from '../lib/agenda-api.js'
-import { byDay } from '../lib/agenda.js'
+import { byDay, itemName } from '../lib/agenda.js'
 import { todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { AgendaFailed, AppointmentRow, DueRow, useAgenda } from './AgendaRows.jsx'
@@ -15,16 +16,19 @@ export default function TodayAgenda({ students }) {
   const nav = useNavigate()
   const today = todayISO()
   const { shown, reload, retry } = useAgenda(today, () => getAgenda(today, today))
-  const { err, busy, run } = useWrite(reload)
-  const open = item => useUI.getState().openSheet(close => <AppointmentSheet item={item} students={students} onChanged={reload} close={close} />)
-  const book = due => useUI.getState().openSheet(close => <AgendaSheet students={students} kind="assessment" studentId={due.studentId} date={due.date} onSaved={reload} close={close} />)
+  const { err, busy, run, clearErr } = useWrite(reload)
+  // The reason a mark here was refused is old once something else was done.
+  const changed = answer => { clearErr(); reload(answer) }
+  useEffect(clearErr, [today])
+  const open = item => useUI.getState().openSheet(close => <AppointmentSheet item={item} students={students} onChanged={changed} close={close} />)
+  const book = due => useUI.getState().openSheet(close => <AgendaSheet students={students} kind="assessment" studentId={due.studentId} date={due.date} onSaved={changed} close={close} />)
   const mark = (item, st) => run(() => putDay(item.id, item.on, { st }), reload)
 
   const row = item => <div key={item.id + item.on}>
     <AppointmentRow item={item} onOpen={() => open(item)} />
     {item.kind !== 'personal' && !item.st && <div className="row" style={{ marginBottom: 8 }}>
-      <Button size="sm" aria-disabled={busy} onClick={() => mark(item, 'done')}>{t('Attended')}</Button>
-      <Button size="sm" aria-disabled={busy} onClick={() => mark(item, 'missed')}>{t('Missed')}</Button>
+      <Button size="sm" aria-disabled={busy} aria-label={`${t('Attended')}: ${itemName(item)}`} onClick={() => mark(item, 'done')}>{t('Attended')}</Button>
+      <Button size="sm" aria-disabled={busy} aria-label={`${t('Missed')}: ${itemName(item)}`} onClick={() => mark(item, 'missed')}>{t('Missed')}</Button>
     </div>}
   </div>
   const list = () => {

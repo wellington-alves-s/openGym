@@ -29,6 +29,8 @@ export const KINDS = { session: () => t('In-person session'), assessment: () => 
 export const MARKS = { done: () => t('Attended'), missed: () => t('Missed'), cancelled: () => t('Called off') }
 export const itemName = item => item.title || item.name || t('A student')
 
+// Sent again it would only be refused again.
+const stale = () => t('This appointment was already saved or changed. Open it again from the agenda.')
 const REFUSALS = {
   'bad-title': () => t('Enter a title'),
   'bad-student': () => t('Choose a student'),
@@ -39,9 +41,11 @@ const REFUSALS = {
   'bad-until': () => t('Choose an end date with at least one of these days before it.'),
   'too-many': () => t('The agenda is full.'),
   inactive: () => t('This student is inactive. Reactivate them to book or move a time.'),
+  paused: () => t('This student was inactive on that day. Choose another date.'),
   unlinked: () => t('This student is no longer linked to you.'),
   past: () => t('The past cannot be changed this way.'),
   future: () => t('This day has not come yet.'),
+  series: stale, fixed: stale, 'bad-from': stale, 'bad-id': stale,
 }
 // Never the server's English, which for these is only the code with spaces.
-export const agendaError = e => REFUSALS[e?.data?.code]?.() || t('Could not save. Try again.')
+export const agendaError = e => REFUSALS[e?.data?.code]?.() || (e?.status === 404 && stale()) || t('Could not save. Try again.')

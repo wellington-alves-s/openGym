@@ -1,5 +1,5 @@
-// The actions of one appointment of the trainer's agenda (`item`, an occurrence). `onChanged()` reads
-// the agenda again, after a failed write too. A sheet keeps the props it was opened with, so each action
+// The actions of one appointment of the trainer's agenda (`item`, an occurrence). `onChanged(answer)`
+// reads the agenda again, after a failed write too, then with no answer. A sheet keeps the props it was opened with, so each action
 // that succeeds closes it.
 // The day is always named by `item.on`, the one the series gives, never by a moved `date`.
 import { useUI } from '../store/useUI.js'
@@ -18,9 +18,11 @@ export default function AppointmentSheet({ item, students, onChanged, close }) {
   const attendable = item.kind !== 'personal' && date <= today
   // The past does not change: not from a day before today, moved or not.
   const ahead = date >= today && on >= today
-  const changed = () => { onChanged(); close() }
+  // A series that has ended may still list a day already held after its end.
+  const goesOn = ahead && !(item.until && on > item.until)
+  const changed = answer => { onChanged(answer); close() }
   const mark = next => run(() => putDay(id, on, { st: next }), changed)
-  const restore = () => run(() => putDay(id, on, { st: null }), answer => { changed(); toastClash(answer) })
+  const restore = () => run(() => putDay(id, on, { st: null }), answer => { changed(answer); toastClash(answer) })
   const edit = scope => {
     close()
     useUI.getState().openSheet(done => <AgendaSheet students={students} item={item} scope={scope} onSaved={onChanged} close={done} />)
@@ -40,7 +42,7 @@ export default function AppointmentSheet({ item, students, onChanged, close }) {
     {(st === 'done' || st === 'missed') && action(t('Clear mark'), () => mark(null))}
     {repeats ? <>
       {action(t('Change this day'), () => edit('day'))}
-      {ahead && action(t('Change this and following'), () => edit('following'))}
+      {goesOn && action(t('Change this and following'), () => edit('following'))}
       {st === 'cancelled' ? action(t('Restore'), restore) : action(t('Cancel this day'), () => mark('cancelled'))}
       {ahead && action(t('End from this day'), () => ask(t('End from this day?'), t('End from this day'), on), 'danger')}
     </> : <>

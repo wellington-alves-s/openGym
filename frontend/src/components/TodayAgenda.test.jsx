@@ -104,6 +104,33 @@ describe('the card of today', () => {
     expect(api.getAgenda).toHaveBeenCalledTimes(2)
   })
 
+  it('names the person in the label of each mark button', async () => {
+    today([item('Ana'), item('Bia')])
+    await mount()
+    expect(buttons().map(b => b.getAttribute('aria-label')).filter(Boolean)).toEqual(['Attended: Ana', 'Missed: Ana', 'Attended: Bia', 'Missed: Bia'])
+  })
+
+  it('drops the reason of a refused mark once something is changed from a sheet', async () => {
+    today([item('Ana')])
+    api.putDay.mockRejectedValueOnce(new Error('offline'))
+    await mount()
+    await click(button('Attended'))
+    expect(host.querySelector('[role="alert"]')).toBeTruthy()
+    await click(rows()[0])
+    await click(button('Attended', sheet()))
+    expect(sheet()).toBeNull()
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('says when today could not be read again after a mark', async () => {
+    today([item('Ana')])
+    await mount()
+    api.getAgenda.mockRejectedValue(new Error('offline'))
+    await click(button('Attended'))
+    expect(useUI.getState().toastMsg).toBe('The agenda could not be refreshed. What you see may be out of date.')
+    expect(rows()).toHaveLength(1)
+  })
+
   it('a row opens its actions', async () => {
     today([item('Ana', { st: 'done' })])
     await mount()

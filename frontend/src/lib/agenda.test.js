@@ -37,5 +37,12 @@ describe('agenda', () => {
     expect(agendaError({ data: { code: 'bad-student' }, message: 'bad student' })).toBe('Choose a student')
     expect(agendaError({ data: { code: 'new-code' }, message: 'new code' })).toBe('Could not save. Try again.')
     expect(agendaError(new Error('offline'))).toBe('Could not save. Try again.')
+    expect(agendaError({ data: { code: 'paused' } })).toBe('This student was inactive on that day. Choose another date.')
+  })
+
+  it('does not ask to try again what can never be saved', () => {
+    const again = 'This appointment was already saved or changed. Open it again from the agenda.'
+    for (const code of ['series', 'fixed', 'bad-from', 'bad-id']) expect(agendaError({ status: 400, data: { code } }), code).toBe(again)
+    expect(agendaError({ status: 404, data: { error: 'not found' } })).toBe(again)
   })
 })

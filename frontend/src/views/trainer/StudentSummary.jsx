@@ -95,7 +95,8 @@ function Files({ sid }) {
 
 // The sheet closes once the time is saved; the agenda is read again when it is next opened.
 function Appointments({ student }) {
-  const book = () => useUI.getState().openSheet(close => <AgendaSheet students={[student]} studentId={student.id} onSaved={() => {}} close={close} />)
+  const saved = answer => { if (answer) useUI.getState().toast(t('Saved')) }
+  const book = () => useUI.getState().openSheet(close => <AgendaSheet students={[student]} studentId={student.id} onSaved={saved} close={close} />)
   return <div className="card">
     <h2>{t('Appointments')}</h2>
     <Button size="sm" icon="calendar" onClick={book}>{t('Book appointment')}</Button>

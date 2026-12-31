@@ -225,6 +225,19 @@ describe('booking', () => {
     await act(async () => sheet.querySelector('button[type="submit"]').click())
     await settle()
     expect(agenda.putAppointment.mock.calls[0][1]).toMatchObject({ kind: 'session', studentId: id, date: '2026-09-16', time: '10:00' })
+    expect(useUI.getState().toastMsg).toBe('Saved')
+  })
+
+  it('says it is saved only when it is', async () => {
+    agenda.putAppointment.mockRejectedValue(new Error('offline'))
+    await start('/students/b')
+    await until(() => card('Appointments'))
+    useUI.setState({ toastMsg: '' })
+    await press('Book appointment')
+    await act(async () => host.querySelector('#modal-root button[type="submit"]').click())
+    await settle()
+    expect(agenda.putAppointment).toHaveBeenCalled()
+    expect(useUI.getState().toastMsg).toBe('')
   })
 
   it('has no button for an inactive student', async () => {

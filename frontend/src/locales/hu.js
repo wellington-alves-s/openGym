@@ -3847,4 +3847,7 @@ export default {
   'Nothing today': 'Nothing today',
   'Cancel appointment': 'Cancel appointment',
   'No appointments booked.': 'No appointments booked.',
+  'This appointment was already saved or changed. Open it again from the agenda.': 'This appointment was already saved or changed. Open it again from the agenda.',
+  'This student was inactive on that day. Choose another date.': 'This student was inactive on that day. Choose another date.',
+  'The agenda could not be refreshed. What you see may be out of date.': 'The agenda could not be refreshed. What you see may be out of date.',
 }

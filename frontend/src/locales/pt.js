@@ -3844,4 +3844,7 @@ export default {
   'Nothing today': 'Nada hoje',
   'Cancel appointment': 'Cancelar horário',
   'No appointments booked.': 'Nenhum horário marcado.',
+  'This appointment was already saved or changed. Open it again from the agenda.': 'Este horário já foi guardado ou alterado. Abre-o de novo a partir da agenda.',
+  'This student was inactive on that day. Choose another date.': 'Este aluno estava inativo nesse dia. Escolhe outra data.',
+  'The agenda could not be refreshed. What you see may be out of date.': 'Não foi possível atualizar a agenda. O que vês pode estar desatualizado.',
 }

@@ -1,12 +1,12 @@
 // Books an appointment, or changes one (`item`, an occurrence). `scope` says how much of it: 'entry' a
 // one-off, 'day' one day of a series, 'following' that day of the series and the ones after it.
-// `students` are the trainer's records; `onSaved()` reads the agenda again. It also runs after a failed
-// write, with the sheet still open: the write may have landed with only its answer lost.
+// `students` are the trainer's records; `onSaved(answer)` reads the agenda again. It also runs after a failed
+// write, with no answer and the sheet still open: the write may have landed with only its answer lost.
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { putAppointment, putDay } from '../lib/agenda-api.js'
-import { KINDS, agendaError } from '../lib/agenda.js'
+import { KINDS, agendaError, itemName } from '../lib/agenda.js'
 import { newId } from '../lib/cashbook.js'
 import { DAYN, DAYS, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
@@ -30,7 +30,7 @@ export function useWrite(reload) {
       reload()
     } finally { inFlight.current = false; setBusy(false) }
   }
-  return { err, busy, inFlight, run }
+  return { err, busy, inFlight, run, clearErr: () => setErr(null) }
 }
 
 export const toastClash = answer => { if (answer.clash) useUI.getState().toast(t('Saved. It overlaps another appointment.')) }
@@ -63,13 +63,14 @@ export default function AgendaSheet({ students, item, scope, kind: startKind, st
     run(() => (mode === 'day' ? putDay(id, item.on, { date, ...slot })
       : mode === 'following' ? putAppointment(id, { from: item.on, newId: nextSeries, kind, ...who, ...slot, ...repeat })
         : putAppointment(id, { kind, ...who, date, ...slot, ...repeat })),
-    answer => { onSaved(); close(); toastClash(answer) })
+    answer => { onSaved(answer); close(); toastClash(answer) })
   }
   const toggle = d => setDays(days.includes(d) ? days.filter(x => x !== d) : [...days, d].sort())
   const heading = { new: () => t('New appointment'), entry: () => t('Edit appointment'), day: () => t('Change this day'), following: () => t('Change this and following') }
 
   return <form onSubmit={submit} noValidate>
     <h3 style={{ marginBottom: 12 }}>{heading[mode]()}</h3>
+    {(mode === 'day' || mode === 'following') && <div className="small muted" style={{ overflowWrap: 'anywhere' }}>{itemName(item)}</div>}
     {mode === 'new' && <>
       <Segmented options={Object.entries(KINDS).map(([value, name]) => ({ value, label: name() }))} value={kind} onChange={setKind} />
       <div style={{ height: 10 }} />
@@ -78,7 +79,7 @@ export default function AgendaSheet({ students, item, scope, kind: startKind, st
           options={bookable.map(s => ({ value: s.id, label: s.name }))} />
       </div>}
     </>}
-    {kind === 'personal' && (mode === 'new' || mode === 'entry') && <input className="input" autoComplete="off" maxLength={80}
+    {kind === 'personal' && mode !== 'day' && <input className="input" autoComplete="off" maxLength={80}
       placeholder={t('Title')} aria-label={t('Title')} value={title} onChange={e => setTitle(e.target.value)} />}
     {mode !== 'following' && <>
       {label(t('Date'))}

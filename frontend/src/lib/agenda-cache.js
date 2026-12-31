@@ -6,10 +6,13 @@ const PREFIX = 'gym_agenda_v1:'
 // Counts clears, so a request still out, in this tab or another, learns that its answer is old. One
 // number for every account: it outlives a clear and must not say who was here.
 const GONE = 'gym_agenda_gone'
+// Each request takes the next number, across the tabs, and DONE is the latest one acted on.
+const ASKED = 'gym_agenda_asked', DONE = 'gym_agenda_done'
 const EVENT = 'gym-agenda'
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const isText = v => typeof v === 'string'
+export const isAgenda = v => isObj(v) && isObj(v.trainer) && isText(v.trainer.name) && Array.isArray(v.items)
 const okItem = x => isObj(x) && isText(x.date) && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && isText(x.time) && /^\d{2}:\d{2}$/.test(x.time)
   && Number.isFinite(x.minutes) && (x.kind === 'session' || x.kind === 'assessment') && typeof x.cancelled === 'boolean'
 
@@ -23,8 +26,7 @@ export function readAgendaCache(uid) {
     if (last.uid !== uid || last.raw !== raw) {
       let v = null
       try { v = JSON.parse(raw) } catch { /* not JSON */ }
-      const good = isObj(v) && isObj(v.trainer) && isText(v.trainer.name) && Array.isArray(v.items)
-      last = { uid, raw, value: good ? { trainer: { name: v.trainer.name }, items: v.items.filter(okItem) } : null }
+      last = { uid, raw, value: isAgenda(v) ? { trainer: { name: v.trainer.name }, items: v.items.filter(okItem) } : null }
     }
     return last.value
   } catch { return null }
@@ -38,17 +40,30 @@ export function writeAgendaCache(uid, value) {
   changed()
 }
 
-/** Differs after every clear, and whenever the stored copy does. */
-export function agendaStamp(uid) {
-  try { return localStorage.getItem(GONE) + '|' + localStorage.getItem(PREFIX + uid) } catch { return '' }
+const count = key => { try { return Number(localStorage.getItem(key)) || 0 } catch { return 0 } }
+const keep = (key, n) => { try { localStorage.setItem(key, String(n)) } catch { /* blocked: nothing is written either */ } }
+
+/** Called as a request starts. `stands()` is false once the copy was cleared or a later request was acted on;
+    `done()` says that this one was. */
+export function askAgenda() {
+  const n = count(ASKED) + 1, gone = count(GONE)
+  keep(ASKED, n)
+  return { stands: () => count(GONE) === gone && count(DONE) <= n, done: () => keep(DONE, n) }
 }
 
-export function clearAgendaCache(uid) {
+/** The server said there is no trainer: an answer like any other, so a request made after it still counts. */
+export function removeAgendaCopy(uid) {
   if (!uid) return
   try { localStorage.removeItem(PREFIX + uid) } catch { /* blocked */ }
-  // After the removal, which frees the room a full storage would need for this.
-  try { localStorage.setItem(GONE, String((Number(localStorage.getItem(GONE)) || 0) + 1)) } catch { /* blocked: nothing is written either */ }
   changed()
+}
+
+/** Whatever is still out is old from here on. */
+export function clearAgendaCache(uid) {
+  if (!uid) return
+  removeAgendaCopy(uid)
+  // After the removal, which frees the room a full storage would need for this.
+  keep(GONE, count(GONE) + 1)
 }
 
 /** Told of every write and clear, this tab's and another's, and of a return to the app: the day may

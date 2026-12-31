@@ -1,5 +1,6 @@
 // What the trainer's week and the Home card of today share: the rows, the read and its failure.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useUI } from '../store/useUI.js'
 import { KINDS, MARKS, endTime, itemName } from '../lib/agenda.js'
 import { t } from '../lib/i18n.js'
 import { tappable } from '../lib/use-sheet-keyboard.js'
@@ -9,19 +10,26 @@ import { Tag } from './LevelChip.jsx'
 
 /** What `read()` answers for the period starting at `from`. `shown` is null while on the way and has no
     `items` when it failed. A sheet keeps what it was opened with, so `reload` only bumps a number: it
-    reads whatever period is shown by then. */
+    reads whatever period is shown by then. It is given the answer of the write it follows, or nothing
+    after one that failed, which has its own message. */
 export function useAgenda(from, read) {
   const [data, setData] = useState(null)
   const [tick, setTick] = useState(0)
+  const saved = useRef(false)
   useEffect(() => {
     let live = true
+    const kept = data?.from === from && !!data.items
     read().then(
       answer => { if (live) setData({ from, ...answer }) },
-      // A reload that failed leaves what is shown of the same period.
-      () => { if (live) setData(prev => (prev?.from === from && prev.items ? prev : { from })) })
+      // A reload that failed leaves what is shown of the same period, and says so.
+      () => {
+        if (!live) return
+        if (!kept) setData({ from })
+        else if (saved.current) useUI.getState().toast(t('The agenda could not be refreshed. What you see may be out of date.'))
+      })
     return () => { live = false }
   }, [from, tick])
-  const reload = () => setTick(n => n + 1)
+  const reload = answer => { saved.current = !!answer; setTick(n => n + 1) }
   return { shown: data?.from === from ? data : null, reload, retry: () => { setData(null); reload() } }
 }
 

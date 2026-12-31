@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { agendaStamp, clearAgendaCache, readAgendaCache, subscribeAgenda, writeAgendaCache } from './agenda-cache.js'
+import { askAgenda, clearAgendaCache, readAgendaCache, subscribeAgenda, writeAgendaCache } from './agenda-cache.js'
 
 const KEY = 'gym_agenda_v1:u1'
 const item = (over = {}) => ({ date: '2027-03-09', time: '07:00', minutes: 60, kind: 'session', cancelled: false, ...over })
@@ -37,15 +37,15 @@ describe('agenda cache', () => {
     expect(readAgendaCache('u1')).not.toBe(first)
   })
 
-  it('a clear removes the copy and changes the stamp, with nothing there too', () => {
+  it('a clear removes the copy and makes what was asked before it old, with nothing there too', () => {
     writeAgendaCache('u1', agenda())
-    const before = agendaStamp('u1')
-    clearAgendaCache('u1')
-    expect(localStorage.getItem(KEY)).toBeNull()
-    expect(agendaStamp('u1')).not.toBe(before)
-    const empty = agendaStamp('u1')
-    clearAgendaCache('u1')
-    expect(agendaStamp('u1')).not.toBe(empty)
+    for (let i = 0; i < 2; i++) {
+      const asked = askAgenda()
+      expect(asked.stands()).toBe(true)
+      clearAgendaCache('u1')
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(asked.stands()).toBe(false)
+    }
   })
 
   it('tells who subscribed of a write, a clear and a return to the app, until they leave', () => {

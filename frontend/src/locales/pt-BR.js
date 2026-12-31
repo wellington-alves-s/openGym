@@ -2633,6 +2633,9 @@ export const PT_BR_OVERRIDES = {
   'Saved. It overlaps another appointment.': 'Salvo. Sobrepõe outro horário.',
   'This student is inactive. Reactivate them to book or move a time.': 'Este aluno está inativo. Reative-o para marcar ou mudar um horário.',
   'This student is no longer linked to you.': 'Este aluno não está mais vinculado a você.',
+  'This appointment was already saved or changed. Open it again from the agenda.': 'Este horário já foi salvo ou alterado. Abra-o de novo pela agenda.',
+  'This student was inactive on that day. Choose another date.': 'Este aluno estava inativo nesse dia. Escolha outra data.',
+  'The agenda could not be refreshed. What you see may be out of date.': 'Não foi possível atualizar a agenda. O que você vê pode estar desatualizado.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

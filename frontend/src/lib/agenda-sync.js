@@ -1,19 +1,19 @@
 // Refreshes the device's copy of the student's appointments (lib/agenda-cache.js).
 import { useStore } from '../store/useStore.js'
 import { myAgenda } from './agenda-api.js'
-import { agendaStamp, clearAgendaCache, writeAgendaCache } from './agenda-cache.js'
+import { askAgenda, isAgenda, removeAgendaCopy, writeAgendaCache } from './agenda-cache.js'
 
-// A 404 is "no trainer any more" and takes the copy away; no other error does. An answer asked for
-// before a clear or a newer write is old, and is dropped. Resolves 'gone' on a 404, else whether
-// the server answered.
-export async function syncAgenda({ fetch, stamp, write, clear }) {
-  const before = stamp()
+// The server's own 404, which carries its `error`, is "no trainer any more" and takes the copy away; no
+// other failure does, a proxy's 404 included. An answer that no longer `stands()` is dropped, and one of
+// another shape is no answer. Resolves 'gone' on that 404, else whether the server answered.
+export async function syncAgenda({ fetch, stands, write, clear }) {
   try {
     const value = await fetch()
-    if (stamp() === before) write(value)
+    if (!isAgenda(value)) return false
+    if (stands()) write(value)
   } catch (e) {
-    if (e?.status !== 404) return false
-    if (stamp() === before) clear()
+    if (e?.status !== 404 || !e.data?.error) return false
+    if (stands()) clear()
     return 'gone'
   }
   return true
@@ -25,10 +25,11 @@ export async function refreshAgenda(uid) {
   // An answer that lands after a sign-out or a switch of account, in this tab or another of this
   // browser (gym_owner), is never acted on.
   const current = () => useStore.getState().user?.id === uid && (localStorage.getItem('gym_owner') ?? uid) === uid
+  const asked = askAgenda()
   return syncAgenda({
     fetch: myAgenda,
-    stamp: () => agendaStamp(uid),
-    write: value => { if (current()) writeAgendaCache(uid, value) },
-    clear: () => { if (current()) clearAgendaCache(uid) },
+    stands: () => current() && asked.stands(),
+    write: value => { asked.done(); writeAgendaCache(uid, value) },
+    clear: () => { asked.done(); removeAgendaCopy(uid) },
   })
 }
