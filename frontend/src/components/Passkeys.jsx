@@ -11,6 +11,8 @@ import { dateLocale } from '../lib/i18n-core.js'
 import { api, webauthnOK, createPasskey } from '../lib/api.js'
 import { copyText } from '../lib/clipboard.js'
 import { deviceLinkUrl, deviceLabel } from '../lib/device-link.js'
+import { joinLinkUrl } from '../lib/student-link.js'
+import { joinInfo } from '../lib/trainer-api.js'
 import { askAddDeviceData } from '../sheets.jsx'
 import { passwordError, notReached, useAgainOnceReached, ProveOwner } from './PasswordAuth.jsx'
 import QrCanvas from './QrCanvas.jsx'
@@ -355,10 +357,20 @@ export function DeviceLinkRedeemSheet({ close }) {
       // Not "Welcome back": this may be the first time this person has seen that profile.
       toast(t('Signed in as {0}', r.user.name))
     } catch (e) {
+      if (e?.data?.code === 'link-invalid' && await openInvite(c)) return
       if (!dismissed(e)) setErr(passkeyError(e))
       // Answered by the server, the challenge is gone; the next try asks for a new one.
       if (spent || e?.status) setInfo(null)
     } finally { setBusy(false) }
+  }
+  // A student invite has the same shape and gets typed here: hand it to the Join screen (?join=).
+  const openInvite = async c => {
+    const st = useStore.getState()
+    if (!st.config?.trainer_mode || c.replace(/[^A-Z0-9]/g, '').length !== 12) return false
+    try { await joinInfo(c) } catch { return false }
+    if (st.user || st.isGuest()) setErr(t('You are already signed in. Sign out first to accept this invite.'))
+    else window.location.assign(joinLinkUrl(c))
+    return true
   }
   if (!webauthnOK()) return <>
     <h3>{t('Add this device')}</h3>

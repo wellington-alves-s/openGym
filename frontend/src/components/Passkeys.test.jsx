@@ -44,6 +44,7 @@ vi.mock('../store/useUI.js', () => {
 vi.mock('../lib/api.js', () => ({
   api: (...a) => mocks.api(...a),
   webauthnOK: () => mocks.webauthn,
+  remoteAuth: () => null,   // share-base.js, for the invite link
   passkeyAssertion: (...a) => mocks.passkeyAssertion(...a),
   createPasskey: (...a) => mocks.createPasskey(...a),
   // PasswordAuth.jsx, for passwordError, imports these too.
@@ -492,6 +493,53 @@ describe('the other device: redeeming a code', () => {
     expect(alertText(host)).toMatch(/wrong, already used or expired/)
     expect(mocks.createPasskey).not.toHaveBeenCalled()
     expect(mocks.setUser).not.toHaveBeenCalled()
+  })
+
+  // A student invite has the same XXXX-XXXX-XXXX shape, and this is where people type it.
+  describe('a trainer’s student invite typed here', () => {
+    const INVITE = 'ACKT-HPJZ-UV4D'
+    const typeAndSend = async () => {
+      const host = mount(<DeviceLinkRedeemSheet close={() => {}} />)
+      await settle()
+      type(byPlaceholder(host, 'Code from your other device'), INVITE)
+      await submit(host)
+      return host
+    }
+    let assign
+    beforeEach(() => {
+      assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+      mocks.answers['POST /api/device-link/options'] = fail(400, { code: 'link-invalid' })
+      mocks.answers['GET /api/join/' + INVITE] = { trainerName: 'Rui', studentName: 'Ana', shares: [] }
+    })
+    afterEach(() => { assign.mockRestore() })
+
+    it('opens the invite instead of refusing it', async () => {
+      mocks.store = { user: null, linkCode: null, isGuest: () => false, config: { trainer_mode: true } }
+      await typeAndSend()
+      expect(assign).toHaveBeenCalledWith(window.location.origin + window.location.pathname + '?join=' + INVITE)
+      expect(mocks.createPasskey).not.toHaveBeenCalled()
+    })
+
+    it('asks a signed-in browser to sign out first', async () => {
+      mocks.store = { user: { id: 'u2', name: 'Bea' }, linkCode: null, isGuest: () => false, config: { trainer_mode: true } }
+      const host = await typeAndSend()
+      expect(alertText(host)).toBe('You are already signed in. Sign out first to accept this invite.')
+      expect(assign).not.toHaveBeenCalled()
+    })
+
+    it('a code that is no invite either keeps the wrong-code message', async () => {
+      mocks.store = { user: null, linkCode: null, isGuest: () => false, config: { trainer_mode: true } }
+      mocks.answers['GET /api/join/' + INVITE] = fail(404, { error: 'not found' })
+      const host = await typeAndSend()
+      expect(alertText(host)).toMatch(/wrong, already used or expired/)
+      expect(assign).not.toHaveBeenCalled()
+    })
+
+    it('without trainer mode the server is not asked about invites', async () => {
+      mocks.store = { user: null, linkCode: null, isGuest: () => false, config: {} }
+      await typeAndSend()
+      expect(mocks.calls.map(c => c.path)).toEqual(['/api/device-link/options'])
+    })
   })
 
   it('after a refused verify it asks for fresh options next time, since the server spent the challenge', async () => {
