@@ -243,6 +243,34 @@ test('a series with no day before its end is refused', () => {
   refused(save(a, ID, { ...none, from: '2027-03-12', newId: NEW }), 'bad-until', a);
 });
 
+test('history: today, attended and not moved', () => {
+  const W = { ...WEEKLY, days: [2, 3, 4] };
+  const todays = a => listRange(a, today, today).map(o => [o.id, o.time, o.st]);
+  const body = { ...W, from: today, newId: NEW, time: '08:00' };
+  // From the day before, so there is an old series; and from today, so there is none.
+  for (const date of ['2027-03-09', today]) {
+    const start = agendaOf([ID, { ...W, date }]);
+    const last = date === today ? ID : NEW;
+    for (const st of ['done', 'missed']) {
+      const a = ok(mark(start, ID, today, { st }));
+      const ended = ok(remove(a, ID, today));
+      assert.deepEqual(todays(ended), [[ID, '07:00', st]]);
+      assert.deepEqual(listRange(ended, '2027-03-11', '2027-04-30'), []);
+      assert.deepEqual(remove(ended, ID, today), { agenda: ended, code: null, notify: null });
+      const without = ok(save(a, ID, { ...body, days: [4] }));
+      assert.deepEqual(todays(without), [[ID, '07:00', st]]);
+      assert.deepEqual(save(without, ID, { ...body, days: [4] }), { agenda: without, code: null, notify: null });
+      const same = ok(save(a, ID, body));
+      assert.deepEqual(todays(same), [[last, '08:00', st]]);
+      assert.deepEqual(same.entries.at(-1).ex, { [today]: { st } });
+      assert.equal(same.entries.some(e => Object.values(e.ex).some(x => x.kept || x.gone)), false);
+    }
+    // Not marked, or cancelled, it goes with the series.
+    assert.deepEqual(todays(ok(remove(start, ID, today))), []);
+    assert.deepEqual(todays(ok(remove(ok(mark(start, ID, today, { st: 'cancelled' })), ID, today))), []);
+  }
+});
+
 test('remove: a one-off goes, a series needs from, an unknown one is already gone', () => {
   const a = agendaOf([ID, S], [NEW, WEEKLY]);
   assert.deepEqual(ok(remove(a, ID)).entries.map(e => e.id), [NEW]);

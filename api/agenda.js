@@ -5,7 +5,7 @@
  *             days?: [0 = Sunday], until?, cut?, ex: { [originalDate]: { st?, date?, time?, minutes?, kept?, gone? } } }
  *
  * With `days` it is a weekly series, and `ex` keeps what differs on single days, by the date the series gives them.
- * After a split or an end, `kept` marks a day that had already been held, moved, when its series stopped having
+ * After a split or an end, `kept` marks a day that had already been held when its series stopped having
  * it, and `gone` the same day in the series that took over, so that it does not show twice.
  * `cut` hides whatever falls after it. Dates and times are the trainer's wall clock, never an instant.
  * Pure: no I/O, and no function changes its argument. The edits answer `{ agenda, code, notify }`: why it was
@@ -148,11 +148,13 @@ function done(agenda, tz, today, before = [], after = []) {
 
 // The mark as it can stay on `date`: nothing is done or missed before its day.
 const markOn = (st, date, today) => (st && (st === 'cancelled' || date <= today) ? { st } : null);
-// A day moved to before today, or to today and attended: the past, which no later edit takes away.
-const isPast = ({ st, date }, today) => !!date && (date < today || (date === today && (st === 'done' || st === 'missed')));
+// A day held before today, or today and attended: the past, which no later edit takes away. One not moved that
+// the series taking over (`next`) also has goes on there, with its mark.
+const isPast = (on, { st, date = on }, today, next) => (date < today || (date === today && (st === 'done' || st === 'missed')))
+  && !(date === on && next && isOriginal(next, on));
 // What a series that stops at `from` keeps of its single days.
-const exUntil = (entry, from, today) => Object.fromEntries(Object.entries(entry.ex)
-  .filter(([on, x]) => on < from || x.gone || isPast(x, today))
+const exUntil = (entry, from, today, next) => Object.fromEntries(Object.entries(entry.ex)
+  .filter(([on, x]) => on < from || x.gone || isPast(on, x, today, next))
   .map(([on, x]) => [on, on < from || x.gone ? x : { ...x, kept: true }]));
 
 export function saveEntry(agenda, id, body, today) {
@@ -201,16 +203,16 @@ function saveFrom(agenda, entry, body, today) {
   for (const [on, x] of Object.entries(entry.ex)) {
     const has = isOriginal(next, on);
     if (x.gone) next.ex[on] = x;
-    else if (!split && (on < from || isPast(x, today))) {
+    else if (!split && (on < from || isPast(on, x, today, next))) {
       // The hour it was held at, not the new one.
       next.ex[on] = { time: entry.time, minutes: entry.minutes, ...x, ...(!has && { kept: true }) };
-    } else if (has && isPast(x, today)) next.ex[on] = { gone: true };
+    } else if (has && isPast(on, x, today, next)) next.ex[on] = { gone: true };
     else if (has) {
       const mark = markOn(x.st, on, today);
       if (mark) next.ex[on] = mark;
     }
   }
-  const old = { ...entry, until: addDays(from, -1), ex: exUntil(entry, from, today) };
+  const old = { ...entry, until: addDays(from, -1), ex: exUntil(entry, from, today, next) };
   return done(agenda, tz, today, [entry], split ? [old, next] : [next]);
 }
 
