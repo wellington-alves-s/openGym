@@ -47,7 +47,7 @@ function setup(t, now, { sendPush } = {}) {
   const put = (id, body) => call('PUT', `/api/trainer/agenda/${id}`, body);
   const mark = (id, on, body) => call('PUT', `/api/trainer/agenda/${id}/on/${on}`, body);
   const del = (id, query = '') => call('DELETE', `/api/trainer/agenda/${id}${query}`);
-  return { DATA, pushes, call, put, mark, del };
+  return { DATA, db, pushes, call, put, mark, del };
 }
 
 const slot = (over = {}) => ({ kind: 'session', studentId: 'stud0001', date: '2027-03-10', time: '10:00', minutes: 60, tz: 'UTC', ...over });
@@ -80,6 +80,13 @@ test('one notice for a change to an active student, none for invited, inactive, 
   assert.equal(told().length, 1);
   writeStudent(s.DATA, COACH.id, { id: 'stud0003', name: 'C', status: 'active', inactive: true });
   await s.del('later0001');
+  assert.deepEqual(told(), []);
+
+  // The record still says active, but the account is another trainer's by now.
+  await s.put('moved0001', slot({ studentId: 'stud0004', date: '2027-03-20' }));
+  assert.equal(told().length, 1);
+  s.db.users.find(u => u.id === 'stud0004').trainerId = 'coachBBB';
+  await s.del('moved0001');
   assert.deepEqual(told(), []);
 });
 

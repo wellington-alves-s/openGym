@@ -50,12 +50,13 @@ export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAn
     if (out.agenda !== agenda) writeAgenda(DATA, trainer.id, out.agenda);
     const id = out.notify;
     const rec = id && readStudent(DATA, trainer.id, id);
-    if (rec?.status !== 'active' || rec.inactive === true) return;
+    if (rec?.status !== 'active' || rec.inactive === true || !canAccessStudent(db, trainer, id)) return;
     (async () => sendPush(id, agendaPush(langOf(id), 'changed', trainer.name)))()
       .catch(e => console.error('agenda: could not notify', e.message));
   };
 
   // The next assessment asked for by the latest one concluded of a student who shares them, in a list.
+  // shortcut: reads every assessment file of each sharing student on each load; index nextDate if the agenda gets slow.
   const hintOf = (trainer, agenda, rec, from, to) => {
     if (rec.status !== 'active' || rec.inactive === true || !canAccessStudent(db, trainer, rec.id)) return [];
     if (!sharesOf(db.users.find(u => u.id === rec.id).consent).assessments) return [];
