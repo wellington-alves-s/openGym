@@ -9,7 +9,8 @@
  * it, and `gone` the same day in the series that took over, so that it does not show twice.
  * `cut` hides whatever falls after it. Dates and times are the trainer's wall clock, never an instant.
  * Pure: no I/O, and no function changes its argument. The edits answer `{ agenda, code, notify }`: why it was
- * refused, or null, and the student whose coming appointments changed, or null. */
+ * refused, or null, and the student whose coming appointments changed, or null. The ones that follow a student's link
+ * (pause, resume, cut, drop) answer the agenda, the same object when nothing changed. */
 import { isDeepStrictEqual } from 'node:util';
 import { addDays } from './billing.js';
 import { isDate } from './rx.js';
@@ -256,4 +257,75 @@ export function removeEntry(agenda, id, from, today) {
   const ex = exUntil(entry, from, today);
   if (!startsBefore(entry, from) && !Object.values(ex).some(x => x.kept)) return done(agenda, undefined, today, [entry]);
   return done(agenda, undefined, today, [entry], [{ ...entry, until: earlier(entry.until, addDays(from, -1)), ex }]);
+}
+
+// → the agenda with this list of pauses for the student, or without their key when it is empty.
+function withPauses(agenda, studentId, list) {
+  const { [studentId]: _old, ...pauses } = agenda.pauses;
+  return { ...agenda, pauses: list.length ? { ...pauses, [studentId]: list } : pauses };
+}
+const pausesOf = (agenda, studentId) => (Object.hasOwn(agenda.pauses, studentId) ? agenda.pauses[studentId] : []);
+
+// Marked inactive: from tomorrow on, nothing of theirs is listed.
+export function pauseStudent(agenda, studentId, today) {
+  const list = pausesOf(agenda, studentId);
+  if (list.some(([, to]) => to === null) || !agenda.entries.some(e => e.studentId === studentId)) return agenda;
+  return withPauses(agenda, studentId, [...list, [addDays(today, 1), null]]);
+}
+
+// Active again: the days in between stay hidden for good.
+export function resumeStudent(agenda, studentId, today) {
+  const list = pausesOf(agenda, studentId);
+  if (!list.some(([, to]) => to === null)) return agenda;
+  const end = addDays(today, -1);
+  return withPauses(agenda, studentId, list.map(([from, to]) => [from, to ?? end]).filter(([from, to]) => from <= to));
+}
+
+// The link ended: what is after today goes, the past stays with the trainer. Run again later, it changes nothing.
+export function cutStudent(agenda, studentId, today) {
+  const entries = agenda.entries.flatMap(e => {
+    if (e.studentId !== studentId) return [e];
+    const cut = earlier(e.cut, today);
+    const next = cut === e.cut ? e : { ...e, cut };
+    // From the first date there can be: a single day may be held before the entry starts.
+    return occurrences(next, '2000-01-01', today).length ? [next] : [];
+  });
+  return entries.length === agenda.entries.length && entries.every((e, i) => e === agenda.entries[i]) ? agenda : { ...agenda, entries };
+}
+
+export function dropStudent(agenda, studentId) {
+  const entries = agenda.entries.filter(e => e.studentId !== studentId);
+  if (entries.length === agenda.entries.length && !Object.hasOwn(agenda.pauses, studentId) && !Object.hasOwn(agenda.reminded, studentId)) return agenda;
+  const { [studentId]: _told, ...reminded } = agenda.reminded;
+  return { ...withPauses(agenda, studentId, []), entries, reminded };
+}
+
+const listOf = (agenda, studentId, from, to) =>
+  listRange({ ...agenda, entries: agenda.entries.filter(e => e.studentId === studentId) }, from, to);
+
+// To be asked before pausing or cutting: afterwards nothing is ahead.
+export const hasUpcoming = (agenda, studentId, today) =>
+  listOf(agenda, studentId, addDays(today, 1), addDays(today, 366)).some(o => o.st !== 'cancelled');
+
+// What the student gets, field by field.
+export const studentItems = (agenda, studentId, today) => listOf(agenda, studentId, today, addDays(today, 60))
+  .map(({ date, time, minutes, kind, st }) => ({ date, time, minutes, kind, cancelled: st === 'cancelled' }));
+
+// The students to remind of tomorrow, at the first time of theirs that stands. `now` is what localNow answers.
+export function dueReminders(agenda, now) {
+  if (now.hhmm < '18:00' || now.hhmm >= '21:00') return [];
+  const tomorrow = addDays(now.date, 1);
+  const first = new Map();
+  for (const o of listRange(agenda, tomorrow, tomorrow)) {
+    if (o.studentId && o.st !== 'cancelled' && !first.has(o.studentId)) first.set(o.studentId, o.time);
+  }
+  return [...first].filter(([studentId]) => agenda.reminded[studentId] !== tomorrow)
+    .map(([studentId, time]) => ({ studentId, date: tomorrow, time }));
+}
+
+// The next assessment a concluded record asks for, until one is booked after that record.
+export function dueHint(agenda, studentId, { date, nextDate }, from, to) {
+  if (!nextDate || nextDate < from || nextDate > to) return null;
+  const booked = listOf(agenda, studentId, addDays(date, 1), addDays(date, 730)).some(o => o.kind === 'assessment' && o.st !== 'cancelled');
+  return booked ? null : { studentId, date: nextDate };
 }
