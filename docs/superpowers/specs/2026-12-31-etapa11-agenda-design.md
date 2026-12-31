@@ -58,7 +58,10 @@ Aluno é qualquer ficha **convidada ou ativa** que não esteja inativa. Não pre
 - "Este e os próximos" e "encerrar" só valem de hoje em diante; o passado não muda **(minha decisão)**.
 - Ao mudar "este e os próximos", as marcas (feito, faltou, cancelado) passam para a série nova nos dias que ela
   ainda tiver; as mudanças de data e hora de um dia só são descartadas **(minha decisão)**.
-- Um horário sem repetição pode ser editado, cancelado ou apagado.
+- Um horário sem repetição pode ser editado, cancelado ou apagado. Ele não vira série, e uma série só muda por
+  "só este" ou "este e os próximos".
+- O aluno e o tipo são escolhidos ao marcar e **não mudam**. Para trocar, cancele ou encerre e marque outro
+  **(minha decisão)**.
 
 Feito e faltou aparecem só para horários de hoje ou de antes, e podem ser desfeitos.
 
@@ -103,8 +106,8 @@ O fuso vem do aparelho do personal em cada gravação.
 
 ## Dados
 
-Um arquivo por personal, `DATA_DIR/trainers/<trainerId>/agenda.json`: os horários (com suas exceções por dia), o
-fuso e os avisos de véspera já enviados. Só arquivo ausente conta como vazio. Sem `await` entre ler e gravar. Cada
+Um arquivo por personal, `DATA_DIR/trainers/<trainerId>/agenda.json`: os horários (com suas exceções por dia), as
+pausas de cada aluno, o fuso e os avisos de véspera já enviados. Só arquivo ausente conta como vazio. Sem `await` entre ler e gravar. Cada
 rota muda um horário só, e as exceções têm rota própria, então gravar a série não apaga a marca feita em outro
 aparelho (a última gravação de cada item vale; não há revisão nem 409) **(minha decisão)**.
 
@@ -133,7 +136,7 @@ depende das chaves de compartilhamento (só o lembrete de avaliação depende).
 
 | Acontece | Efeito |
 |---|---|
-| Aluno marcado inativo | os horários depois de hoje somem dos dois lados e não há avisos; ao reativar, voltam |
+| Aluno marcado inativo | a pausa vai do dia seguinte à véspera da reativação. Os horários desses dias não aparecem para ninguém, nem depois, como na cobrança, e não há avisos. Ao reativar, as séries voltam daquele dia em diante **(minha decisão)** |
 | Vínculo desfeito | as séries acabam hoje e os horários depois de hoje são apagados; o passado fica com o personal |
 | Ficha apagada (nunca entrou) | os horários do aluno são apagados |
 | Conta do aluno apagada | tudo dele sai da agenda de todos, com o modo ligado ou não |
@@ -149,7 +152,7 @@ Nunca em `useStore`, IndexedDB ou backup. No personal, tudo fica só na memória
 ## Testes
 
 - **Regras puras (API):** ocorrências de uma série no período (início, fim, dia movido para dentro e para fora do
-  período), "este e os próximos", encerrar, sobreposição, corte no desvínculo, limites e valores recusados.
+  período), "este e os próximos", encerrar, pausa e reativação, sobreposição, corte no desvínculo, limites e valores recusados.
 - **Rotas:** outro personal e id hostil respondem 404; o aluno só recebe os campos listados e só os dele; inativo,
   desvínculo e exclusão de conta; aviso de véspera na janela, uma vez só, no fuso do personal.
 - **App:** semana na tela do personal, ações de um horário que se repete, lista do aluno sem internet, limpeza da
