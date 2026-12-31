@@ -3757,7 +3757,7 @@ export default {
   'Not classified: the sex is missing': 'Not classified: the sex is missing',
   'Not classified: needs a birth date and an age from 20 to 69': 'Not classified: needs a birth date and an age from 20 to 69',
   '{0} rep': '{0} rep',
-  '{0} reps': '{0} reps',
+  '{0} reps': { one: '{0} rep', few: '{0} reps', many: '{0} reps' },
   '1RM: {0}': '1RM: {0}',
   '{0} cm, zero at {1} cm': '{0} cm, zero at {1} cm',
   'Classification': 'Classification',
