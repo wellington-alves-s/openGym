@@ -2608,6 +2608,8 @@ export const PT_BR_OVERRIDES = {
   'Choose the zero of the box.': 'Escolha o zero do banco.',
   'Fill in the result or clear the analysis.': 'Preencha o resultado ou apague a análise.',
   'Fill in or remove this row.': 'Preencha ou remova esta linha.',
+  'Choose “No deviation” or a deviation, or clear the note.': 'Escolha “Sem desvio” ou um desvio, ou apague a nota.',
+  'Before the date of this assessment. Not saved.': 'Anterior à data desta avaliação. Não foi salvo.',
   'Load of one dumbbell or kettlebell': 'Carga de um halter ou kettlebell',
   '“{0}” is already in this assessment.': '“{0}” já está nesta avaliação.',
   'Incomplete or out of range': 'Incompleto ou fora da faixa',

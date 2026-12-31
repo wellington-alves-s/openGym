@@ -4,14 +4,15 @@
 // The date is the exception: it goes out once the field is left, if it is real and not in the future. onChange may
 // answer it with a promise: the text stays, marked, if that rejects, else the field shows `content.date` again.
 // `weightHint`: the last known weight in kg, said beside an empty weight. `suggestions`: see AssessmentTests.
-// The tests show when `content` has them. With `nextDate` alone the student's consent is missing, and a card says so,
-// or `notice` in its place.
+// The tests, the posture and the next assessment (with the fat goal) show when `content` has them. With `nextDate` and
+// no tests the student's consent is missing, and a card says so, or `notice` in its place.
 import { useEffect, useId, useRef, useState } from 'react'
-import { ASSESSMENT_LIMITS, assessmentGroups, fieldLabel, fieldUnit, fmtValue, fromShown, outOfRange, sexLabel, showValue, shownRange, toShown } from '../lib/assessments.js'
+import { ASSESSMENT_LIMITS, TEST_RANGES, assessmentGroups, fieldLabel, fieldUnit, fmtValue, fromShown, outOfRange, sexLabel, showValue, shownRange, toShown } from '../lib/assessments.js'
 import { normalizeBirthDate } from '../lib/body-profile.js'
 import { todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { FieldError, ValueField } from './AssessmentField.jsx'
+import AssessmentPosture from './AssessmentPosture.jsx'
 import AssessmentTests from './AssessmentTests.jsx'
 import { Button, TextArea } from './ui.jsx'
 
@@ -55,7 +56,8 @@ function AssessmentDate({ value, onCommit }) {
   </div>
 }
 
-function BirthDate({ value, max, wrong, onChange }) {
+// A date that goes out as typed. `error`: what a `wrong` one is told.
+function DateField({ label, value, min, max, wrong, error, onChange }) {
   const id = useId()
   // A date with a part still missing reads as '', the same as an empty field.
   const [partial, setPartial] = useState(false)
@@ -63,11 +65,11 @@ function BirthDate({ value, max, wrong, onChange }) {
   const bad = wrong || partial
   return <div>
     <label className="measure-date" style={{ marginBottom: 0 }}>
-      <span>{fieldLabel('birthDate')}</span>
-      <input className="field" type="date" max={max} value={value || ''} aria-invalid={bad || undefined} aria-describedby={bad ? id : undefined}
+      <span>{label}</span>
+      <input className="field" type="date" min={min} max={max} value={value || ''} aria-invalid={bad || undefined} aria-describedby={bad ? id : undefined}
         onChange={e => { see(e); onChange(e.target.value) }} onBlur={see} />
     </label>
-    {bad && <FieldError id={id}>{t('Choose a valid date')}</FieldError>}
+    {bad && <FieldError id={id}>{(!partial && error) || t('Choose a valid date')}</FieldError>}
   </div>
 }
 
@@ -104,7 +106,7 @@ export default function AssessmentForm({ content, onChange, unit, weightHint, su
               onClick={() => setProfile('sex', profile.sex === v ? null : v)}>{sexLabel(v)}</Button>)}
           </span>
         </div>
-        <BirthDate value={profile.birthDate} max={date} wrong={wrong.includes('birthDate')} onChange={v => setProfile('birthDate', v)} />
+        <DateField label={fieldLabel('birthDate')} value={profile.birthDate} max={date} wrong={wrong.includes('birthDate')} onChange={v => setProfile('birthDate', v)} />
         <div className="measure-form">
           <Measure field="heightCm" value={profile.heightCm} unit={unit} wrong={wrong.includes('heightCm')} onChange={v => setProfile('heightCm', v)} />
           {value('weightKg', values.weightKg == null && weightHint != null && t('Last known: {0}', showValue('weightKg', weightHint, unit)))}
@@ -115,7 +117,21 @@ export default function AssessmentForm({ content, onChange, unit, weightHint, su
     {'tests' in content && <Group title={t('Tests')} wrong={wrong.some(k => k.includes('.') && !k.startsWith('posture.'))} mark={t('Incomplete or out of range')}>
       <AssessmentTests tests={tests} onChange={next => onChange({ ...content, tests: next })} profile={profile} date={date} unit={unit} wrong={wrong} suggestions={suggestions} />
     </Group>}
+    {'posture' in content && <Group title={t('Posture')} wrong={wrong.some(k => k.startsWith('posture.'))} mark={t('Incomplete or out of range')}>
+      <AssessmentPosture posture={content.posture} onChange={next => onChange({ ...content, posture: next })} wrong={wrong} />
+    </Group>}
     {'nextDate' in content && !('tests' in content) && <div className="card small">{notice || t('Tests and posture need the student to accept the new text in My trainer.')}</div>}
+    {'nextDate' in content && <Group title={t('Next assessment')} wrong={wrong.includes('nextDate') || wrong.includes('fatGoal')}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {/* Not isAssessmentDate, which refuses the future. */}
+        <DateField label={t('Next assessment')} value={content.nextDate} min={date} wrong={wrong.includes('nextDate')}
+          error={content.nextDate < date && t('Before the date of this assessment. Not saved.')}
+          onChange={nextDate => onChange({ ...content, nextDate })} />
+        <ValueField label={t('Body fat goal')} unit="%" value={content.fatGoal} wrong={wrong.includes('fatGoal')}
+          error={wrong.includes('fatGoal') && t('Between {0} and {1}. Not saved.', fmtValue(TEST_RANGES.fatGoal[0]), `${fmtValue(TEST_RANGES.fatGoal[1])} %`)}
+          onChange={fatGoal => onChange({ ...content, fatGoal })} />
+      </div>
+    </Group>}
     <Group title={fieldLabel('note')}>
       <TextArea style={{ background: 'var(--surface-2)' }} rows={4} maxLength={ASSESSMENT_LIMITS.note} aria-label={fieldLabel('note')} value={note}
         onChange={e => onChange({ ...content, note: e.target.value })} />

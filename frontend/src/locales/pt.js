@@ -3795,4 +3795,7 @@ export default {
   'Add test': 'Adicionar teste',
   'Incomplete or out of range': 'Incompleto ou fora do intervalo',
   'Tests and posture need the student to accept the new text in My trainer.': 'Para os testes e a postura, o aluno precisa de aceitar o novo texto em O meu personal trainer.',
+  'Observation, not a diagnosis.': 'Observação, não diagnóstico.',
+  'Choose “No deviation” or a deviation, or clear the note.': 'Escolhe «Sem desvio» ou um desvio, ou apaga a nota.',
+  'Before the date of this assessment. Not saved.': 'Anterior à data desta avaliação. Não foi guardado.',
 }

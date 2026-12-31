@@ -683,6 +683,31 @@ describe('tests and posture', () => {
     expect(errorOf(field('Date'))).toBeNull()
   })
 
+  it('moving the date past the next assessment marks it, and Conclude opens the section on it', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, tests: {}, posture: {}, values: { waist: 80 }, nextDate: '2026-12-22' })))
+    await open()
+    const section = field('Next assessment').closest('details')
+    section.open = false
+    act(() => field('Date').focus()); type(field('Date'), '2026-12-25')
+    await press('Conclude')
+    expect(api.concludeAssessment).not.toHaveBeenCalled()
+    expect(errorOf(field('Next assessment'))).toBe('Before the date of this assessment. Not saved.')
+    expect(section.open).toBe(true)
+    expect(document.activeElement).toBe(field('Next assessment'))
+  })
+
+  it('a posture note with no state is marked, and Conclude opens the section on it', async () => {
+    const posture = { feet: { note: 'left arch' } }
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, tests: {}, posture, values: { waist: 80 } })))
+    await open()
+    const note = host.querySelector('textarea[aria-label="Feet: note"]')
+    note.closest('details').open = false
+    await press('Conclude')
+    expect(api.concludeAssessment).not.toHaveBeenCalled()
+    expect(note.closest('details').open).toBe(true)
+    expect(document.activeElement).toBe(note)
+  })
+
   const LOCKED = 'Tests and posture need the student to accept the new text in My trainer.'
   const noteOf = name => host.querySelector(`textarea[aria-label="${name}: analysis"]`)
 

@@ -3815,4 +3815,7 @@ export default {
   'Add test': 'Add test',
   'Incomplete or out of range': 'Incomplete or out of range',
   'Tests and posture need the student to accept the new text in My trainer.': 'Tests and posture need the student to accept the new text in My trainer.',
+  'Observation, not a diagnosis.': 'Observation, not a diagnosis.',
+  'Choose “No deviation” or a deviation, or clear the note.': 'Choose “No deviation” or a deviation, or clear the note.',
+  'Before the date of this assessment. Not saved.': 'Before the date of this assessment. Not saved.',
 }
