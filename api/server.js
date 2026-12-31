@@ -26,7 +26,7 @@ import { removeAssessments } from './assessments-store.js';
 import { diaryKey } from './diary-routes.js';
 import { removeDiary } from './diary-store.js';
 import { cashbookKey } from './cashbook-routes.js';
-import { agendaKey } from './agenda-routes.js';
+import { agendaKey, remindAgenda } from './agenda-routes.js';
 import { removeAgendaEverywhere } from './agenda-store.js';
 import { createFileStore } from './files.js';
 import { fileKey, fileRoutes } from './file-routes.js';
@@ -3072,11 +3072,18 @@ function settleBilling() {
   try { billing.settleAll(); }
   catch (e) { console.error('billing check failed', e.message); }
 }
+// The day-before notice of the agenda (agenda-routes.js). As above: each trainer's failure is logged inside.
+function remindSessions() {
+  try { remindAgenda({ DATA, db, sendPush, langOf: id => readStateCached(id)?.lang }); }
+  catch (e) { console.error('agenda reminders failed', e.message); }
+}
 if (TRAINER_MODE) {
   purgePendingTrainers();
   settleBilling();
+  remindSessions();
   setInterval(purgePendingTrainers, 3600000).unref();
   setInterval(settleBilling, 3600000).unref();
+  setInterval(remindSessions, 600000).unref();
 }
 
 /* ---------- Coach: boot recovery, notifications, scheduled reviews ---------- */

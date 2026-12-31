@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { agendaKey, agendaRoutes } from '../agenda-routes.js';
+import { agendaKey, agendaRoutes, remindAgenda } from '../agenda-routes.js';
 import { agendaTrainers, changeAgenda, readAgenda, removeAgendaEverywhere, writeAgenda } from '../agenda-store.js';
 import { emptyAgenda } from '../agenda.js';
 import { trainerRoutes, trainerStudentKey } from '../trainer-routes.js';
@@ -220,4 +220,74 @@ test('lifecycle: none when the student leaves, and the cut is on the trainer\'s 
   await call('POST', '/api/student/unlink', {}, s.db.users.find(u => u.id === 'stud0001'));
   assert.deepEqual(s.pushes, []);
   assert.equal(readAgenda(s.DATA, COACH.id).entries[0].cut, '2027-03-09');
+});
+
+const EVENING = Date.parse('2027-03-10T21:30:00Z');   // 18:30 in São Paulo
+
+// An agenda with one session tomorrow for each of these, and a run of the reminders over it.
+function evening(t, ids = ['stud0001'], { trainerId = COACH.id, ...over } = {}) {
+  const s = setup(t, '2027-03-10T12:00Z');
+  const entry = (studentId, time = '10:00') => ({ id: `e-${studentId}-${time.slice(0, 2)}`, kind: 'session', studentId, date: '2027-03-11', time, minutes: 60, ex: {} });
+  const write = (entries = ids.map(id => entry(id))) =>
+    writeAgenda(s.DATA, trainerId, { ...emptyAgenda(), tz: 'America/Sao_Paulo', entries, ...over });
+  write();
+  const run = async (now = EVENING, sendPush = async (to, payload) => { s.pushes.push([to, payload]); }) => {
+    remindAgenda({ DATA: s.DATA, db: s.db, sendPush, langOf: () => 'en', now });
+    await new Promise(setImmediate);
+    return s.pushes.splice(0);
+  };
+  return { ...s, entry, write, run, reminded: () => Object.keys(readAgenda(s.DATA, trainerId).reminded) };
+}
+
+test('reminder: one push per student for tomorrow, a second run sends nothing', async t => {
+  const s = evening(t);
+  const cancelled = { ...s.entry('stud0001', '07:00'), ex: { '2027-03-11': { st: 'cancelled' } } };
+  s.write([cancelled, s.entry('stud0001', '15:00'), s.entry('stud0001', '09:30')]);
+  let onDisk;
+  const sent = [];
+  await s.run(EVENING, async (to, payload) => { onDisk = readAgenda(s.DATA, COACH.id).reminded; sent.push([to, payload]); });
+  assert.deepEqual(sent, [['stud0001', { title: 'openGym', body: 'Tomorrow at 09:30: you have an appointment with Ana', tag: 'agenda-reminder', open: '#/agenda' }]]);
+  assert.deepEqual(onDisk, { stud0001: '2027-03-11' });   // written before anything is sent
+  assert.deepEqual(await s.run(), []);
+});
+
+test('reminder: nothing outside the window, for an inactive, unlinked or disabled student, or a disabled trainer', async t => {
+  const ids = ['stud0001', 'stud0002', 'stud0003', 'stud0004', 'stud0005', 'stud0006'];
+  const s = evening(t, ids);
+  for (const id of ['stud0005', 'stud0006']) {
+    writeStudent(s.DATA, COACH.id, { id, name: id, status: 'active' });
+    s.db.users.push({ id, role: 'student', trainerId: COACH.id });
+  }
+  // stud0002 is invited. No pause in the agenda for the inactive one: the record alone holds it back.
+  writeStudent(s.DATA, COACH.id, { id: 'stud0003', name: 'C', status: 'active', inactive: true });
+  writeStudent(s.DATA, COACH.id, { id: 'stud0004', name: 'D', status: 'unlinked' });
+  s.db.users.find(u => u.id === 'stud0005').disabled = true;
+  s.db.users.find(u => u.id === 'stud0006').trainerId = 'coachBBB';
+
+  for (const now of ['2027-03-10T20:59:00Z', '2027-03-11T00:00:00Z']) assert.deepEqual(await s.run(Date.parse(now)), []);
+  s.db.users[0] = { ...COACH, disabled: true };
+  assert.deepEqual(await s.run(), []);
+  s.db.users[0] = { ...COACH, trainerStatus: 'pending' };
+  assert.deepEqual(await s.run(), []);
+  assert.deepEqual(s.reminded(), []);
+
+  s.db.users[0] = COACH;
+  assert.deepEqual((await s.run()).map(([to]) => to), ['stud0001']);
+  assert.deepEqual(s.reminded(), ['stud0001']);
+});
+
+test('reminder: a damaged agenda of one trainer does not stop the next', async t => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const s = evening(t, ['stud0001', 'stud0003'], { trainerId: 'coachBBB' });
+  s.db.users.push({ ...COACH, id: 'coachBBB', name: 'Bia' });
+  for (const u of s.db.users) if (u.role === 'student') u.trainerId = 'coachBBB';
+  for (const id of ['stud0001', 'stud0003']) writeStudent(s.DATA, 'coachBBB', { id, name: 'Name ' + id, status: 'active' });
+  fs.mkdirSync(path.join(s.DATA, 'trainers', COACH.id), { recursive: true });
+  fs.writeFileSync(path.join(s.DATA, 'trainers', COACH.id, 'agenda.json'), '{nope');
+
+  const sent = [];
+  await s.run(EVENING, async to => { sent.push(to); throw new Error('push down'); });
+  assert.deepEqual(sent, ['stud0001', 'stud0003']);   // nor does a send that fails
+  assert.equal(logged.mock.callCount(), 3);
+  assert.doesNotMatch(logged.mock.calls.map(c => c.arguments.join(' ')).join('\n'), /Name |agenda\.json/);
 });

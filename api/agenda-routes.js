@@ -1,13 +1,13 @@
 /* The routes of the trainer's agenda (agenda.js), and the student's own view of it. Spread into
  * trainer-routes.js's table, so they exist only with TRAINER_MODE on. Nothing of it is audited. No
  * `await` between reading the file and writing it, so two writes cannot lose each other. */
-import { AGENDA_LIMITS, addDays, dueHint, listRange, localNow, markDay, removeEntry, saveEntry, studentItems } from './agenda.js';
-import { readAgenda, writeAgenda } from './agenda-store.js';
+import { AGENDA_LIMITS, addDays, dueHint, dueReminders, listRange, localNow, markDay, removeEntry, saveEntry, studentItems } from './agenda.js';
+import { agendaTrainers, readAgenda, writeAgenda } from './agenda-store.js';
 import { listAssessments } from './assessments-store.js';
 import { agendaPush } from './push-messages.js';
 import { isDate } from './rx.js';
 import { sharesOf } from './student-projection.js';
-import { canAccessStudent } from './trainer-access.js';
+import { canAccessStudent, isApprovedTrainer } from './trainer-access.js';
 import { listStudents, readStudent, validId } from './trainer-store.js';
 
 const ITEM_PATH = /^\/api\/trainer\/agenda\/([^/]+)(\/on\/([^/]+))?$/;
@@ -22,10 +22,36 @@ export function agendaKey(req, pathname) {
   return `${req.method} /api/trainer/agenda/{id}/on/{date}`;
 }
 
-// The one notice of a change. Not awaited: a notice that fails never fails what is saved.
-export function tellChange(sendPush, langOf, studentId, trainerName) {
-  (async () => sendPush(studentId, agendaPush(langOf(studentId), 'changed', trainerName)))()
+// Not awaited: a notice that fails never fails what is saved, nor holds the next one back.
+function tell(sendPush, langOf, studentId, kind, trainerName, time) {
+  (async () => sendPush(studentId, agendaPush(langOf(studentId), kind, trainerName, time)))()
     .catch(e => console.error('agenda: could not notify', e.message));
+}
+
+// The one notice of a change.
+export const tellChange = (sendPush, langOf, studentId, trainerName) => tell(sendPush, langOf, studentId, 'changed', trainerName);
+
+// The day-before notice, run on a timer (server.js). `reminded` is written before anything is sent, so neither
+// a restart nor a failed send repeats it. The record and the account are asked now: a damaged agenda can
+// have missed the pause of a student marked inactive.
+export function remindAgenda({ DATA, db, sendPush, langOf, now = Date.now() }) {
+  for (const trainerId of agendaTrainers(DATA)) {
+    const trainer = db.users.find(u => u.id === trainerId);
+    if (!isApprovedTrainer(trainer)) continue;
+    try {
+      const agenda = readAgenda(DATA, trainerId);
+      const due = dueReminders(agenda, localNow(agenda.tz, now)).filter(({ studentId }) => {
+        const rec = readStudent(DATA, trainerId, studentId);
+        return rec?.status === 'active' && rec.inactive !== true && canAccessStudent(db, trainer, studentId);
+      });
+      if (!due.length) continue;
+      // fromEntries and spread keep an id like `__proto__` a key.
+      writeAgenda(DATA, trainerId, { ...agenda, reminded: { ...agenda.reminded, ...Object.fromEntries(due.map(d => [d.studentId, d.date])) } });
+      for (const { studentId, time } of due) tell(sendPush, langOf, studentId, 'reminder', trainer.name, time);
+    } catch (e) {   // ids and the code only: the message of a damaged file names its path
+      console.error('agenda: could not remind the students of', trainerId, e.code || 'damaged file');
+    }
+  }
 }
 
 export function agendaRoutes({ json, readBody, DATA, db, trainerGuard, studentAndTrainer, sendPush, langOf }) {
