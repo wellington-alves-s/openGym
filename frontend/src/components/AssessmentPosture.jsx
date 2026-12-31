@@ -22,7 +22,7 @@ function Region({ region, state, wrong, onChange, onNone, onDeviation }) {
     {Object.entries(POSTURE[region]).map(([dev, sided]) => sided
       ? <div key={dev} role="group" aria-label={deviationName(dev)}>
         <div className="small" style={{ marginBottom: 6 }}>{deviationName(dev)}</div>
-        <Segmented options={[{ value: '', label: '—' }, ...['l', 'r', 'b'].map(value => ({ value, label: sideName(value) }))]}
+        <Segmented options={[{ value: '', label: '–' }, ...['l', 'r', 'b'].map(value => ({ value, label: sideName(value) }))]}
           value={devs?.[dev] ?? ''} onChange={side => onDeviation(dev, side || null)} />
       </div>
       : <Toggle key={dev} on={!!devs?.[dev]} onClick={() => onDeviation(dev, devs?.[dev] ? null : true)}>{deviationName(dev)}</Toggle>)}
