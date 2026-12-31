@@ -100,6 +100,14 @@ describe('the tests, the posture and what comes next as read', () => {
     expect(cardOf('Tests').textContent).toContain('1RM: Sled thing220.46 lb × 5 reps')
   })
 
+  it('writes the analysis and the posture note in the readable grey, not the faint one', () => {
+    show(full)
+    for (const text of ['Tight\nhamstrings', 'watch']) {
+      const note = [...host.querySelectorAll('.small')].find(e => e.textContent === text)
+      expect(note.classList.contains('muted'), text).toBe(true)
+    }
+  })
+
   it('cites no source for a reach left unclassified', () => {
     show({ ...full, profile: {} })
     expect(cardOf('Tests').textContent).toContain('Not classified: the sex is missing')

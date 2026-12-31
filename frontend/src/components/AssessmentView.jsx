@@ -15,7 +15,7 @@ const Sections = ({ sections, long }) => sections.map(s => <div className="card"
     ? <div key={label + i} className="row between" style={{ padding: '4px 0', gap: 8 }}><span>{label}</span><b>{value}</b></div>
     : <div key={label + i} style={{ padding: '4px 0', overflowWrap: 'anywhere' }}>
       <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}><span style={{ minWidth: 0 }}>{label}</span><b style={{ minWidth: 0, marginInlineStart: 'auto', textAlign: 'end' }}>{value}</b></div>
-      {note && <div className="small dim" style={{ whiteSpace: 'pre-wrap' }}>{note}</div>}
+      {note && <div className="small muted" style={{ whiteSpace: 'pre-wrap' }}>{note}</div>}
     </div>)}
 </div>)
 
