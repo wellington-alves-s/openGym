@@ -2,9 +2,11 @@
  *
  *   agenda  { entries: [ entry ], pauses: { [studentId]: [ [from, to | null] ] }, tz, reminded: { [studentId]: date } }
  *   entry   { id, kind: 'session' | 'assessment' | 'personal', studentId?, title?, date, time, minutes,
- *             days?: [0 = Sunday], until?, cut?, ex: { [originalDate]: { st?, date?, time?, minutes? } } }
+ *             days?: [0 = Sunday], until?, cut?, ex: { [originalDate]: { st?, date?, time?, minutes?, kept?, gone? } } }
  *
  * With `days` it is a weekly series, and `ex` keeps what differs on single days, by the date the series gives them.
+ * After a split or an end, `kept` marks a day that had already been held, moved, when its series stopped having
+ * it, and `gone` the same day in the series that took over, so that it does not show twice.
  * `cut` hides whatever falls after it. Dates and times are the trainer's wall clock, never an instant.
  * Pure: no I/O, and no function changes its argument. The edits answer `{ agenda, code, notify }`: why it was
  * refused, or null, and the student whose coming appointments changed, or null. */
@@ -42,7 +44,10 @@ const isOriginal = (entry, on) => (entry.days
   ? isDate(on) && on >= entry.date && !(entry.until && on > entry.until) && entry.days.includes(weekday(on))
   : on === entry.date);
 // It may start on a weekday it does not repeat on, but a week has every one of them.
-const startsBefore = (entry, from) => [0, 1, 2, 3, 4, 5, 6].some(n => { const d = addDays(entry.date, n); return d < from && isOriginal(entry, d); });
+const firstDay = entry => [0, 1, 2, 3, 4, 5, 6].map(n => addDays(entry.date, n)).find(d => isOriginal(entry, d));
+const startsBefore = (entry, from) => { const first = firstDay(entry); return !!first && first < from; };
+// Whether the entry answers for the day `on`, single days included.
+const hasDay = (entry, on) => !entry.ex[on]?.gone && (isOriginal(entry, on) || !!entry.ex[on]?.kept);
 
 export function occurrences(entry, from, to) {
   // Days moved into the range come from outside it, so every exception is a candidate too.
@@ -57,7 +62,7 @@ export function occurrences(entry, from, to) {
   const { id, kind, studentId, title, days, until } = entry;
   const out = [];
   for (const on of candidates) {
-    if (!isOriginal(entry, on)) continue;
+    if (!hasDay(entry, on)) continue;
     const { st = null, date = on, time = entry.time, minutes = entry.minutes } = entry.ex[on] ?? {};
     if (date < from || date > to || (entry.cut && date > entry.cut)) continue;
     out.push({ id, on, date, time, minutes, kind, ...(studentId && { studentId }), ...(title && { title }), st, repeats: !!days, ...(days && { days }), ...(until && { until }) });
@@ -115,7 +120,8 @@ function checkEntry(body) {
   value.days = [...days].sort();
   if (until == null) return { value };
   if (!isDate(until) || until < date) return { code: 'bad-until' };
-  return { value: { ...value, until } };
+  value.until = until;
+  return firstDay(value) ? { value } : { code: 'bad-until' };
 }
 
 const refuse = (agenda, code) => ({ agenda, code, notify: null });
@@ -142,7 +148,12 @@ function done(agenda, tz, today, before = [], after = []) {
 
 // The mark as it can stay on `date`: nothing is done or missed before its day.
 const markOn = (st, date, today) => (st && (st === 'cancelled' || date <= today) ? { st } : null);
-const exBefore = (entry, from) => Object.fromEntries(Object.entries(entry.ex).filter(([on]) => on < from));
+// A day moved to before today, or to today and attended: the past, which no later edit takes away.
+const isPast = ({ st, date }, today) => !!date && (date < today || (date === today && (st === 'done' || st === 'missed')));
+// What a series that stops at `from` keeps of its single days.
+const exUntil = (entry, from, today) => Object.fromEntries(Object.entries(entry.ex)
+  .filter(([on, x]) => on < from || x.gone || isPast(x, today))
+  .map(([on, x]) => [on, on < from || x.gone ? x : { ...x, kept: true }]));
 
 export function saveEntry(agenda, id, body, today) {
   body = body || {};
@@ -187,11 +198,19 @@ function saveFrom(agenda, entry, body, today) {
   const split = startsBefore(entry, from);
   if (split && agenda.entries.length >= AGENDA_LIMITS.entries) return refuse(agenda, 'too-many');
   const next = { id: split ? newId : entry.id, ...value, ...(entry.cut && { cut: entry.cut }), ex: {} };
-  for (const [on, { st }] of Object.entries(entry.ex)) {
-    const mark = markOn(st, on, today);
-    if (mark && isOriginal(next, on)) next.ex[on] = mark;
+  for (const [on, x] of Object.entries(entry.ex)) {
+    const has = isOriginal(next, on);
+    if (x.gone) next.ex[on] = x;
+    else if (!split && (on < from || isPast(x, today))) {
+      // The hour it was held at, not the new one.
+      next.ex[on] = { time: entry.time, minutes: entry.minutes, ...x, ...(!has && { kept: true }) };
+    } else if (has && isPast(x, today)) next.ex[on] = { gone: true };
+    else if (has) {
+      const mark = markOn(x.st, on, today);
+      if (mark) next.ex[on] = mark;
+    }
   }
-  const old = { ...entry, until: addDays(from, -1), ex: exBefore(entry, from) };
+  const old = { ...entry, until: addDays(from, -1), ex: exUntil(entry, from, today) };
   return done(agenda, tz, today, [entry], split ? [old, next] : [next]);
 }
 
@@ -200,7 +219,7 @@ export function markDay(agenda, id, on, body, today) {
   if (!validId(id)) return refuse(agenda, 'bad-id');
   if (tz !== undefined && !isZone(tz)) return refuse(agenda, 'bad-tz');
   const entry = agenda.entries.find(e => e.id === id);
-  if (!entry || !isOriginal(entry, on)) return refuse(agenda, 'not-found');
+  if (!entry || !hasDay(entry, on)) return refuse(agenda, 'not-found');
   const attended = st === 'done' || st === 'missed';
   if (st != null && st !== 'cancelled' && (!attended || entry.kind === 'personal')) return refuse(agenda, 'bad-status');
   const moves = [date, time, minutes].some(v => v !== undefined);
@@ -215,7 +234,7 @@ export function markDay(agenda, id, on, body, today) {
   if (attended && slot.date > today) return refuse(agenda, 'future');
 
   // Only what differs from the series is kept.
-  const day = { ...markOn(st === undefined ? old.st : st, slot.date, today) };
+  const day = { ...(old.kept && { kept: true }), ...markOn(st === undefined ? old.st : st, slot.date, today) };
   for (const key of Object.keys(plain)) if (slot[key] !== plain[key]) day[key] = slot[key];
   const { [on]: _old, ...ex } = entry.ex;
   if (Object.keys(day).length) ex[on] = day;
@@ -232,6 +251,7 @@ export function removeEntry(agenda, id, from, today) {
   if (from == null) return entry.days ? refuse(agenda, 'series') : done(agenda, undefined, today, [entry]);
   if (!entry.days || !isDate(from)) return refuse(agenda, 'bad-from');
   if (from < today) return refuse(agenda, 'past');
-  if (!startsBefore(entry, from)) return done(agenda, undefined, today, [entry]);
-  return done(agenda, undefined, today, [entry], [{ ...entry, until: earlier(entry.until, addDays(from, -1)), ex: exBefore(entry, from) }]);
+  const ex = exUntil(entry, from, today);
+  if (!startsBefore(entry, from) && !Object.values(ex).some(x => x.kept)) return done(agenda, undefined, today, [entry]);
+  return done(agenda, undefined, today, [entry], [{ ...entry, until: earlier(entry.until, addDays(from, -1)), ex }]);
 }

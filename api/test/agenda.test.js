@@ -177,6 +177,72 @@ test('end a series: until is the day before, twice is fine', () => {
   assert.deepEqual(remove(a, ID, '2027-03-16'), { agenda: a, code: null, notify: null });
 });
 
+// The 18th brought forward to the 9th and attended.
+const attended = (body, day = '2027-03-09') => ok(mark(agendaOf([ID, body]), ID, '2027-03-18', { date: day, st: 'done' }));
+const brief = a => listRange(a, ...MARCH).map(o => [o.id, o.on, o.date, o.time, o.st]);
+
+test('history: a session brought forward survives a split, once', () => {
+  const body = { ...WEEKLY, from: '2027-03-16', newId: NEW, time: '08:00', until: '2027-03-23' };
+  let a = attended(WEEKLY);
+  a = ok(save(a, ID, body));
+  assert.deepEqual(a.entries[0].ex, { '2027-03-18': { st: 'done', date: '2027-03-09', kept: true } });
+  assert.deepEqual(a.entries[1].ex, { '2027-03-18': { gone: true } });
+  const listed = [[ID, '2027-03-09', '2027-03-09', '07:00', null], [ID, '2027-03-18', '2027-03-09', '07:00', 'done'], [ID, '2027-03-11', '2027-03-11', '07:00', null],
+    [NEW, '2027-03-16', '2027-03-16', '08:00', null], [NEW, '2027-03-23', '2027-03-23', '08:00', null]];
+  assert.deepEqual(brief(a), listed.toSorted((x, y) => (x[2] + x[0] + x[1] < y[2] + y[0] + y[1] ? -1 : 1)));
+  // The retry, and a later split and end, leave both halves of it standing.
+  assert.deepEqual(save(a, ID, body), { agenda: a, code: null, notify: null });
+  refused(mark(a, NEW, '2027-03-18', { st: 'cancelled' }), 'not-found', a);
+  const b = ok(save(a, NEW, { ...body, newId: 'entry003', from: '2027-03-17', time: '09:00' }));
+  assert.deepEqual(b.entries[2].ex, { '2027-03-18': { gone: true } });
+  assert.equal(brief(b).filter(o => o[1] === '2027-03-18').length, 1);
+  assert.deepEqual(brief(ok(remove(b, ID, today))).filter(o => o[1] === '2027-03-18'), [listed[1]]);
+  // It can still be marked, on the old entry.
+  const c = ok(mark(ok(mark(a, ID, '2027-03-18', { st: null })), ID, '2027-03-18', { st: 'missed' }));
+  assert.deepEqual(c.entries[0].ex['2027-03-18'], { kept: true, st: 'missed', date: '2027-03-09' });
+  assert.equal(ok(mark(a, ID, '2027-03-18', { date: '2027-03-18', st: null })).entries[0].ex['2027-03-18'].kept, true);
+});
+
+test('history: moved to today counts once attended, moved ahead does not', () => {
+  const end = a => brief(ok(remove(a, ID, '2027-03-16'))).filter(o => o[1] === '2027-03-18').length;
+  assert.equal(end(attended(WEEKLY, today)), 1);
+  assert.equal(end(ok(mark(attended(WEEKLY, today), ID, '2027-03-18', { st: null }))), 0);
+  assert.equal(end(ok(mark(agendaOf([ID, WEEKLY]), ID, '2027-03-18', { date: '2027-03-12' }))), 0);
+});
+
+test('history: a session brought forward survives a rewrite in place as it was', () => {
+  const start = attended({ ...WEEKLY, date: '2027-03-16' });
+  const body = { ...WEEKLY, from: '2027-03-16', newId: NEW, time: '08:00' };
+  for (const days of [[2, 4], [2]]) {
+    const a = ok(save(start, ID, { ...body, days }));
+    assert.equal(a.entries.length, 1);
+    assert.deepEqual(brief(a).filter(o => o[1] === '2027-03-18'), [[ID, '2027-03-18', '2027-03-09', '07:00', 'done']]);
+    assert.deepEqual(save(a, ID, { ...body, days }), { agenda: a, code: null, notify: null });
+    // Rewritten again, from a later first date.
+    const b = ok(save(a, ID, { ...body, days: [1], from: '2027-03-16' }));
+    const c = ok(save(b, ID, { ...body, days: [3], from: '2027-03-22' }));
+    assert.deepEqual(brief(c).map(o => o[2]), ['2027-03-09', '2027-03-24', '2027-03-31']);
+  }
+});
+
+test('history: a session brought forward survives the end of the series', () => {
+  const a = ok(remove(attended(WEEKLY), ID, '2027-03-16'));
+  assert.deepEqual(brief(a).map(o => [o[1], o[2], o[4]]), [['2027-03-09', '2027-03-09', null], ['2027-03-18', '2027-03-09', 'done'], ['2027-03-11', '2027-03-11', null]]);
+  assert.deepEqual(remove(a, ID, '2027-03-16'), { agenda: a, code: null, notify: null });
+  // Also when nothing else of the series is left.
+  const b = ok(remove(attended({ ...WEEKLY, date: '2027-03-16' }), ID, '2027-03-16'));
+  assert.deepEqual(brief(b).map(o => o[2]), ['2027-03-09']);
+  assert.deepEqual(remove(b, ID, '2027-03-16'), { agenda: b, code: null, notify: null });
+});
+
+test('a series with no day before its end is refused', () => {
+  const none = { ...WEEKLY, date: '2027-03-12', until: '2027-03-15' };   // Friday to Monday
+  refused(save(emptyAgenda(), ID, none), 'bad-until');
+  assert.equal(save(emptyAgenda(), ID, { ...none, until: '2027-03-16' }).code, null);
+  const a = agendaOf([ID, WEEKLY]);
+  refused(save(a, ID, { ...none, from: '2027-03-12', newId: NEW }), 'bad-until', a);
+});
+
 test('remove: a one-off goes, a series needs from, an unknown one is already gone', () => {
   const a = agendaOf([ID, S], [NEW, WEEKLY]);
   assert.deepEqual(ok(remove(a, ID)).entries.map(e => e.id), [NEW]);
