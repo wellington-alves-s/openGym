@@ -1,0 +1,237 @@
+/* The rules of a trainer's agenda: in-person appointments, one-off or weekly. The shapes:
+ *
+ *   agenda  { entries: [ entry ], pauses: { [studentId]: [ [from, to | null] ] }, tz, reminded: { [studentId]: date } }
+ *   entry   { id, kind: 'session' | 'assessment' | 'personal', studentId?, title?, date, time, minutes,
+ *             days?: [0 = Sunday], until?, cut?, ex: { [originalDate]: { st?, date?, time?, minutes? } } }
+ *
+ * With `days` it is a weekly series, and `ex` keeps what differs on single days, by the date the series gives them.
+ * `cut` hides whatever falls after it. Dates and times are the trainer's wall clock, never an instant.
+ * Pure: no I/O, and no function changes its argument. The edits answer `{ agenda, code, notify }`: why it was
+ * refused, or null, and the student whose coming appointments changed, or null. */
+import { isDeepStrictEqual } from 'node:util';
+import { addDays } from './billing.js';
+import { isDate } from './rx.js';
+import { validId } from './trainer-store.js';
+
+export { addDays };
+export const AGENDA_LIMITS = { entries: 2000, exceptions: 1000, range: 62, title: 80, minMinutes: 15, maxMinutes: 480 };
+export const emptyAgenda = () => ({ entries: [], pauses: {}, tz: null, reminded: {} });
+
+const DAY = 86400000;
+const msOf = date => Date.parse(date + 'T00:00:00Z');
+const weekday = date => new Date(msOf(date)).getUTCDay();
+const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const earlier = (a, b) => (a && a < b ? a : b);
+
+function isZone(tz) {
+  if (typeof tz !== 'string' || !tz || tz.length > 64) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
+}
+
+export function localNow(tz, at = Date.now()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: isZone(tz) ? tz : 'UTC', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+  }).formatToParts(at);
+  const g = t => parts.find(p => p.type === t).value;
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, hhmm: `${g('hour')}:${g('minute')}` };
+}
+
+// Whether the entry itself, before any change to single days, falls on `on`.
+const isOriginal = (entry, on) => (entry.days
+  ? isDate(on) && on >= entry.date && !(entry.until && on > entry.until) && entry.days.includes(weekday(on))
+  : on === entry.date);
+// It may start on a weekday it does not repeat on, but a week has every one of them.
+const startsBefore = (entry, from) => [0, 1, 2, 3, 4, 5, 6].some(n => { const d = addDays(entry.date, n); return d < from && isOriginal(entry, d); });
+
+export function occurrences(entry, from, to) {
+  // Days moved into the range come from outside it, so every exception is a candidate too.
+  const candidates = new Set(Object.keys(entry.ex));
+  if (entry.days) {
+    const last = msOf(earlier(entry.until, to));
+    for (let t = msOf(from > entry.date ? from : entry.date); t <= last; t += DAY) {
+      const d = new Date(t);
+      if (entry.days.includes(d.getUTCDay())) candidates.add(d.toISOString().slice(0, 10));
+    }
+  } else candidates.add(entry.date);
+  const { id, kind, studentId, title, days, until } = entry;
+  const out = [];
+  for (const on of candidates) {
+    if (!isOriginal(entry, on)) continue;
+    const { st = null, date = on, time = entry.time, minutes = entry.minutes } = entry.ex[on] ?? {};
+    if (date < from || date > to || (entry.cut && date > entry.cut)) continue;
+    out.push({ id, on, date, time, minutes, kind, ...(studentId && { studentId }), ...(title && { title }), st, repeats: !!days, ...(days && { days }), ...(until && { until }) });
+  }
+  return out;
+}
+
+export const paused = (agenda, studentId, date) =>
+  Object.hasOwn(agenda.pauses, studentId) && agenda.pauses[studentId].some(([from, to]) => date >= from && (to === null || date <= to));
+
+const byWhen = (a, b) => {
+  const key = ['date', 'time', 'id', 'on'].find(k => a[k] !== b[k]);
+  return !key ? 0 : a[key] < b[key] ? -1 : 1;
+};
+
+export function listRange(agenda, from, to) {
+  const list = agenda.entries.flatMap(e => occurrences(e, from, to))
+    .filter(o => !(o.studentId && paused(agenda, o.studentId, o.date)))
+    .map(o => ({ ...o, clash: false }))
+    .sort(byWhen);
+  // In order of start, one overlaps an earlier one when it starts before the latest end so far, and a later
+  // one when the very next starts before its own end.
+  const live = list.filter(o => o.st !== 'cancelled');
+  let date, latest;
+  live.forEach((o, i) => {
+    if (o.date !== date) { date = o.date; latest = 0; }
+    const start = minutesOf(o.time), end = start + o.minutes, next = live[i + 1];
+    o.clash = start < latest || (next?.date === date && minutesOf(next.time) < end);
+    latest = Math.max(latest, end);
+  });
+  return list;
+}
+
+// → the code of the first thing wrong with a date, a time and a length, or null.
+function badSlot({ date, time, minutes }) {
+  if (!isDate(date) || date < '2000-01-01') return 'bad-date';
+  if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return 'bad-time';
+  if (!Number.isInteger(minutes) || minutes < AGENDA_LIMITS.minMinutes || minutes > AGENDA_LIMITS.maxMinutes || minutesOf(time) + minutes > 1440) return 'bad-minutes';
+  return null;
+}
+
+// → { value }, an entry without its id, exceptions and cut, or { code }.
+function checkEntry(body) {
+  const { kind, studentId, title, date, time, minutes, days, until } = body;
+  if (!['session', 'assessment', 'personal'].includes(kind)) return { code: 'bad-kind' };
+  const personal = kind === 'personal';
+  const name = typeof title === 'string' ? title.trim() : '';
+  if (personal && (!name || name.length > AGENDA_LIMITS.title)) return { code: 'bad-title' };
+  if (!personal && !validId(studentId)) return { code: 'bad-student' };
+  const code = badSlot(body);
+  if (code) return { code };
+  const value = { kind, ...(personal ? { title: name } : { studentId }), date, time, minutes };
+  if (days == null) return { value };
+  if (!Array.isArray(days) || !days.length || new Set(days).size !== days.length || !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) return { code: 'bad-days' };
+  value.days = [...days].sort();
+  if (until == null) return { value };
+  if (!isDate(until) || until < date) return { code: 'bad-until' };
+  return { value: { ...value, until } };
+}
+
+const refuse = (agenda, code) => ({ agenda, code, notify: null });
+
+// What the student sees of these entries from today on, to compare before and after.
+// shortcut: a change more than five years ahead goes untold, raise it if anyone books that far.
+const seen = (entries, today) => entries.flatMap(e => occurrences(e, today, addDays(today, 1830)))
+  .map(o => `${o.date} ${o.time} ${o.minutes} ${o.st === 'cancelled'}`).sort().join();
+
+// `before` and `after` are the entry, or entries, that the edit takes out and puts in.
+function done(agenda, tz, today, before = [], after = []) {
+  const same = isDeepStrictEqual(before, after);
+  if (same && (tz === undefined || tz === agenda.tz)) return { agenda, code: null, notify: null };
+  const at = agenda.entries.indexOf(before[0]);
+  const entries = same ? agenda.entries
+    : at < 0 ? [...agenda.entries, ...after]
+      : [...agenda.entries.slice(0, at), ...after, ...agenda.entries.slice(at + 1)];
+  const { studentId = null } = before[0] ?? after[0] ?? {};
+  return {
+    agenda: { ...agenda, entries, tz: tz ?? agenda.tz }, code: null,
+    notify: studentId && !same && seen(before, today) !== seen(after, today) ? studentId : null
+  };
+}
+
+// The mark as it can stay on `date`: nothing is done or missed before its day.
+const markOn = (st, date, today) => (st && (st === 'cancelled' || date <= today) ? { st } : null);
+const exBefore = (entry, from) => Object.fromEntries(Object.entries(entry.ex).filter(([on]) => on < from));
+
+export function saveEntry(agenda, id, body, today) {
+  body = body || {};
+  const { from, tz } = body;
+  if (!validId(id)) return refuse(agenda, 'bad-id');
+  if (tz !== undefined && !isZone(tz)) return refuse(agenda, 'bad-tz');
+  const entry = agenda.entries.find(e => e.id === id);
+  if (from != null) return saveFrom(agenda, entry, body, today);
+
+  const { value, code } = checkEntry(body);
+  if (!entry) {
+    if (code) return refuse(agenda, code);
+    if (agenda.entries.length >= AGENDA_LIMITS.entries) return refuse(agenda, 'too-many');
+    return done(agenda, tz, today, [], [{ id, ...value, ex: {} }]);
+  }
+  const { id: _id, ex, cut, ...stored } = entry;
+  if (isDeepStrictEqual(stored, value)) return done(agenda, tz, today);
+  if (entry.days) return refuse(agenda, 'series');
+  if (code) return refuse(agenda, code);
+  if (value.days || value.kind !== entry.kind || value.studentId !== entry.studentId) return refuse(agenda, 'fixed');
+  const mark = markOn(ex[entry.date]?.st, value.date, today);
+  return done(agenda, tz, today, [entry], [{ id, ...value, ...(cut && { cut }), ex: mark ? { [value.date]: mark } : {} }]);
+}
+
+// "This and following": the old series ends the day before `from` and a new one takes over.
+function saveFrom(agenda, entry, body, today) {
+  const { from, newId, tz } = body;
+  if (!entry) return refuse(agenda, 'not-found');
+  if (!entry.days || !isDate(from)) return refuse(agenda, 'bad-from');
+  // Its own id would read as the retry below, and the edit would be lost.
+  if (!validId(newId) || newId === entry.id) return refuse(agenda, 'bad-id');
+  // A retry after a lost answer: before the checks the first request has made fail.
+  if (agenda.entries.some(e => e.id === newId)) return done(agenda, tz, today);
+  if (from < today) return refuse(agenda, 'past');
+  if (entry.until && from > entry.until) return refuse(agenda, 'bad-from');
+  const { kind, studentId } = entry;
+  if ((body.kind ?? kind) !== kind || (studentId && (body.studentId ?? studentId) !== studentId)) return refuse(agenda, 'fixed');
+  const { value, code } = checkEntry({ ...body, kind, studentId, date: from });
+  if (code) return refuse(agenda, code);
+  if (!value.days) return refuse(agenda, 'bad-days');
+
+  const split = startsBefore(entry, from);
+  if (split && agenda.entries.length >= AGENDA_LIMITS.entries) return refuse(agenda, 'too-many');
+  const next = { id: split ? newId : entry.id, ...value, ...(entry.cut && { cut: entry.cut }), ex: {} };
+  for (const [on, { st }] of Object.entries(entry.ex)) {
+    const mark = markOn(st, on, today);
+    if (mark && isOriginal(next, on)) next.ex[on] = mark;
+  }
+  const old = { ...entry, until: addDays(from, -1), ex: exBefore(entry, from) };
+  return done(agenda, tz, today, [entry], split ? [old, next] : [next]);
+}
+
+export function markDay(agenda, id, on, body, today) {
+  const { st, date, time, minutes, tz } = body || {};
+  if (!validId(id)) return refuse(agenda, 'bad-id');
+  if (tz !== undefined && !isZone(tz)) return refuse(agenda, 'bad-tz');
+  const entry = agenda.entries.find(e => e.id === id);
+  if (!entry || !isOriginal(entry, on)) return refuse(agenda, 'not-found');
+  const attended = st === 'done' || st === 'missed';
+  if (st != null && st !== 'cancelled' && (!attended || entry.kind === 'personal')) return refuse(agenda, 'bad-status');
+  const moves = [date, time, minutes].some(v => v !== undefined);
+  if (moves && !entry.days) return refuse(agenda, 'fixed');
+
+  const plain = { date: on, time: entry.time, minutes: entry.minutes };
+  const old = entry.ex[on] ?? {};
+  const slot = {};
+  for (const [key, sent] of Object.entries({ date, time, minutes })) slot[key] = sent !== undefined ? sent : old[key] ?? plain[key];
+  const code = badSlot(slot);
+  if (code) return refuse(agenda, code);
+  if (attended && slot.date > today) return refuse(agenda, 'future');
+
+  // Only what differs from the series is kept.
+  const day = { ...markOn(st === undefined ? old.st : st, slot.date, today) };
+  for (const key of Object.keys(plain)) if (slot[key] !== plain[key]) day[key] = slot[key];
+  const { [on]: _old, ...ex } = entry.ex;
+  if (Object.keys(day).length) ex[on] = day;
+  if (Object.keys(ex).length > Math.max(AGENDA_LIMITS.exceptions, Object.keys(entry.ex).length)) return refuse(agenda, 'too-many');
+  const out = done(agenda, tz, today, [entry], [{ ...entry, ex }]);
+  // Attendance is the trainer's record: it is never news to the student, not even over a cancelled day.
+  return attended && !moves ? { ...out, notify: null } : out;
+}
+
+export function removeEntry(agenda, id, from, today) {
+  if (!validId(id)) return refuse(agenda, 'bad-id');
+  const entry = agenda.entries.find(e => e.id === id);
+  if (!entry) return done(agenda, undefined, today);
+  if (from == null) return entry.days ? refuse(agenda, 'series') : done(agenda, undefined, today, [entry]);
+  if (!entry.days || !isDate(from)) return refuse(agenda, 'bad-from');
+  if (from < today) return refuse(agenda, 'past');
+  if (!startsBefore(entry, from)) return done(agenda, undefined, today, [entry]);
+  return done(agenda, undefined, today, [entry], [{ ...entry, until: earlier(entry.until, addDays(from, -1)), ex: exBefore(entry, from) }]);
+}
