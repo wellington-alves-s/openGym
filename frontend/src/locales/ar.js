@@ -3819,6 +3819,7 @@ export default {
   'Posture': 'Posture',
   'Follow-up': 'Follow-up',
   'Next assessment': 'Next assessment',
+  'Next assessment {0}': 'Next assessment {0}',
   'Body fat goal': 'Body fat goal',
   '{0}: analysis': '{0}: analysis',
   '{0}: note': '{0}: note',

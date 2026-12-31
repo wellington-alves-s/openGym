@@ -9,7 +9,7 @@ import { myAssessments } from '../lib/assessments-api.js'
 import { writeAssessmentCache } from '../lib/assessment-cache.js'
 import { saveFile } from '../components/FileViewSheet.jsx'
 import { useUI } from '../store/useUI.js'
-import { isoOf } from '../lib/format.js'
+import { fmtDate, isoOf } from '../lib/format.js'
 import Forms from './Forms.jsx'
 
 vi.mock('../lib/forms-api.js', () => ({ myForms: vi.fn(), exportMyForms: vi.fn() }))
@@ -122,6 +122,19 @@ describe('the /forms screen', () => {
     expect(assessmentsButton()).toBeDefined()
     await click(host.querySelector('.lrow'))
     expect(at).toEqual(['/assessments/z', '/forms'])
+  })
+
+  it('says when the next assessment is on the newest only; of two on a date, the last concluded', async () => {
+    myForms.mockResolvedValue([])
+    myAssessments.mockResolvedValue([
+      { ...assessment('old', '2026-02-01'), nextDate: '2026-03-01' },
+      { ...assessment('second', '2026-06-01'), concludedAt: 2, nextDate: '2026-09-01' },
+      { ...assessment('first', '2026-06-01'), nextDate: '2026-08-01' },
+    ])
+    await open()
+    const next = 'Next assessment ' + fmtDate('2026-09-01', false, true)
+    expect(rows().filter(r => r.includes('Next assessment'))).toHaveLength(1)
+    expect(rows()[0]).toContain('Assessed on ' + fmtDate('2026-06-01', false, true) + ' · ' + next)
   })
 
   it.each([

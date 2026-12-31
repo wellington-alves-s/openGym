@@ -63,3 +63,27 @@ describe('the assessments as a CSV file', () => {
     expect(saveFile).not.toHaveBeenCalled()
   })
 })
+
+describe('the tests, the posture and what comes next in the CSV', () => {
+  it('has a row for each, a typed formula neutralised, and loads in kg', async () => {
+    useStore.setState({ S: { ...useStore.getState().S, unit: 'lb' } })
+    myAssessments.mockResolvedValue([{
+      ...record, profile: { sex: 'f', birthDate: '1990-05-03' }, note: '',
+      tests: { wells: { cm: 40, zero: 26 }, situps: { reps: 30, note: '=1+1' }, oneRm: [{ exId: 'trainer-only', name: 'Sled thing', kg: 100, reps: 2 }] },
+      posture: { knees: { devs: { valgus: 'l' } } },
+      nextDate: '2026-09-01', fatGoal: 18,
+    }])
+    await exportAssessments()
+    const rows = await lines()
+    for (const row of ['Sit and reach,40,cm', 'Sit and reach: classification,Very good,', "Sit-ups in 1 minute: analysis,'=1+1,",
+      '1RM: Sled thing: load,100,kg', 'Knees,Valgus: Left,', 'Next assessment,2026-09-01,', 'Body fat goal,18,%']) {
+      expect(rows).toContain('2026-05-04,' + row)
+    }
+  })
+
+  it('has the same rows as before for a record without them', async () => {
+    myAssessments.mockResolvedValue([record])
+    await exportAssessments()
+    expect(await lines()).toEqual(['Date,Field,Value,Unit', '2026-05-04,Weight,80,kg', '2026-05-04,Note,Força,'])
+  })
+})

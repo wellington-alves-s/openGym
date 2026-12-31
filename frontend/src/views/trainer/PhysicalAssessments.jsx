@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../../store/useUI.js'
 import { t } from '../../lib/i18n.js'
-import { ASSESSMENT_LIMITS, prefillOf, validContent } from '../../lib/assessments.js'
+import { ASSESSMENT_LIMITS, nextAssessmentOf, prefillOf, validContent } from '../../lib/assessments.js'
 import { createAssessment, listStudentAssessments } from '../../lib/assessments-api.js'
 import { assessmentKey, corrections, goneText, isDraft, isGone, lastWeights } from '../../lib/assessment-draft.js'
 import { fmtDate, todayISO } from '../../lib/format.js'
@@ -70,6 +70,7 @@ export default function PhysicalAssessments({ sid, view }) {
 
   if (data === null) return null
   const start = data !== 'failed' && prefillOf(view?.S, data.assessments)
+  const next = data !== 'failed' && nextAssessmentOf(data.assessments)
   const open = aid => { lastWeights.set(sid, start.lastKg); nav(pathOf(sid, aid)) }
   const add = () => useUI.getState().openSheet(close => <NewAssessmentSheet sid={sid} start={start} onGone={load} close={close} />)
   return <div style={{ marginTop: 16 }}>
@@ -86,6 +87,7 @@ export default function PhysicalAssessments({ sid, view }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="tt">{fmtDate(a.date, true, true)}</div>
                 {isDraft(a) && <div className="small dim">{t('Draft')}</div>}
+                {next?.id === a.id && <div className="small dim">{t('Next assessment {0}', fmtDate(next.date, true, true))}</div>}
               </div>
               <Icon name="chevronRight" className="chev" />
             </div>

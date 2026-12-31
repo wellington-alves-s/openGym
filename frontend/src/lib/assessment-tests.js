@@ -83,9 +83,12 @@ const perBell = text => t('{0} per dumbbell', text)
 // A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
 const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
 
-// The level of a reach, or why it has none, from the sex and the age on the date of the record.
-function wellsText({ date, profile }, { cm, zero }) {
-  const { level, reason } = wellsRating(cm, zero, profile.sex, ageAt(profile.birthDate, date))
+// From the sex and the age on the date of the record.
+const ratingOf = ({ date, profile }, { cm, zero }) => wellsRating(cm, zero, profile.sex, ageAt(profile.birthDate, date))
+
+// The level of a reach, or why it has none.
+function wellsText(record, wells) {
+  const { level, reason } = ratingOf(record, wells)
   if (reason === 'sex') return t('Not classified: the sex is missing')
   if (reason === 'age') return t('Not classified: needs a birth date and an age from 20 to 69')
   return wellsLabel(level)
@@ -167,6 +170,16 @@ export function partSections(content, unit, day) {
     ...(fatGoal != null ? [[t('Body fat goal'), fmtValue(fatGoal) + '%']] : []),
   ]
   return [{ title: t('Tests'), rows: done }, { title: t('Posture'), rows: seen }, { title: t('Follow-up'), rows: next }].filter(s => s.rows.length)
+}
+
+/** partSections for the screen and the paper: a classified reach cites its table. */
+export function citedSections(content, unit, day) {
+  const sections = partSections(content, unit, day)
+  const record = validContent(content)
+  const wells = record.tests?.wells
+  // The classification is the second row of the first section whenever there is a reach.
+  if (wells && ratingOf(record, wells).level !== undefined) sections[0].rows[1].push(t('Source: {0}', WELLS_SOURCE))
+  return sections
 }
 
 /** The same as CSV rows [field, value, unit], in kg and cm with ISO dates, for assessmentsCsv. */

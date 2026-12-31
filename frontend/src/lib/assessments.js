@@ -353,6 +353,14 @@ export function prefillOf(studentS, previous) {
   }
 }
 
+/** { id, date } of the next assessment, as the newest concluded record has it (of two on one date, the last concluded), or null. */
+export function nextAssessmentOf(records) {
+  const last = records.filter(r => r.concludedAt != null)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.concludedAt - b.concludedAt).at(-1)
+  const date = last && validContent(last).nextDate
+  return date ? { id: last.id, date } : null
+}
+
 export const sexLabel = sex => sex === 'm' ? t('Male') : t('Female')
 
 const CSV_KEYS = ['sex', 'birthDate', 'heightCm', ...Object.keys(VALUE_RANGES), 'note']

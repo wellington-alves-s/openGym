@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { readAssessmentCache } from '../lib/assessment-cache.js'
 import { assessmentsCsv } from '../lib/assessments.js'
+import { partRows } from '../lib/assessment-tests.js'
 import { myAssessments } from '../lib/assessments-api.js'
 import { todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
@@ -20,7 +21,7 @@ export async function exportAssessments() {
     })
     // Health data: never saved under another account, of this tab or another of this browser.
     if (useStore.getState().user?.id !== uid || (localStorage.getItem('gym_owner') ?? uid) !== uid) return
-    const csv = assessmentsCsv(records, [t('Date'), t('Field'), t('Value'), t('Unit')])
+    const csv = assessmentsCsv(records, [t('Date'), t('Field'), t('Value'), t('Unit')], partRows)
     // the BOM is for Excel, which would otherwise garble the accents
     await saveFile(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), `opengym-physical-assessments-${todayISO()}.csv`)
   } catch {

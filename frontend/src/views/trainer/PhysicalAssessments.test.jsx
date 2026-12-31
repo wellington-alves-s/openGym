@@ -71,6 +71,22 @@ describe('the physical assessments of a student', () => {
     expect(rows).toEqual([fmtDate('2026-12-20', true, true) + 'Draft', fmtDate('2026-10-01', true, true)])
   })
 
+  it('the newest concluded one says when the next is, and no other', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf('a', '2026-10-01', { concludedAt: 5, nextDate: '2027-01-01' }),
+      recOf('b', '2026-11-01', { concludedAt: 4, nextDate: '2027-02-01' }), recOf('c', '2026-12-20', { nextDate: '2027-03-01' })))
+    await mount(bia)
+    const rows = [...host.querySelectorAll('li')].map(li => li.textContent)
+    expect(rows).toEqual([fmtDate('2026-12-20', true, true) + 'Draft',
+      fmtDate('2026-11-01', true, true) + 'Next assessment ' + fmtDate('2027-02-01', true, true), fmtDate('2026-10-01', true, true)])
+  })
+
+  it('an older next date is not shown when the newest concluded has none', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf('a', '2026-10-01', { concludedAt: 5, nextDate: '2027-01-01' }),
+      recOf('b', '2026-11-01', { concludedAt: 6, nextDate: null })))
+    await mount(bia)
+    expect(host.textContent).not.toContain('Next assessment')
+  })
+
   it('a new one takes sex, birth date and height from the student, and the weight only as a hint', async () => {
     await mount(bia)
     await press('New physical assessment')

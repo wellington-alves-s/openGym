@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { myForms } from '../lib/forms-api.js'
+import { nextAssessmentOf } from '../lib/assessments.js'
 import { readAssessmentCache, subscribeAssessments } from '../lib/assessment-cache.js'
 import { refreshAssessments } from '../lib/assessment-sync.js'
 import { fmtDate, isoOf } from '../lib/format.js'
@@ -34,10 +35,12 @@ function List() {
   useEffect(() => { load() }, [load])
 
   const asked = Array.isArray(forms) ? forms : []
+  const next = nextAssessmentOf(assessments)
   // Newest first by local day. The sort is stable and the server lists the questionnaires newest first.
   const rows = [
     ...asked.map(f => ({ day: isoOf(new Date(f.askedAt)), to: '/forms/' + f.id, title: f.name, subtitle: statusText(f, f.linked) })),
-    ...assessments.map(a => ({ day: a.date, to: '/assessments/' + a.id, title: t('Physical assessment'), subtitle: t('Assessed on {0}', fmtDate(a.date, false, true)) })),
+    ...assessments.map(a => ({ day: a.date, to: '/assessments/' + a.id, title: t('Physical assessment'),
+      subtitle: [t('Assessed on {0}', fmtDate(a.date, false, true)), next?.id === a.id && t('Next assessment {0}', fmtDate(next.date, false, true))].filter(Boolean).join(' · ') })),
   ].sort((a, b) => b.day.localeCompare(a.day))
 
   return <>

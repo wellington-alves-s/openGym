@@ -3764,6 +3764,7 @@ export default {
   'Posture': 'Postura',
   'Follow-up': 'Acompanhamento',
   'Next assessment': 'Próxima avaliação',
+  'Next assessment {0}': 'Próxima avaliação em {0}',
   'Body fat goal': 'Meta de gordura',
   '{0}: analysis': '{0}: análise',
   '{0}: note': '{0}: nota',

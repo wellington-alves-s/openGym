@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AssessmentView from './AssessmentView.jsx'
 import { dateOf } from './VersionsSheet.jsx'
 import { fmtDate } from '../lib/format.js'
+import { WELLS_SOURCE } from '../lib/assessment-tests.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -59,5 +60,49 @@ describe('a physical assessment as read', () => {
   it('leaves out what is not there', () => {
     show({ ...record, note: '', profile: {}, values: { waist: 80 } })
     expect(titles()).toEqual(['Circumferences'])
+  })
+})
+
+const full = {
+  ...record, note: 'General.',
+  tests: {
+    wells: { cm: 10, zero: 26, note: 'Tight\nhamstrings' },
+    pushups: { reps: 12, knees: true },
+    oneRm: [{ exId: 'trainer-only', name: 'Sled thing', kg: 100, reps: 5, formula: 'epley', est: 116.667 },
+      { exId: 'trainer-other', name: 'Other thing', kg: 40, reps: 5, formula: 'epley', est: 46.667 }],
+    custom: [{ name: 'Plank', unit: 's', value: 60, note: '<script>x()</script>' }],
+  },
+  posture: { knees: { devs: { valgus: 'l' }, note: 'watch' }, head: { devs: {} } },
+  nextDate: '2027-03-01', fatGoal: 18,
+}
+const cardOf = title => [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === title)
+const SOURCE = 'Source: ' + WELLS_SOURCE
+
+describe('the tests, the posture and what comes next as read', () => {
+  it('come after what was there, each with its analysis, the source under a classified reach', () => {
+    const errors = vi.spyOn(console, 'error')
+    show(full)
+    expect(titles()).toEqual(['Data', 'Circumferences', 'Results', 'Note', 'Tests', 'Posture', 'Follow-up'])
+    for (const x of ['Sit and reach10 cm, zero at 26 cm', 'Tight\nhamstrings', 'ClassificationNeeds improvement' + SOURCE, 'Push-ups on the knees12 reps',
+      '1RM: Sled thing100 kg × 5 reps', 'Estimated 1RM (Epley)116.667 kg', '1RM: Other thing', 'Plank60 s', '<script>x()</script>']) {
+      expect(cardOf('Tests').textContent, x).toContain(x)
+    }
+    expect(cardOf('Posture').textContent).toContain('KneesValgus: Leftwatch')
+    expect(cardOf('Posture').textContent).toContain('Head and neckNo deviation')
+    expect(cardOf('Follow-up').textContent).toContain('Next assessment' + fmtDate('2027-03-01', true, true) + 'Body fat goal18%')
+    expect(host.querySelector('script')).toBeNull()
+    expect(errors).not.toHaveBeenCalled()   // two 1RMs repeat labels: no duplicate React key
+    errors.mockRestore()
+  })
+
+  it('shows the kept name of an exercise the reader does not have, with the load in lb', () => {
+    show(full, 'lb')
+    expect(cardOf('Tests').textContent).toContain('1RM: Sled thing220.46 lb × 5 reps')
+  })
+
+  it('cites no source for a reach left unclassified', () => {
+    show({ ...full, profile: {} })
+    expect(cardOf('Tests').textContent).toContain('Not classified: the sex is missing')
+    expect(host.textContent).not.toContain(WELLS_SOURCE)
   })
 })

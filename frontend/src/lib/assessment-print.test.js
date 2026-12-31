@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assessmentPrintHTML } from './assessment-print.js'
-import { paperDate } from './print-doc.js'
+import { esc, paperDate } from './print-doc.js'
+import { WELLS_SOURCE } from './assessment-tests.js'
 
 const record = {
   id: 'a1', date: '2026-12-20', concludedAt: 1,
@@ -43,5 +44,38 @@ describe('assessmentPrintHTML', () => {
     const out = assessmentPrintHTML({ id: 'a2', date: '2026-12-20', profile: {}, values: { waist: 80 }, note: '' })
     expect(out).toContain('Waist')
     for (const x of ['Skinfolds', 'Results', 'composition', 'Note', '>Data<']) expect(out, x).not.toContain(x)
+  })
+})
+
+describe('the tests, the posture and what comes next on paper', () => {
+  const full = {
+    ...record,
+    tests: {
+      wells: { cm: 40, zero: 26, note: 'ok' },
+      situps: { reps: 30, note: '<script>a()</script>\nsecond line' },
+      oneRm: [{ exId: 'trainer-only', name: '<i>Sled</i>', kg: 100, reps: 2, note: 'n' }],
+      custom: [{ name: '<u>Gap</u>', unit: '<s>', value: -5 }],
+    },
+    posture: { knees: { devs: { valgus: 'l' }, note: '<em>watch</em>' } },
+    nextDate: '2027-03-01', fatGoal: 18,
+  }
+  const html = assessmentPrintHTML(full, { unit: 'lb' })
+
+  it('has each test, its analysis, the level with its source, the posture with its side and what comes next', () => {
+    for (const x of ['>Tests<', 'Sit and reach', '40 cm, zero at 26 cm', 'Excellent', esc('Source: ' + WELLS_SOURCE), 'Sit-ups in 1 minute', '30 reps',
+      '220.46 lb × 2 reps', '>Posture<', 'Knees', 'Valgus: Left', '>Follow-up<', 'Next assessment', paperDate('2027-03-01'), 'Body fat goal', '18%']) {
+      expect(html, x).toContain(x)
+    }
+    expect(html.indexOf('>Tests<')).toBeGreaterThan(html.indexOf('>Note<'))
+  })
+
+  it('escapes everything typed, and keeps the line breaks of an analysis', () => {
+    for (const x of ['&lt;script&gt;a()&lt;/script&gt;\nsecond line', '&lt;i&gt;Sled&lt;/i&gt;', '&lt;u&gt;Gap&lt;/u&gt;', '-5 &lt;s&gt;', '&lt;em&gt;watch&lt;/em&gt;']) expect(html, x).toContain(x)
+    for (const x of ['<script>a', '<i>Sled', '<u>Gap', '<em>watch']) expect(html, x).not.toContain(x)
+  })
+
+  it('adds no section to a record without them', () => {
+    const out = assessmentPrintHTML(record)
+    for (const x of ['>Tests<', '>Posture<', '>Follow-up<', 'Source:']) expect(out, x).not.toContain(x)
   })
 })
