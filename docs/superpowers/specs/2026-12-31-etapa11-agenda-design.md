@@ -1,6 +1,6 @@
 # Etapa 11: agenda do personal
 
-Data: 2026-12-31. Spec mestre: `2026-11-01-personal-aluno-design.md` (seção 13, "Agenda do personal").
+Data: 2026-12-31. Spec mestre: `2026-11-01-personal-aluno-design.md` (seção 10, etapa 11).
 
 Os itens marcados **(minha decisão)** não foram discutidos um a um; valem se ninguém os mudar na revisão.
 
@@ -73,14 +73,15 @@ uma marca na lista e um aviso ao salvar. **Nunca bloqueiam.**
 **Personal**
 
 - **Início:** um cartão "Hoje", sempre presente (é a entrada da agenda, a barra de baixo não ganha aba), com os
-  horários do dia, os botões feito e faltou, e "Abrir agenda".
+  horários do dia, os botões feito e faltou, e "Abrir agenda". Ele aparece mesmo com a tela carregando, sem alunos
+  ou com falha nos dados deles; se a agenda não carregar, mostra o erro e "Tentar de novo".
 - **Agenda (`/agenda`):** uma semana por vez, agrupada por dia, com anterior, próxima, "Hoje" e ir para uma data.
   Botão para marcar; tocar num horário abre as ações.
 - **Página do aluno:** botão "Agendar", que abre o formulário com o aluno escolhido.
 
 **Aluno**
 
-- **Início:** um cartão com o próximo atendimento, só quando há algum.
+- **Início:** um cartão com o próximo horário não cancelado, só quando há algum.
 - **Agenda (`/agenda`):** os próximos 60 dias em lista; cancelados aparecem riscados. Também se abre por um botão
   em "Meu personal".
 
@@ -98,8 +99,8 @@ Notificação web, como os outros avisos do app (os apps nativos só mostram ao 
 - **Mudança:** ao marcar, mudar data, hora ou duração, cancelar, descancelar, encerrar ou apagar, quando atinge um
   horário de hoje em diante. Marcar feito ou faltou não avisa. Uma série gera um aviso só, e um novo substitui o
   anterior no aparelho.
-- **Véspera:** entre 18h e 21h no fuso do personal, um por aluno por data, com a hora do primeiro horário do dia
-  seguinte. O envio fica registrado em disco, para não repetir depois de reiniciar o servidor **(minha decisão)**.
+- **Véspera:** entre 18h e 21h no fuso do personal, um por aluno por data, com a hora do primeiro horário **não
+  cancelado** do dia seguinte. Se estiverem todos cancelados, não há aviso. O envio fica registrado em disco, para não repetir depois de reiniciar o servidor **(minha decisão)**.
 
 O texto leva o nome do personal e, na véspera, a hora. Nunca o nome de outro aluno nem o título de um compromisso.
 O fuso vem do aparelho do personal em cada gravação.
@@ -136,7 +137,7 @@ depende das chaves de compartilhamento (só o lembrete de avaliação depende).
 
 | Acontece | Efeito |
 |---|---|
-| Aluno marcado inativo | a pausa vai do dia seguinte à véspera da reativação. Os horários desses dias não aparecem para ninguém, nem depois, como na cobrança, e não há avisos. Ao reativar, as séries voltam daquele dia em diante **(minha decisão)** |
+| Aluno marcado inativo | a pausa vai do dia seguinte à véspera da reativação. Os horários desses dias não aparecem para ninguém, nem depois, como na cobrança, e não há avisos. Ao reativar, as séries voltam daquele dia em diante; um horário sem repetição que caía na pausa não volta **(minha decisão)** |
 | Vínculo desfeito | as séries acabam hoje e os horários depois de hoje são apagados; o passado fica com o personal |
 | Ficha apagada (nunca entrou) | os horários do aluno são apagados |
 | Conta do aluno apagada | tudo dele sai da agenda de todos, com o modo ligado ou não |
