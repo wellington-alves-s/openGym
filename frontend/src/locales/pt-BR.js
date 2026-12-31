@@ -2599,6 +2599,19 @@ export const PT_BR_OVERRIDES = {
   'Not classified: needs a birth date and an age from 20 to 69': 'Sem classificação: são necessárias a data de nascimento e uma idade entre 20 e 69 anos',
   '{0} per dumbbell': '{0} por halter',
   'The student has not accepted the new text, so tests and posture were not saved.': 'O aluno ainda não aceitou o novo texto, por isso os testes e a postura não foram salvos.',
+  'Sit on the floor with straight legs and bare feet flat against the box. With one hand over the other, reach forward slowly, without jerking or bending the knees, and hold for two seconds. Record the best of three tries. The zero is the mark where the feet rest: 23 or 26 cm.': 'Sentado no chão, com as pernas esticadas e os pés descalços apoiados no banco. Com uma mão sobre a outra, avançar devagar, sem dar impulso e sem dobrar os joelhos, e segurar por dois segundos. Registre a melhor de três tentativas. O zero é a marca onde os pés ficam apoiados: 23 ou 26 cm.',
+  'Lie on your back with bent knees, feet held to the floor and arms crossed on the chest. Count the complete sit-ups done in 60 seconds. One counts when the shoulder blades touch the floor again.': 'Deitado de costas, com os joelhos dobrados, os pés presos no chão e os braços cruzados no peito. Conte os abdominais completos feitos em 60 segundos. Cada um conta quando as escápulas voltam a tocar o chão.',
+  'Hands a little wider than the shoulders and the body in a straight line. Go down until the elbows are at 90 degrees and push back up. Count the correct ones in a row, with no time limit, and stop when the form breaks.': 'Mãos um pouco mais afastadas do que os ombros e corpo em linha reta. Descer até os cotovelos ficarem a 90 graus e subir de novo. Conte as corretas seguidas, sem limite de tempo, até a execução falhar.',
+  'Stand with both feet behind a line. Swing the arms, jump forward and land on both feet. Measure from the line to the nearest heel. Record the best of three jumps.': 'Em pé, com os dois pés atrás de uma linha. Balançar os braços, saltar para a frente e cair com os dois pés. Meça da linha até o calcanhar mais próximo. Registre o melhor de três saltos.',
+  'Stand side on to a wall, reach up and mark where the fingers touch. Jump and touch as high as possible. The result is the distance between the two marks. Record the best of three jumps.': 'De lado para uma parede, esticar o braço para cima e marcar onde os dedos tocam. Saltar e tocar o mais alto possível. O resultado é a distância entre as duas marcas. Registre o melhor de três saltos.',
+  'Warm up, then add load little by little, resting a few minutes between tries and with someone to spot. Record the heaviest load lifted with good form and its repetitions. With one repetition that load is the 1RM; with more, it is estimated.': 'Depois de aquecer, aumente a carga aos poucos, com alguns minutos de descanso entre as tentativas e com alguém dando apoio. Registre a maior carga levantada com boa execução e as repetições feitas. Com uma repetição, essa carga é o 1RM; com mais, ele é estimado.',
+  'Choose the zero of the box.': 'Escolha o zero do banco.',
+  'Fill in the result or clear the analysis.': 'Preencha o resultado ou apague a análise.',
+  'Fill in or remove this row.': 'Preencha ou remova esta linha.',
+  'Load of one dumbbell or kettlebell': 'Carga de um halter ou kettlebell',
+  '“{0}” is already in this assessment.': '“{0}” já está nesta avaliação.',
+  'Incomplete or out of range': 'Incompleto ou fora da faixa',
+  'Tests and posture need the student to accept the new text in My trainer.': 'Para os testes e a postura, o aluno precisa aceitar o novo texto em Meu personal trainer.',
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

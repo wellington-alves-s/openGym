@@ -1308,7 +1308,8 @@ function usageMap(st) {
 const SAME = '≈'
 // `catalogueOnly`: nothing of the user's own is offered or counted, nor can one be made here (a
 // trainer building a student's plan: the student's app does not have the trainer's exercises).
-function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catalogueOnly }) {
+// `only`: which exercises are offered and counted. One made here goes to `onPick` all the same.
+function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catalogueOnly, only }) {
   const st = useStore(s => s.S)
   const isSwap = !!like || title === t('Swap exercise') || title === t('Replace exercise') || title === 'Swap exercise' || title === 'Replace exercise'
   const quickIcon = actionIcon || (isSwap ? 'swap' : 'plus')
@@ -1317,8 +1318,9 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catal
     : t('Add “{0}”', exerciseNameText(e))
   const usage = usageMap(st)
   const [q, setQ] = useState('')
-  const own = id => !!catalogueOnly && isCustomEx(EXIDX[id] || (st.customEx || []).find(c => c.id === id))
-  const backupList = (Array.isArray(backups) ? backups : []).map(id => EXIDX[id]).filter(e => e && !own(e.id))
+  const offered = e => !(catalogueOnly && isCustomEx(e)) && (!only || only(e))
+  const left = id => !offered(EXIDX[id] || (st.customEx || []).find(c => c.id === id))
+  const backupList = (Array.isArray(backups) ? backups : []).map(id => EXIDX[id]).filter(e => e && offered(e))
   // What a swap is away from: the picker opens on what trains the same muscle, if anything you
   // can use does, and "All" is one tap back to everything.
   const likeEx = like ? (EXIDX[like] || allExercises(st).find(e => e.id === like) || null) : null
@@ -1338,7 +1340,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catal
   const bpStrip = useRef(null), eqStrip = useRef(null), catStrip = useRef(null)
   const onSearchFocus = useSheetKeyboard(searchRef)
   const moreRef = useAutoMore(() => setShown(s => s + 50))
-  const all = catalogueOnly ? allExercises(st).filter(e => !isCustomEx(e)) : allExercises(st)
+  const all = allExercises(st).filter(offered)
   const profile = activeProfile(st)
   const inScope = e => bp === '★' ? usage[e.id] : bp === '☆' ? isFav(st, e.id) : (!bp || e.bp === bp)
   let inPart = searchExercises(bp === SAME ? sameMuscleFirst(all, likeEx) : all.filter(inScope), q)
@@ -1357,8 +1359,8 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catal
   const narrowedList = eqOn ? eqFiltered.filter(e => e.eq === eqOn) : eqFiltered
   const ranked = q.trim() ? sortYoursFirst(narrowedList, st, usage) : sortFavouritesFirst(narrowedList, st)
   const f = bp === SAME ? sameMuscleFirst(ranked, likeEx) : ranked
-  const chosenCount = Object.keys(usage).filter(id => !own(id)).length
-  const favCount = (st.favEx || []).filter(id => !own(id)).length
+  const chosenCount = Object.keys(usage).filter(id => !left(id)).length
+  const favCount = (st.favEx || []).filter(id => !left(id)).length
   const special = bp === '★' || bp === '☆'
   // The Library's live result count (GitLab !31), for the same reason: how many are left.
   const narrowed = !!(q.trim() || bp || eqOn || catOn)
@@ -1389,7 +1391,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catal
     <div className="row between" style={{ marginBottom: 10 }}><h3>{title || t('Add exercise')}</h3>
       <Button size="sm" variant="ghost" onClick={() => setByMuscle(false)}>{t('All')}</Button>
     </div>
-    <MuscleExplorer onPick={onPick} pickIcon={quickIcon} catalogueOnly={catalogueOnly} />
+    <MuscleExplorer onPick={onPick} pickIcon={quickIcon} catalogueOnly={catalogueOnly} only={only} />
   </>
 
   return <>
@@ -1453,7 +1455,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, catal
 // `like` is the exercise a swap or a replace is away from: the picker then opens on the ones that
 // train the same muscle, same equipment first (#473).
 // `backups`: the slot's planned substitutes (lib/routine-backups.js), listed first in a swap.
-export const exercisePicker = (onPick, { title, like, actionIcon, backups, catalogueOnly } = {}) => ui().openSheet(close => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} catalogueOnly={catalogueOnly} close={close} />)
+export const exercisePicker = (onPick, { title, like, actionIcon, backups, catalogueOnly, only } = {}) => ui().openSheet(close => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} catalogueOnly={catalogueOnly} only={only} close={close} />)
 
 /** Start a safe swap for one exact active-workout occurrence. */
 export function swapActiveWorkoutExercise(index) {

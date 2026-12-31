@@ -1,7 +1,7 @@
 // One physical assessment on the trainer's side: a draft in the form, saved by itself until it is concluded, then
 // read, printed, deleted, or corrected on a copy that only Save sends and that leaving the page keeps. It reads the
 // student's name and the trainer's own assessments, never the student's data, so it opens without it.
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
@@ -9,6 +9,7 @@ import { useUI } from '../../store/useUI.js'
 import { assessmentDrafts, assessmentKey, changedText, correctionChanged, corrections, dropPhysical, goneChecks, goneText, isDraft, isGone, isUnconsented, lastWeights, sameContent, settled, unconsentedText } from '../../lib/assessment-draft.js'
 import { concludeAssessment, deleteStudentAssessment, listStudentAssessments, saveAssessment } from '../../lib/assessments-api.js'
 import { assessmentPrintHTML } from '../../lib/assessment-print.js'
+import { customSuggestions } from '../../lib/assessment-tests.js'
 import { contentOfRecord, hasContent, outOfRange, prefillOf, validContent, withoutPhysical } from '../../lib/assessments.js'
 import { UnderPageContext } from '../../lib/draft-session.js'
 import { t } from '../../lib/i18n.js'
@@ -101,6 +102,7 @@ function Assessment({ sid, aid }) {
   const [list, setList] = useState(null)
   // The editor is up for a draft, and for edits that did not go up last time, even with no connection.
   const [editing, setEditing] = useState(() => assessmentDrafts.has(key))
+  const suggestions = useMemo(() => customSuggestions(Array.isArray(list) ? list.filter(a => a.id !== aid) : []), [list, aid])
   const find = all => Array.isArray(all) && all.find(a => a.id === aid)
   const read = useCallback(async () => {
     try {
@@ -181,10 +183,10 @@ function Assessment({ sid, aid }) {
   return <div className="narrow">
     {!editing && record && !isDraft(record)
       ? <Concluded sid={sid} aid={aid} record={record} owner={student?.name} header={header} onSaved={keep} onFailed={saveFailed} load={load} reload={reload}
-        destroy={destroy} />
+        destroy={destroy} suggestions={suggestions} />
       : <>
         {header()}
-        {editing ? <Editor sid={sid} aid={aid} typed={typed} lastKg={lastWeights.get(sid) ?? prefillOf(null, Array.isArray(list) ? list : []).lastKg}
+        {editing ? <Editor sid={sid} aid={aid} typed={typed} suggestions={suggestions} lastKg={lastWeights.get(sid) ?? prefillOf(null, Array.isArray(list) ? list : []).lastKg}
           onFailed={saveFailed} load={load} reload={reload} onConcluded={concluded} onDelete={remove} />
           : list === 'failed' ? <div className="card" role="alert">
             <div className="small muted" style={{ marginBottom: 10 }}>{t('Could not load the assessment. Check your connection and try again.')}</div>
@@ -195,7 +197,7 @@ function Assessment({ sid, aid }) {
   </div>
 }
 
-function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, reload, destroy }) {
+function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, reload, destroy, suggestions }) {
   const { leave, leaveSheet, leaveDeleted } = useLeave(sid)
   const unit = useStore(s => s.S.unit)
   const key = assessmentKey(sid, aid)
@@ -296,7 +298,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
     {copy ? <>
       {copy.conflict && <DraftState draft={{ status: 'conflict', reload: takeTheirs }} changedText={changedText()} />}
       <fieldset ref={box} disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-        <AssessmentForm content={copy.content} onChange={change} unit={unit} />
+        <AssessmentForm content={copy.content} onChange={change} unit={unit} suggestions={suggestions} />
       </fieldset>
       <AssessmentResults content={copy.content} unit={unit} />
       <Button variant="primary" disabled={saving || !!copy.conflict} onClick={save}>{t('Save')}</Button>
@@ -310,7 +312,7 @@ function Concluded({ sid, aid, record, owner, header, onSaved, onFailed, load, r
   </>
 }
 
-function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, onDelete }) {
+function Editor({ sid, aid, typed, suggestions, lastKg, onFailed, load, reload, onConcluded, onDelete }) {
   const key = assessmentKey(sid, aid)
   const unit = useStore(s => s.S.unit)
   const draft = assessmentDrafts.use(key)
@@ -398,10 +400,9 @@ function Editor({ sid, aid, typed, lastKg, onFailed, load, reload, onConcluded, 
   }
   return <>
     <DraftState draft={{ ...draft, retry, reload }} changedText={changedText()} loadFailed={t('Could not load the assessment. Check your connection and try again.')} />
-    {dropped && <div className="card small">{unconsentedText()}</div>}
     {plan && <>
       <fieldset ref={box} disabled={concluding} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-        <AssessmentForm content={plan} onChange={change} unit={unit} weightHint={lastKg} />
+        <AssessmentForm content={plan} onChange={change} unit={unit} weightHint={lastKg} suggestions={suggestions} notice={dropped && unconsentedText()} />
       </fieldset>
       <AssessmentResults content={plan} unit={unit} />
       <Button variant="primary" disabled={concluding} onClick={conclude}>{t('Conclude')}</Button>

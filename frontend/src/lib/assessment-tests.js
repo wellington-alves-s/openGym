@@ -78,7 +78,7 @@ const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName
   || t('No deviation')
 
 // The load of a dumbbell or kettlebell is that of one. `bell` says so where the exercise is unknown to the reader.
-const isBell = row => row.bell || isBellEx(row.exId)
+export const isBell = row => row.bell || isBellEx(row.exId)
 const perBell = text => t('{0} per dumbbell', text)
 // A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
 const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })

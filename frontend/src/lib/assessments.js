@@ -89,9 +89,9 @@ export const toShown = (key, value, unit) => isBlank(value) ? null : round(value
 // Not fromMeasurementDisplay: that nulls an out of range number, and outOfRange has to see it.
 export const fromShown = (key, shown, unit) => isBlank(shown) ? null : round(shown / factor(key, unit), 1000)
 
-/** The range of a field in the shown unit, rounded inwards: 20 kg is 44.09 lb, which converts back to less than 20 kg. */
-export function shownRange(key, unit) {
-  const [min, max] = key === 'heightCm' ? HEIGHT_RANGE : VALUE_RANGES[key]
+/** The range of a field in the shown unit, or `range` in place of its own, rounded inwards: 20 kg is 44.09 lb, which converts back to less than 20 kg. */
+export function shownRange(key, unit, range = key === 'heightCm' ? HEIGHT_RANGE : VALUE_RANGES[key]) {
+  const [min, max] = range
   return [Math.ceil(min * factor(key, unit) * 100) / 100, Math.floor(max * factor(key, unit) * 100) / 100]
 }
 

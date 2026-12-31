@@ -3,18 +3,20 @@
 // An out of range value goes out too and is marked here (aria-invalid); validContent leaves it out of what is sent.
 // The date is the exception: it goes out once the field is left, if it is real and not in the future. onChange may
 // answer it with a promise: the text stays, marked, if that rejects, else the field shows `content.date` again.
-// `weightHint`: the last known weight in kg, said beside an empty weight.
+// `weightHint`: the last known weight in kg, said beside an empty weight. `suggestions`: see AssessmentTests.
+// The tests show when `content` has them. With `nextDate` alone the student's consent is missing, and a card says so,
+// or `notice` in its place.
 import { useEffect, useId, useRef, useState } from 'react'
 import { ASSESSMENT_LIMITS, assessmentGroups, fieldLabel, fieldUnit, fmtValue, fromShown, outOfRange, sexLabel, showValue, shownRange, toShown } from '../lib/assessments.js'
 import { normalizeBirthDate } from '../lib/body-profile.js'
 import { todayISO } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { Button, NumberField, TextArea } from './ui.jsx'
+import { FieldError, ValueField } from './AssessmentField.jsx'
+import AssessmentTests from './AssessmentTests.jsx'
+import { Button, TextArea } from './ui.jsx'
 
 // A real date from 1900 on and not after today, which is also what an assessment's own date has to be.
 export const isAssessmentDate = d => normalizeBirthDate(d) !== null
-
-export const FieldError = ({ id, children }) => <div id={id} className="small" role="alert" style={{ marginTop: 4, color: 'var(--red)' }}>{children}</div>
 
 function AssessmentDate({ value, onCommit }) {
   const id = useId()
@@ -70,33 +72,22 @@ function BirthDate({ value, max, wrong, onChange }) {
 }
 
 function Measure({ field, value, unit, wrong, hint, onChange }) {
-  const id = useId()
   const [min, max] = shownRange(field, unit)
   const shownUnit = fieldUnit(field, unit)
-  return <div style={{ minWidth: 0 }}>
-    <label className="measure-field">
-      <span>{fieldLabel(field)}</span>
-      <span className="measure-input">
-        <NumberField nullable value={toShown(field, value, unit)} onChange={n => onChange(fromShown(field, n, unit))}
-          aria-invalid={wrong || undefined} aria-describedby={wrong || hint ? id : undefined} />
-        <i>{shownUnit}</i>
-      </span>
-    </label>
-    {wrong ? <FieldError id={id}>{t('Between {0} and {1}. Not saved.', fmtValue(min), `${fmtValue(max)} ${shownUnit}`.trim())}</FieldError>
-      : hint && <div id={id} className="small dim" style={{ marginTop: 4 }}>{hint}</div>}
-  </div>
+  return <ValueField label={fieldLabel(field)} unit={shownUnit} value={toShown(field, value, unit)} onChange={n => onChange(fromShown(field, n, unit))}
+    wrong={wrong} error={wrong && t('Between {0} and {1}. Not saved.', fmtValue(min), `${fmtValue(max)} ${shownUnit}`.trim())} hint={hint} />
 }
 
 // The mark is on the title too: a closed section would hide a value that is not being saved.
-const Group = ({ title, open, wrong, children }) => <details className="card" open={open}>
+const Group = ({ title, open, wrong, mark = t('Value out of range'), children }) => <details className="card" open={open}>
   <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-    {title}{wrong && <span className="small" style={{ color: 'var(--red)', marginInlineStart: 8 }}> {t('Value out of range')}</span>}
+    {title}{wrong && <span className="small" style={{ color: 'var(--red)', marginInlineStart: 8 }}> {mark}</span>}
   </summary>
   <div style={{ marginTop: 12 }}>{children}</div>
 </details>
 
-export default function AssessmentForm({ content, onChange, unit, weightHint }) {
-  const { date, profile, values, note } = content
+export default function AssessmentForm({ content, onChange, unit, weightHint, suggestions = [], notice }) {
+  const { date, profile, values, note, tests } = content
   const wrong = outOfRange(content)
   const setProfile = (key, v) => onChange({ ...content, profile: { ...profile, [key]: v } })
   const value = (key, hint) => <Measure key={key} field={key} value={values[key]} unit={unit} wrong={wrong.includes(key)} hint={hint}
@@ -121,6 +112,10 @@ export default function AssessmentForm({ content, onChange, unit, weightHint }) 
       </div>
     </Group>
     {assessmentGroups().map(g => <Group key={g.id} title={g.title} wrong={g.keys.some(k => wrong.includes(k))}><div className="measure-form">{g.keys.map(k => value(k))}</div></Group>)}
+    {'tests' in content && <Group title={t('Tests')} wrong={wrong.some(k => k.includes('.') && !k.startsWith('posture.'))} mark={t('Incomplete or out of range')}>
+      <AssessmentTests tests={tests} onChange={next => onChange({ ...content, tests: next })} profile={profile} date={date} unit={unit} wrong={wrong} suggestions={suggestions} />
+    </Group>}
+    {'nextDate' in content && !('tests' in content) && <div className="card small">{notice || t('Tests and posture need the student to accept the new text in My trainer.')}</div>}
     <Group title={fieldLabel('note')}>
       <TextArea style={{ background: 'var(--surface-2)' }} rows={4} maxLength={ASSESSMENT_LIMITS.note} aria-label={fieldLabel('note')} value={note}
         onChange={e => onChange({ ...content, note: e.target.value })} />

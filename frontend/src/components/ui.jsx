@@ -32,7 +32,8 @@ export const numWidthCh = s => Math.max(1, [...s].reduce((n, c) => n + (c === '.
 // logged 0 is a set taken to failure). Those clear back to null instead of snapping to 0.
 // `fit` sizes the field to the digits on screen instead of filling its cell — for the big
 // weight read-out, where the unit sits right beside the number.
-export function NumberField({ value, onChange, decimal = true, nullable = false, fit = false, className = '', ...rest }) {
+// `signed` takes a minus at the start, which the decimal keypad of a phone does not have.
+export function NumberField({ value, onChange, decimal = true, nullable = false, fit = false, signed = false, className = '', ...rest }) {
   const [draft, setDraft] = useState(null)
   const committed = useRef(null)
   // Focus selects the number so typing replaces it. In WebKit (Safari, the iOS app) the release
@@ -49,16 +50,18 @@ export function NumberField({ value, onChange, decimal = true, nullable = false,
     // A whole-number field keeps what was typed after a separator on screen until blur and
     // counts only the part before it: cutting the separator off at each keystroke read 8.5 as 85.
     const whole = !decimal && i !== -1 ? s.slice(0, i) : s
-    const n = whole === '' || whole === '.' ? (nullable ? null : 0) : Math.max(0, parseFloat(whole))
+    const minus = signed && raw.trimStart().startsWith('-')
+    // `|| 0`: "-0", on the way to "-0.5", is a plain 0.
+    const n = whole === '' || whole === '.' ? (nullable ? null : 0) : (minus ? -parseFloat(whole) || 0 : Math.max(0, parseFloat(whole)))
     committed.current = n
-    setDraft(s)
+    setDraft(minus ? '-' + s : s)
     onChange(n)
   }
   const shown = draft ?? (value ?? '')
   return (
     <input
       type="text"
-      inputMode={decimal ? 'decimal' : 'numeric'}
+      inputMode={signed ? 'text' : decimal ? 'decimal' : 'numeric'}
       className={'num ' + className}
       value={shown}
       // `fit` hugs the digits on screen — a big read-out with its unit sitting right beside

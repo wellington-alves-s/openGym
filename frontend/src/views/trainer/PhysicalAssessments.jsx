@@ -10,7 +10,8 @@ import { assessmentKey, corrections, goneText, isDraft, isGone, lastWeights } fr
 import { fmtDate, todayISO } from '../../lib/format.js'
 import { closeThenNav } from '../../lib/nav.js'
 import { tappable } from '../../lib/use-sheet-keyboard.js'
-import { FieldError, isAssessmentDate } from '../../components/AssessmentForm.jsx'
+import { FieldError } from '../../components/AssessmentField.jsx'
+import { isAssessmentDate } from '../../components/AssessmentForm.jsx'
 import { Button } from '../../components/ui.jsx'
 import Icon from '../../components/Icon.jsx'
 

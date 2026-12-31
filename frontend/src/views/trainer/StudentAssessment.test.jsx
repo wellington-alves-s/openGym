@@ -683,6 +683,60 @@ describe('tests and posture', () => {
     expect(errorOf(field('Date'))).toBeNull()
   })
 
+  const LOCKED = 'Tests and posture need the student to accept the new text in My trainer.'
+  const noteOf = name => host.querySelector(`textarea[aria-label="${name}: analysis"]`)
+
+  it.each([
+    ['a reach without the zero of the box', () => type(field('Sit and reach'), '30'), 'Sit and reach'],
+    ['an analysis without a result', () => type(noteOf('Push-ups'), 'tired'), 'Push-ups'],
+  ])('%s is marked, and Conclude opens the section on it', async (_, fill, label) => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, tests: {}, posture: {}, values: { waist: 80 } })))
+    await open()
+    fill()
+    const section = field(label).closest('details')
+    expect(section.querySelector('summary').textContent).toContain('Incomplete or out of range')
+    section.open = false
+    await press('Conclude')
+    expect(api.concludeAssessment).not.toHaveBeenCalled()
+    expect(section.open).toBe(true)
+    expect(document.activeElement).toBe(field(label))
+  })
+
+  it('offers the own tests of the other assessments, in the draft and in a correction', async () => {
+    const other = { id: 'a0', date: '2026-10-01', concludedAt: 5, ...next, tests: { custom: [{ name: 'Plank', unit: 's', value: 60 }] }, posture: {} }
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical }), recOf(other)))
+    await open()
+    await press('Plank (s)')
+    type(field('Value'), '70'); await wait(800)
+    expect(saves().at(-1)[2].tests.custom).toEqual([{ name: 'Plank', unit: 's', value: 70 }])
+    await press('Conclude')
+    await press('Correct')
+    expect(button('Plank (s)')).toBeUndefined()
+    await press('Remove')
+    expect(button('Plank (s)')).toBeTruthy()
+  })
+
+  it('locked, it says what is missing; with an older server, nothing', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf(next)))
+    await open()
+    expect(host.textContent).toContain(LOCKED)
+    expect(field('Sit and reach')).toBeUndefined()
+    api.listStudentAssessments.mockResolvedValue(listed(recOf()))
+    await act(async () => go('/students/b')); await tick()
+    await act(async () => go('/students/b/assessments/a1')); await tick()
+    expect(field('Waist')).toBeTruthy()
+    expect(host.textContent).not.toContain(LOCKED)
+  })
+
+  it('consent gone while it is open: one message, where the tests were', async () => {
+    api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical })))
+    consentGone()
+    await open()
+    await typeWaist()
+    expect(host.textContent).toContain(NOTICE)
+    expect(host.textContent).not.toContain(LOCKED)
+  })
+
   it('one with tests alone is concluded and corrected', async () => {
     api.listStudentAssessments.mockResolvedValue(listed(recOf({ ...next, ...physical, posture: {} })))
     await open()

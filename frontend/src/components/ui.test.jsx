@@ -277,6 +277,40 @@ describe('NumberField whole numbers', () => {
   })
 })
 
+describe('NumberField signed', () => {
+  const mount = props => {
+    const changes = []
+    function Harness() {
+      const [v, setV] = useState(null)
+      return <NumberField nullable value={v} onChange={n => { changes.push(n); setV(n) }} {...props} />
+    }
+    act(() => root.render(<Harness />))
+    const input = host.querySelector('input')
+    const type = value => act(() => {
+      Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value').set.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    return { changes, input, type }
+  }
+
+  it('takes a minus at the start, key by key', () => {
+    const { changes, input, type } = mount({ signed: true })
+    expect(input.inputMode).toBe('text')
+    for (const s of ['-', '-0', '-0,', '-0,5']) type(s)
+    expect(changes).toEqual([null, 0, 0, -0.5])
+    expect(input.value).toBe('-0.5')
+    type('1-2')
+    expect(changes.at(-1)).toBe(12)
+  })
+
+  it('without it a minus is dropped as before', () => {
+    const { changes, input, type } = mount()
+    expect(input.inputMode).toBe('decimal')
+    type('-5')
+    expect(changes).toEqual([5])
+  })
+})
+
 describe('NumberField select on tap', () => {
   // In WebKit the release of the tap that focused the field moves the caret and drops the
   // focus-time selection, so typing 65 over 62.5 read 6265.5. happy-dom cannot move a caret;

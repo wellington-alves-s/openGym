@@ -26,7 +26,8 @@ const weightOn = (e, m) => m === CARDIO ? (isCardio(e) ? 1 : 0) : musclesOf(e)[m
 
 // One explorer for the Library and every catalogue picker. Supplying `onPick` turns
 // a result into a selection, in a sheet; without it the explorer behaves like the normal Library.
-export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'plus', initial = null, catalogueOnly = false }) {
+// `only`: which exercises there are, as a stable function.
+export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'plus', initial = null, catalogueOnly = false, only }) {
   const S = useStore(s => s.S)
   // The muscles picked on the map, any number of them; tapping one again takes it off.
   const [picked, setPicked] = useState(initial ? [initial] : [])
@@ -58,9 +59,9 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, pickIcon = 'p
   // unless the user asks for everything.
   const profile = activeProfile(S)
   const catalog = useMemo(() => {
-    const all = catalogueOnly ? allExercises(S).filter(e => !isCustomEx(e)) : allExercises(S)
+    const all = allExercises(S).filter(e => !(catalogueOnly && isCustomEx(e)) && (!only || only(e)))
     return (profile && !showAll) ? all.filter(e => exAvailable(S, e)) : all
-  }, [catalogueOnly, S.customEx, S.equipFilterOn, S.activeEquipId, S.equipProfiles, showAll])
+  }, [catalogueOnly, only, S.customEx, S.equipFilterOn, S.activeEquipId, S.equipProfiles, showAll])
   const pick = muscle => {
     tapped.current = true
     setPicked(cur => cur.includes(muscle) ? cur.filter(m => m !== muscle) : [...cur, muscle])
