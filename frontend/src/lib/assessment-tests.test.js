@@ -103,6 +103,8 @@ describe('labels', () => {
     expect(devs.every(Boolean)).toBe(true)
     expect(new Set(devs).size).toBe(devs.length)
     expect(['l', 'r', 'b'].map(sideName)).toEqual(['Left', 'Right', 'Both'])
+    // Left or right means nothing for these two without saying of what.
+    expect([deviationName('lateral'), deviationName('lateralTilt')]).toEqual(['Lateral deviation of the spine (convex side)', 'Lateral pelvic tilt (higher side)'])
   })
 
   it('suggests each own test of the other records once', () => {
@@ -174,7 +176,7 @@ describe('partSections and partRows', () => {
         [`1RM: ${exerciseNameText(dumbbell)}`, '30 kg per dumbbell × 30 reps', '=1+1'],
         ['Plank', '-5', 'n'],
       ] },
-      { title: 'Posture', rows: [['Head and neck', 'No deviation'], ['Knees', 'Valgus (Left), Flexed knee (Both)', 'watch']] },
+      { title: 'Posture', rows: [['Head and neck', 'No deviation'], ['Knees', 'Valgus: Left, Flexed knee: Both', 'watch']] },
       { title: 'Follow-up', rows: [['Next assessment', 'day 2027-03-01'], ['Body fat goal', '15%']] },
     ])
   })
@@ -182,6 +184,8 @@ describe('partSections and partRows', () => {
   it('shows loads in lb to a lb profile and an own exercise by its kept name', () => {
     const c = rec('2026-12-29', { oneRm: [{ exId: 'trainer-only', name: 'Sled thing', kg: 100, reps: 2 }] })
     expect(partSections(c, 'lb', day)[0].rows).toEqual([['1RM: Sled thing', '220.46 lb × 2 reps']])
+    const single = rec('2026-12-29', { situps: { reps: 1 }, oneRm: [{ exId: 'trainer-only', name: 'Sled thing', kg: 100, reps: 1 }] })
+    expect(partSections(single, 'kg', day)[0].rows.map(r => r[1])).toEqual(['1 rep', '100 kg × 1 rep'])
   })
 
   it('says why a reach is not classified', () => {
@@ -198,7 +202,7 @@ describe('partSections and partRows', () => {
       [`1RM: ${bar}: load`, 100, 'kg'], [`1RM: ${bar}: repetitions`, 5, 'reps'], [`1RM: ${bar}: estimated 1RM (Blend of all)`, 116, 'kg'],
       [`1RM: ${dumb}: load`, 30, 'kg per dumbbell'], [`1RM: ${dumb}: repetitions`, 30, 'reps'], [`1RM: ${dumb}: analysis`, '=1+1', ''],
       ['Plank', -5, ''], ['Plank: analysis', 'n', ''],
-      ['Head and neck', 'No deviation', ''], ['Knees', 'Valgus (Left), Flexed knee (Both)', ''], ['Knees: note', 'watch', ''],
+      ['Head and neck', 'No deviation', ''], ['Knees', 'Valgus: Left, Flexed knee: Both', ''], ['Knees: note', 'watch', ''],
       ['Next assessment', '2027-03-01', ''], ['Body fat goal', 15, '%'],
     ])
   })

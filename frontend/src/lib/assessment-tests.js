@@ -6,7 +6,7 @@ import { ageAt } from './body-profile.js'
 import { isBellEx } from './dumbbells.js'
 import { EXIDX, isAssisted, isBodyweightEq, isCardio, isCustomEx, isHold, isLoadedEq } from './exercises.js'
 import { exerciseNameText } from './format.js'
-import { t } from './i18n-core.js'
+import { t, tn } from './i18n-core.js'
 import { FORMULA_NAMES, estimate1RM } from './onerm.js'
 
 // [from age, fair, good, very good, excellent] in cm with the zero of the box at 26 cm; each row covers ten years.
@@ -60,8 +60,8 @@ const DEVIATION_NAMES = {
   lordosisCervical: () => t('Cervical hyperlordosis'), straightCervical: () => t('Cervical straightening'),
   kyphosisThoracic: () => t('Thoracic hyperkyphosis'), straightThoracic: () => t('Thoracic straightening'),
   lordosisLumbar: () => t('Lumbar hyperlordosis'), straightLumbar: () => t('Lumbar straightening'),
-  lateral: () => t('Lateral deviation of the spine'),
-  anteversion: () => t('Anteversion'), retroversion: () => t('Retroversion'), lateralTilt: () => t('Lateral pelvic tilt'), rotation: () => t('Pelvic rotation'),
+  lateral: () => t('Lateral deviation of the spine (convex side)'),
+  anteversion: () => t('Anteversion'), retroversion: () => t('Retroversion'), lateralTilt: () => t('Lateral pelvic tilt (higher side)'), rotation: () => t('Pelvic rotation'),
   valgus: () => t('Valgus'), varus: () => t('Varus'), hyperextended: () => t('Hyperextended knee'), flexed: () => t('Flexed knee'),
   flat: () => t('Flat foot'), cavus: () => t('Cavus foot'), pronated: () => t('Pronated foot'), supinated: () => t('Supinated foot'),
   abducted: () => t('Abducted foot'), adducted: () => t('Adducted foot'),
@@ -74,7 +74,7 @@ export const sideName = side => SIDE_NAMES[side]()
 
 const pushupsName = row => (row.knees ? t('Push-ups on the knees') : testName('pushups'))
 const formulaName = id => FORMULA_NAMES[id] ?? t('Blend of all')
-const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName(dev) + (side === true ? '' : ` (${sideName(side)})`)).join(', ')
+const devsText = devs => Object.entries(devs).map(([dev, side]) => deviationName(dev) + (side === true ? '' : `: ${sideName(side)}`)).join(', ')
   || t('No deviation')
 
 // The level of a reach, or why it has none, from the sex and the age on the date of the record.
@@ -133,7 +133,7 @@ export function partSections(content, unit, day) {
   const { wells, situps, pushups, hjump, vjump, oneRm = [], custom = [] } = tests
   const row = (label, value, note) => (note ? [label, value, note] : [label, value])
   const kg = v => showValue('weightKg', v, unit)
-  const reps = n => t('{0} reps', n)
+  const reps = n => tn('{0} rep', '{0} reps', n)
 
   const done = [
     ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', fmtValue(wells.cm), wells.zero), wells.note), [t('Classification'), wellsText(record, wells)]] : []),
@@ -142,7 +142,7 @@ export function partSections(content, unit, day) {
     ...(hjump ? [row(testName('hjump'), fmtValue(hjump.cm) + ' cm', hjump.note)] : []),
     ...(vjump ? [row(testName('vjump'), fmtValue(vjump.cm) + ' cm', vjump.note)] : []),
     ...oneRm.flatMap(r => [
-      row(t('1RM: {0}', exerciseLabel(r)), t('{0} × {1} reps', isBellEx(r.exId) ? t('{0} per dumbbell', kg(r.kg)) : kg(r.kg), r.reps), r.note),
+      row(t('1RM: {0}', exerciseLabel(r)), `${isBellEx(r.exId) ? t('{0} per dumbbell', kg(r.kg)) : kg(r.kg)} × ${reps(r.reps)}`, r.note),
       ...(r.est !== undefined ? [
         [t('Estimated 1RM ({0})', formulaName(r.formula)), kg(r.est)],
         [t('Training loads'), loadsOf(r.est).map(([p, load]) => `${p}%: ${kg(load)}`).join(' · ')],
