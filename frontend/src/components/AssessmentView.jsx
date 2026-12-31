@@ -1,7 +1,7 @@
 // A concluded physical assessment, read: what was measured and what the app works out from it. No verdicts. The
 // trainer's page and the student's show it. `unit`: the reader's 'kg' or 'lb'.
 import { measuredSections, resultSections, validContent } from '../lib/assessments.js'
-import { citedSections } from '../lib/assessment-tests.js'
+import { partSections } from '../lib/assessment-tests.js'
 import { fmtDate } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { dateOf } from './VersionsSheet.jsx'
@@ -10,6 +10,7 @@ import { dateOf } from './VersionsSheet.jsx'
 // to sit beside its label goes under it, and the analysis goes under both.
 const Sections = ({ sections, long }) => sections.map(s => <div className="card" key={s.title}>
   <h2>{s.title}</h2>
+  {s.hint && <p className="small muted" style={{ marginTop: 0 }}>{s.hint}</p>}
   {s.rows.map(([label, value, note], i) => !long
     ? <div key={label + i} className="row between" style={{ padding: '4px 0', gap: 8 }}><span>{label}</span><b>{value}</b></div>
     : <div key={label + i} style={{ padding: '4px 0', overflowWrap: 'anywhere' }}>
@@ -33,6 +34,6 @@ export default function AssessmentView({ record, unit }) {
       <h2>{t('Note')}</h2>
       <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>
     </div>}
-    <Sections long sections={citedSections(record, unit, day => fmtDate(day, true, true))} />
+    <Sections long sections={partSections(record, unit, day => fmtDate(day, true, true))} />
   </>
 }

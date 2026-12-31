@@ -177,7 +177,7 @@ describe('partSections and partRows', () => {
     expect(partSections(content, 'kg', day)).toEqual([
       { title: 'Tests', rows: [
         ['Sit and reach', '27 cm, zero at 23 cm', 'tight'],
-        ['Classification', 'Good'],
+        ['Classification', 'Good', `Source: ${WELLS_SOURCE}`],
         ['Sit-ups in 1 minute', '30 reps'],
         ['Push-ups on the knees', '12 reps'],
         ['Horizontal jump', '180.5 cm'],
@@ -188,7 +188,7 @@ describe('partSections and partRows', () => {
         [`1RM: ${exerciseNameText(dumbbell)}`, '30 kg per dumbbell × 30 reps', '=1+1'],
         ['Plank', '-5', 'n'],
       ] },
-      { title: 'Posture', rows: [['Head and neck', 'No deviation'], ['Knees', 'Valgus: Left, Flexed knee: Both', 'watch']] },
+      { title: 'Posture', hint: 'Observation, not a diagnosis.', rows: [['Head and neck', 'No deviation'], ['Knees', 'Valgus: Left, Flexed knee: Both', 'watch']] },
       { title: 'Follow-up', rows: [['Next assessment', 'day 2027-03-01'], ['Body fat goal', '15%']] },
     ])
   })

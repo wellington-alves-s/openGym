@@ -79,3 +79,22 @@ describe('the tests, the posture and what comes next on paper', () => {
     for (const x of ['>Tests<', '>Posture<', '>Follow-up<', 'Source:']) expect(out, x).not.toContain(x)
   })
 })
+
+describe('a record with only tests or only posture, on paper', () => {
+  const only = part => assessmentPrintHTML({ id: 'a3', date: '2026-12-20', profile: {}, values: {}, note: '', ...part })
+  const headings = html => [...html.matchAll(/<h2 class="sec-h">([^<]*)</g)].map(m => m[1])
+
+  it('prints the tests alone, without the posture caveat', () => {
+    const out = only({ tests: { situps: { reps: 30 } } })
+    expect(headings(out)).toEqual(['Tests'])
+    expect(out).toContain('30 reps')
+    expect(out).not.toContain('diagnosis')
+  })
+
+  it('prints the posture alone, saying it is not a diagnosis', () => {
+    const out = only({ posture: { knees: { devs: { valgus: 'l' } } } })
+    expect(headings(out)).toEqual(['Posture'])
+    expect(out).toContain('Observation, not a diagnosis.')
+    expect(out).toContain('Valgus: Left')
+  })
+})

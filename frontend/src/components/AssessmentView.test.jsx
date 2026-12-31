@@ -106,3 +106,20 @@ describe('the tests, the posture and what comes next as read', () => {
     expect(host.textContent).not.toContain(WELLS_SOURCE)
   })
 })
+
+const only = part => ({ ...record, note: '', profile: {}, values: {}, ...part })
+
+describe('a record with only tests or only posture, as read', () => {
+  it('shows the tests alone, without the posture caveat', () => {
+    show(only({ tests: { situps: { reps: 30 } } }))
+    expect(titles()).toEqual(['Tests'])
+    expect(host.textContent).toContain('Sit-ups in 1 minute30 reps')
+    expect(host.textContent).not.toContain('diagnosis')
+  })
+
+  it('shows the posture alone, saying it is not a diagnosis', () => {
+    show(only({ posture: { knees: { devs: { valgus: 'l' } } } }))
+    expect(titles()).toEqual(['Posture'])
+    expect(cardOf('Posture').textContent).toBe('PostureObservation, not a diagnosis.KneesValgus: Left')
+  })
+})

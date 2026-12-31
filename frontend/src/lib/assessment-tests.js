@@ -83,15 +83,14 @@ const perBell = text => t('{0} per dumbbell', text)
 // A test value as it is kept: fmtValue stops at two decimals, which can round a reach across a limit.
 const exact = n => n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 })
 
-// From the sex and the age on the date of the record.
-const ratingOf = ({ date, profile }, { cm, zero }) => wellsRating(cm, zero, profile.sex, ageAt(profile.birthDate, date))
-
-// The level of a reach, or why it has none.
-function wellsText(record, wells) {
-  const { level, reason } = ratingOf(record, wells)
-  if (reason === 'sex') return t('Not classified: the sex is missing')
-  if (reason === 'age') return t('Not classified: needs a birth date and an age from 20 to 69')
-  return wellsLabel(level)
+// The row of the level of a reach, with the source of its table as the note, or of why it has none: from the sex and
+// the age on the date of the record.
+function wellsRow({ date, profile }, { cm, zero }) {
+  const { level, reason } = wellsRating(cm, zero, profile.sex, ageAt(profile.birthDate, date))
+  const label = t('Classification')
+  if (reason === 'sex') return [label, t('Not classified: the sex is missing')]
+  if (reason === 'age') return [label, t('Not classified: needs a birth date and an age from 20 to 69')]
+  return [label, wellsLabel(level), t('Source: {0}', WELLS_SOURCE)]
 }
 
 /** The tests of the person's own that the records hold, each name and unit once. */
@@ -136,7 +135,7 @@ export function testSeries(S) {
 }
 
 /**
- * The tests, the posture and what comes next as text: [{ title, rows: [[label, value, note?]] }], loads in the
+ * The tests, the posture and what comes next as text: [{ title, hint?, rows: [[label, value, note?]] }], loads in the
  * unit of the profile. `day` writes a date.
  */
 export function partSections(content, unit, day) {
@@ -149,7 +148,7 @@ export function partSections(content, unit, day) {
   const reps = n => tn('{0} rep', '{0} reps', n)
 
   const done = [
-    ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', exact(wells.cm), wells.zero), wells.note), [t('Classification'), wellsText(record, wells)]] : []),
+    ...(wells ? [row(testName('wells'), t('{0} cm, zero at {1} cm', exact(wells.cm), wells.zero), wells.note), wellsRow(record, wells)] : []),
     ...(situps ? [row(testName('situps'), reps(situps.reps), situps.note)] : []),
     ...(pushups ? [row(pushupsName(pushups), reps(pushups.reps), pushups.note)] : []),
     ...(hjump ? [row(testName('hjump'), exact(hjump.cm) + ' cm', hjump.note)] : []),
@@ -169,17 +168,11 @@ export function partSections(content, unit, day) {
     ...(nextDate ? [[t('Next assessment'), day(nextDate)]] : []),
     ...(fatGoal != null ? [[t('Body fat goal'), fmtValue(fatGoal) + '%']] : []),
   ]
-  return [{ title: t('Tests'), rows: done }, { title: t('Posture'), rows: seen }, { title: t('Follow-up'), rows: next }].filter(s => s.rows.length)
-}
-
-/** partSections for the screen and the paper: a classified reach cites its table. */
-export function citedSections(content, unit, day) {
-  const sections = partSections(content, unit, day)
-  const record = validContent(content)
-  const wells = record.tests?.wells
-  // The classification is the second row of the first section whenever there is a reach.
-  if (wells && ratingOf(record, wells).level !== undefined) sections[0].rows[1].push(t('Source: {0}', WELLS_SOURCE))
-  return sections
+  return [
+    { title: t('Tests'), rows: done },
+    { title: t('Posture'), hint: t('Observation, not a diagnosis.'), rows: seen },
+    { title: t('Follow-up'), rows: next },
+  ].filter(s => s.rows.length)
 }
 
 /** The same as CSV rows [field, value, unit], in kg and cm with ISO dates, for assessmentsCsv. */
@@ -195,7 +188,7 @@ export function partRows(record) {
     ...(wells ? [
       [testName('wells'), wells.cm, 'cm'],
       [t('{0}: zero of the box', testName('wells')), wells.zero, 'cm'],
-      [t('{0}: classification', testName('wells')), wellsText(content, wells), ''],
+      [t('{0}: classification', testName('wells')), wellsRow(content, wells)[1], ''],
       ...analysis(testName('wells'), wells.note),
     ] : []),
     ...(situps ? one(testName('situps'), situps.reps, reps, situps.note) : []),

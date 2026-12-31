@@ -87,3 +87,14 @@ describe('the tests, the posture and what comes next in the CSV', () => {
     expect(await lines()).toEqual(['Date,Field,Value,Unit', '2026-05-04,Weight,80,kg', '2026-05-04,Note,Força,'])
   })
 })
+
+describe('a record with only tests or only posture, in the CSV', () => {
+  it.each([
+    ['tests', { tests: { situps: { reps: 30 } } }, 'Sit-ups in 1 minute,30,reps'],
+    ['posture', { posture: { knees: { devs: { valgus: 'l' } } } }, 'Knees,Valgus: Left,'],
+  ])('has the %s and nothing else', async (_, part, row) => {
+    myAssessments.mockResolvedValue([{ ...record, note: '', values: {}, ...part }])
+    await exportAssessments()
+    expect(await lines()).toEqual(['Date,Field,Value,Unit', '2026-05-04,' + row])
+  })
+})
