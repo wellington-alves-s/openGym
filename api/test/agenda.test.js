@@ -123,6 +123,15 @@ test('this and following on the first date rewrites in place', () => {
   assert.deepEqual(save(a, ID, body), { agenda: a, code: null, notify: null });
 });
 
+test('an edit of a one-off that is gone does not create it again', () => {
+  refused(save(emptyAgenda(), ID, { ...S, edit: true }), 'not-found');
+  const a = agendaOf([ID, S]);
+  const body = { ...S, time: '08:00', edit: true };
+  const b = ok(save(a, ID, body));
+  assert.deepEqual(b.entries, [{ id: ID, ...S, time: '08:00', ex: {} }]);
+  assert.deepEqual(save(b, ID, body), { agenda: b, code: null, notify: null });
+});
+
 test('this and following: what is refused', () => {
   const a = agendaOf([ID, WEEKLY], ['entry003', S]);
   const body = { ...WEEKLY, from: '2027-03-16', newId: NEW };

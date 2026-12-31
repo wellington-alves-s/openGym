@@ -128,6 +128,15 @@ test('a one-off, or a day moved, into a pause is refused; a series over it, a ma
   refused(await s.put('entry0004', slot({ date: '2027-03-12' })), 'inactive');
 });
 
+test('an edit of an entry deleted elsewhere answers 404 and books nothing', async t => {
+  const s = setup(t, '2027-03-10T12:00Z');
+  await s.put('entry0001', slot());
+  await s.del('entry0001');
+  assert.equal((await s.put('entry0001', slot({ time: '11:00', edit: true }))).status, 404);
+  assert.deepEqual(readAgenda(s.DATA, COACH.id).entries, []);
+  assert.equal((await s.put('entry0001', slot())).status, 200);
+});
+
 test('a record that answers for another id, as in a folder that ignores case, books nothing', async t => {
   const s = setup(t, '2027-03-10T12:00Z');
   const folder = path.join(s.DATA, 'trainers', COACH.id, 'students');

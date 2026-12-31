@@ -171,6 +171,7 @@ export function saveEntry(agenda, id, body, today) {
 
   const { value, code } = checkEntry(body);
   if (!entry) {
+    if (body.edit) return refuse(agenda, 'not-found');   // deleted elsewhere: an edit does not bring it back
     if (code) return refuse(agenda, code);
     if (agenda.entries.length >= AGENDA_LIMITS.entries) return refuse(agenda, 'too-many');
     return done(agenda, tz, today, [], [{ id, ...value, ex: {} }]);

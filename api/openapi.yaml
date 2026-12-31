@@ -4831,7 +4831,8 @@ paths:
       operationId: trainerAgendaSave
       summary: 'Trainer: book or change an appointment'
       description: |
-        Creates the entry with this id, or changes a one-off one; the student and the kind stay.
+        Creates the entry with this id, or changes a one-off one; the student and the kind stay. With
+        `edit` an unknown id answers 404 instead of being created.
         With `days` it repeats every week, and a series is changed only with `from`: the old one ends
         the day before and `newId` takes over (when `from` is at or before its first day the entry
         keeps its id). Sending the same request again changes nothing, and with other values it changes
@@ -4860,6 +4861,7 @@ paths:
                 until: { type: string, format: date }
                 from: { type: string, format: date, description: 'This day and the following ones of a series; today or later.' }
                 newId: { type: string, description: 'With `from`: the id of the series that takes over.' }
+                edit: { type: boolean, description: 'The entry exists already: one deleted since answers 404. Left out when booking, and when sending the booking again.' }
                 tz: { type: string, description: "The device's time zone.", example: America/Sao_Paulo }
             example: { kind: session, studentId: k3Jd9aQ2LmNp, date: "2027-03-01", time: "07:30", minutes: 60, days: [1, 3], tz: America/Sao_Paulo }
       responses:
